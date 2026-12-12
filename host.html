@@ -22,19 +22,33 @@
 
 <section id="tab-run" class="tab" hidden>
  <div class="run-grid">
- <div class="run-main">
-  <div class="modebar" id="modebar"></div>
-  <div id="runPanel"></div>
-  <details class="card" id="awardBox">
-    <summary>ポイント付与（いつでも）</summary>
-    <div id="awardPanel"></div>
-  </details>
-  <details class="card">
-    <summary>点数の手動調整</summary>
-    <div id="scorePanel"></div>
-  </details>
- </div>
- <div class="card status" id="statusPanel"></div>
+  <div class="run-main">
+   <div class="modebar" id="modebar"></div>
+   <div id="runPanel"></div>
+  </div>
+  <div class="card status" id="statusPanel"></div>
+  <div class="run-side">
+   <details class="card wide-open" id="awardBox">
+     <summary>ポイント付与（いつでも）</summary>
+     <div id="awardPanel"></div>
+   </details>
+   <details class="card wide-open" id="teamBox">
+     <summary>チーム戦</summary>
+     <div id="teamPanel"></div>
+   </details>
+   <details class="card wide-open" id="timerBox">
+     <summary>タイマー</summary>
+     <div id="timerPanel"></div>
+   </details>
+   <details class="card wide-open" id="historyBox">
+     <summary>回答履歴（全員×全問）</summary>
+     <div id="historyPanel"></div>
+   </details>
+   <details class="card wide-open">
+     <summary>点数の手動調整</summary>
+     <div id="scorePanel"></div>
+   </details>
+  </div>
  </div>
 </section>
 
@@ -47,7 +61,7 @@
     <summary>スプレッドシートから一括登録（TSV）</summary>
     <p class="hint">スプレッドシートで下の列順に作って、範囲をコピーしてそのまま貼り付け。1行目が「形式」なら見出しとして飛ばす。<br>
     <code>形式 / 問題文 / 選択肢1 / 選択肢2 / 選択肢3 / 選択肢4 / 正解 / 制限秒 / 配点</code><br>
-    形式は「4択・早押し・自由記述・多数派・みんはや・ポイント」。正解は4択なら番号(1〜4)か選択肢の文字、ほかは「／」区切りで複数OK（例: <code>富士山／ふじさん</code>）。</p>
+    形式は「4択・早押し・自由記述・多数派・みんはや・リレー・ポイント」。正解は4択なら番号(1〜4)か選択肢の文字、ほかは「／」区切りで複数OK（例: <code>富士山／ふじさん</code>）。</p>
     <textarea id="tsvIn" rows="6" placeholder="ここに貼り付け"></textarea>
     <label class="chk"><input type="checkbox" id="tsvReplace"> 今の問題を全部消して置き換える</label>
     <button class="btn" data-act="tsv-import">取り込む</button>
@@ -112,12 +126,13 @@
       <div class="field">選択肢<span class="hint">（2〜4個。空欄は使わない）</span></div>
       <div class="choiceEdit" id="choiceEdit"></div>
     </div>
-    <label class="field" data-for="buzzer free minhaya">正解（「／」区切りで別の書き方も。例: 富士山／ふじさん）<input name="accept" autocomplete="off"></label>
+    <label class="field" data-for="buzzer free minhaya relay">正解（「／」区切り。リレーは答えの候補を全部。例: 富士山／ふじさん）<input name="accept" autocomplete="off"></label>
     <div class="row wrap">
-      <label class="field small" data-for="choice majority free">制限時間(秒)<input name="limit" type="number" min="5" max="300"></label>
+      <label class="field small" data-for="choice majority free relay">制限時間(秒)<input name="limit" type="number" min="5" max="300"></label>
       <label class="field small">配点<input name="points" type="number" min="0" max="10000"></label>
       <label class="field small" data-for="buzzer minhaya">誤答の減点<input name="penalty" type="number" min="0" max="10000"></label>
       <label class="field small" data-for="minhaya">表示速度(文字/秒)<input name="cps" type="number" min="1" max="30"></label>
+      <label class="field small" data-for="relay">答える人数<input name="runners" type="number" min="1" max="30"></label>
     </div>
     <p class="hint" id="qTypeHint"></p>
     <div class="row between">
