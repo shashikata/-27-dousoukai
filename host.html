@@ -16,7 +16,7 @@ setTimeout(() => {
   el.innerHTML = '<p>つながりません</p><p style="font-size:.6em;opacity:.7">電波を確認して、読み込み直してね。' + (window.__loadErr ? '<br><small>' + window.__loadErr.replace(/[<>&]/g, '') + '</small>' : '') + '</p><button class="btn primary" onclick="location.reload()">読み込み直す</button>';
 }, 12000);
 </script>
-<link rel="stylesheet" href="css/style.css?v=mxkpgmuq">
+<link rel="stylesheet" href="css/style.css?v=mxkq5356">
 </head>
 <body class="host">
 <header class="topbar">
@@ -133,6 +133,15 @@ setTimeout(() => {
     <h2 id="qFormTitle">問題</h2>
     <label class="field">形式<select name="type" id="qType"></select></label>
     <label class="field">問題文<textarea name="text" rows="3" required></textarea></label>
+    <div class="field">写真（任意・「これ誰？」などに）
+      <img id="qImgPrev" class="qimg-prev" alt="" hidden>
+      <div class="row wrap gap">
+        <label class="btn sm">ファイルから選ぶ<input type="file" id="qImgFile" accept="image/*" hidden></label>
+        <button type="button" class="btn sm" id="qImgFromPhotos">送られた写真から選ぶ</button>
+        <button type="button" class="btn sm ghost" id="qImgClear" hidden>写真を外す</button>
+      </div>
+      <div id="qImgPick" class="phgrid sm" hidden></div>
+    </div>
     <div data-for="choice majority">
       <div class="field">選択肢<span class="hint">（2〜4個。空欄は使わない）</span></div>
       <div class="choiceEdit" id="choiceEdit"></div>
@@ -153,6 +162,6 @@ setTimeout(() => {
   </form>
 </dialog>
 
-<script type="module" src="js/host.js?v=mxkpgmuq"></script>
+<script type="module" src="js/host.js?v=mxkq5356"></script>
 </body>
 </html>

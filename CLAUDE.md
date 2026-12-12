@@ -55,7 +55,7 @@ claims/{pid}: uid                    ログイン＝ update('', {proofs/uid: pw,
                                      パスワードが合えば上書きできる（スマホを替えた人は再ログインで引き継ぎ）。本人は解除可、司会はいつでも変更可
 qbank/{qid}: { order, type, text, choices[], answer(番号), accept[](正解表記の候補), limit(秒), points, penalty }   司会のみ（ネタバレ防止）
 game: 全員読み・司会書き
-  mode: 'lobby' | 'quiz' | 'bingo' | 'ranking'
+  mode: 'lobby' | 'quiz' | 'bingo' | 'photos' | 'vote' | 'ranking'
   driver: uid       自動進行（締切・みんはや）をする司会端末＝最後に操作した司会端末
   rankAt            ランキングのアニメを流し直す合図
   award: { key, at, pts, note, pids/{pid}: true }   いつでもポイント付与。スクリーンとスマホにお知らせが出る
@@ -111,6 +111,9 @@ bingo: { seed, drawn{0..n}: 番号, winners/{pid}: 何番目の抽選で揃っ�
 - 各画面の data-state（`stateKey()`）で、司会・参加者・大画面の表示がずれていないかを e2e で確認
 - PC（幅1200px以上）の司会画面は3列で全部見える
 - 懐かしの写真: モード「写真」。スマホのトップ画面から送信（受付オン時）→ 司会がサムネをタップで大画面に表示、→キー/自動送り（5/8/12秒）、削除
+- クイズ参加/見学: 名簿タブ（またはロビーの状況カードをタップ）で `roster/{pid}/noQuiz`。見学の人は回答できず（ルールでも拒否）、締切の人数・ランキング・チーム分けから外れる。投票やビンゴはできる
+- 投票: モード「投票」。`game/vote: { key, title, phase: open|closed|reveal|done, noSelf, count, result: { top: [[pid, 票]], total } }`、`ballots/{key}/{pid}: 投票先pid`（司会のみ読める、1回だけ）、`voteLog/{key}`（過去の結果、司会のみ）。候補は名簿全員から `roster/{pid}/noVote` を除く。1位に点を配れる
+- 写真クイズ: 問題の編集画面で写真を付ける（ファイル or 送られた写真から）。`qimg/{qid}` に保存、`qbank/{qid}/img: true`。出題中（ready 以外）だけ読める。大画面は左に写真・右に問題、スマホは問題の上に写真
 - 全員のスマホ上部に持ち点（増減で +N が出る）とチーム
 
 ## デザイン
