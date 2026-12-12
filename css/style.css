@@ -291,8 +291,8 @@ button.chip { cursor: pointer; min-height: 34px; }
 }
 .tabs button.on { background: var(--material-thick); color: var(--text); font-weight: 600; box-shadow: 0 1px 4px rgba(0,0,0,.12); }
 /* セグメントコントロール */
-.modebar { display: grid; grid-template-columns: repeat(4, 1fr); gap: 2px; padding: 2px; margin-bottom: 14px; background: var(--fill); border-radius: 11px; }
-.modebar button { min-height: 34px; border-radius: 9px; border: 0; background: transparent; color: var(--text); font: inherit; font-size: .88rem; font-weight: 500; cursor: pointer; }
+.modebar { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 2px; padding: 2px; margin-bottom: 14px; background: var(--fill); border-radius: 11px; }
+.modebar button { min-height: 34px; border-radius: 9px; border: 0; background: transparent; color: var(--text); font: inherit; font-size: .88rem; font-weight: 500; cursor: pointer; white-space: nowrap; padding: 0 4px; }
 .modebar button.on { background: var(--material-thick); font-weight: 600; box-shadow: 0 1px 4px rgba(0,0,0,.14); }
 .ans { color: var(--ok); font-weight: 500; font-size: .92rem; }
 .big-num { font-size: 1.05rem; color: var(--text-2); }
