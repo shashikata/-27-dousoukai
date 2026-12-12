@@ -1,7 +1,7 @@
 // 司会画面。判定・集計・得点計算はすべてここで行う。
-import { initDB } from './db.js';
-import { $, esc, arr, QTYPES, romajiKey, normPass, normalizeAnswer, isCorrectText, speedScore, bingoCard, bingoStatus, bingoLetter, keepAwake } from './common.js';
-import { SHAPES, TYPE_SHORT, connBanner, toast, minhayaShown, startTicker, pageURL, rosterList, ranking, choiceHTML, dispName, stateKey, drawTimer, teamScores, teamName, TEAM_COLORS } from './ui.js';
+import { initDB } from './db.js?v=mxkpgmuq';
+import { $, esc, arr, QTYPES, romajiKey, normPass, normalizeAnswer, isCorrectText, speedScore, bingoCard, bingoStatus, bingoLetter, keepAwake } from './common.js?v=mxkpgmuq';
+import { SHAPES, TYPE_SHORT, connBanner, toast, minhayaShown, startTicker, pageURL, rosterList, ranking, choiceHTML, dispName, stateKey, drawTimer, teamScores, teamName, TEAM_COLORS } from './ui.js?v=mxkpgmuq';
 
 const S = { admins: undefined, settings: null, roster: null, claims: null, qbank: null, game: null, scores: null, bingo: null, invites: null, secrets: null, results: null, answers: {}, buzz: {} };
 let db;

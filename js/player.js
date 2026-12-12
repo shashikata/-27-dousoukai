@@ -1,7 +1,7 @@
 // 参加者画面（スマホ）。answers / buzz に書くだけで、判定は司会画面が行う。
-import { initDB } from './db.js';
-import { $, esc, arr, romajiKey, normPass, bingoCard, bingoStatus, bingoLetter, keepAwake } from './common.js';
-import { SHAPES, TYPE_SHORT, connBanner, toast, minhayaShown, startTicker, view, ranking, rosterList, visibleDrawn, choiceHTML, dispName, stateKey, drawTimer, teamScores, teamName, TEAM_COLORS } from './ui.js';
+import { initDB } from './db.js?v=mxkpgmuq';
+import { $, esc, arr, romajiKey, normPass, bingoCard, bingoStatus, bingoLetter, keepAwake } from './common.js?v=mxkpgmuq';
+import { SHAPES, TYPE_SHORT, connBanner, toast, minhayaShown, startTicker, view, ranking, rosterList, visibleDrawn, choiceHTML, dispName, stateKey, drawTimer, teamScores, teamName, TEAM_COLORS } from './ui.js?v=mxkpgmuq';
 
 const S = { roster: undefined, claims: undefined, game: undefined, settings: undefined, scores: undefined, bingo: undefined };
 const main = $('#main');

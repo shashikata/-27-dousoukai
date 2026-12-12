@@ -145,3 +145,10 @@ Playwright で参加者30人（コンテキストを分ける）＋司会＋ス�
 2. `js/config.js` に firebaseConfig を入れて push。
 3. GitHub: Settings → Pages → Branch: `main` / `/ (root)`。URLは `https://shashikata.github.io/-27-dousoukai/`。
 4. 本番前に、友達5〜10人で同時にリハーサルする。
+
+## 公開・ルール変更のときの決まり（はしの指示）
+
+- main に push する前に `npm run stamp` を実行する（js/css の参照に `?v=` を付けて、ブラウザに残った古いファイルと新しいファイルが混ざって「接続中…」で止まるのを防ぐ）。
+- `database.rules.json` を変えたら、はしに**必ず両方のリンク**を送る:
+  - 張り替える内容: https://raw.githubusercontent.com/shashikata/-27-dousoukai/main/database.rules.json （全部コピーして貼る）
+  - 張り替える場所: https://console.firebase.google.com/project/dousoukai-d748e/database/dousoukai-d748e-default-rtdb/rules （貼って「公開」）
