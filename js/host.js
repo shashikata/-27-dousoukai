@@ -137,13 +137,81 @@ function renderRun() {
   else if (m === 'ranking') el.innerHTML = rankingPanel();
   else el.innerHTML = lobbyPanel();
   if (jumpOpen) { const j = el.querySelector('.qjump'); if (j) j.open = true; }
+  renderStatus();
+}
+
+// ---------- 参加者の状況（全員を一覧） ----------
+function renderStatus() {
+  const el = $('#statusPanel'); if (!el) return;
+  const all = rosterList(S.roster);
+  const inn = all.filter((r) => S.claims?.[r.pid]); const out = all.filter((r) => !S.claims?.[r.pid]);
+  const m = S.game?.mode || 'lobby'; const g = G();
+  let title = '参加者の状況'; let sum = `ログイン <b>${inn.length}</b> / ${all.length}`;
+  let cell = (r) => ({ cls: 'done', v: 'ログイン中' });
+  if (m === 'quiz' && g) {
+    title = `第${g.index + 1}問の状況`;
+    const ans = S.answers; const gains = g.result?.gains || {}; const rv = g.phase === 'reveal';
+    const resCls = (pid, base) => (rv ? (gains[pid] > 0 ? 'good' : gains[pid] < 0 ? 'bad' : base) : base);
+    const gainTxt = (pid) => (rv && gains[pid] ? `　${gains[pid] > 0 ? '+' : ''}${gains[pid]}` : '');
+    if (['choice', 'majority', 'free'].includes(g.type)) {
+      sum = `回答 <b>${Object.keys(ans).length}</b> / ${inn.length}`;
+      cell = (r) => {
+        const a = ans[r.pid];
+        if (!a) return { cls: g.phase === 'ready' ? '' : resCls(r.pid, ''), v: g.phase === 'ready' ? '待機中' : '未回答' };
+        const sec = g.openedAt ? ` ${((a.at - g.openedAt) / 1000).toFixed(1)}秒` : '';
+        const v = typeof a.v === 'number' ? `<span class="${SHAPES[a.v]?.cls}"><span class="mark">${SHAPES[a.v]?.mark}</span></span> ${esc(arr(g.choices)[a.v] ?? '')}` : esc(a.v);
+        return { cls: resCls(r.pid, 'done'), v: v + `<small>${sec}${gainTxt(r.pid)}</small>`, raw: true };
+      };
+    } else if (g.type === 'buzzer' || g.type === 'minhaya') {
+      const order = buzzOrder().map((b) => b.pid);
+      sum = `押した人 <b>${order.length}</b> / ${inn.length}`;
+      cell = (r) => {
+        const i = order.indexOf(r.pid); const a = ans[r.pid];
+        if (g.answerer === r.pid) return { cls: 'now', v: `回答中${a ? `「${esc(a.v)}」` : ''}`, raw: true };
+        if (g.locked?.[r.pid]) return { cls: resCls(r.pid, 'bad'), v: `× ${a ? `「${esc(a.v)}」` : 'お手つき'}${gainTxt(r.pid)}`, raw: true };
+        if (rv && gains[r.pid] > 0) return { cls: 'good', v: `正解${gainTxt(r.pid)}` };
+        if (i >= 0) return { cls: 'done', v: `${i + 1}番目に押した` };
+        return { cls: '', v: g.phase === 'ready' ? '待機中' : '—' };
+      };
+    } else if (g.type === 'points') {
+      sum = `付与 <b>${rv ? Object.keys(gains).length : Object.keys(award).length}</b>人`;
+      cell = (r) => (rv ? { cls: gains[r.pid] ? 'good' : '', v: gains[r.pid] ? `+${gains[r.pid]}` : '—' }
+        : award[r.pid] != null ? { cls: 'now', v: `+${award[r.pid]}（タップで取り消し）`, act: 'pt-toggle' } : { cls: '', v: g.phase === 'open' ? 'タップで付与' : '—', act: g.phase === 'open' ? 'pt-toggle' : null });
+    }
+  } else if (m === 'bingo' && S.bingo?.seed) {
+    title = 'ビンゴの状況';
+    const drawn = arr(S.bingo.drawn); const set = new Set(drawn); const w = S.bingo.winners || {};
+    sum = `リーチ <b>${S.bingo.reachCount || 0}</b>　ビンゴ <b>${Object.keys(w).length}</b>`;
+    cell = (r) => {
+      if (w[r.pid]) return { cls: 'win', v: `ビンゴ（${w[r.pid]}個目）` };
+      const st = bingoStatus(bingoCard(S.bingo.seed, r.pid), set);
+      return st.reach ? { cls: 'reach', v: `リーチ${st.reach > 1 ? ` ×${st.reach}` : ''}` } : { cls: '', v: `あと${minLeft(S.bingo.seed, r.pid, set)}個` };
+    };
+  } else if (m === 'ranking') {
+    title = '順位';
+    const rk = Object.fromEntries(ranking(S.roster, S.claims, S.scores).map((x) => [x.pid, x.rank]));
+    cell = (r) => ({ cls: rk[r.pid] <= 3 ? 'good' : 'done', v: `${rk[r.pid] ?? '-'}位` });
+  }
+  const sorted = m === 'ranking' ? [...inn].sort((a, b) => (S.scores?.[b.pid] || 0) - (S.scores?.[a.pid] || 0)) : inn;
+  const card = (r, c) => `<div class="st ${c.cls || ''}" ${c.act ? `data-act="${c.act}" data-pid="${r.pid}" data-def="${G()?.points ?? 100}" role="button"` : ''}>
+      <span class="nm">${esc(dispName(r))}</span><span class="v">${c.raw ? c.v : esc(c.v)}</span><span class="sc">${S.scores?.[r.pid] || 0}</span></div>`;
+  el.innerHTML = `<div class="st-head"><h2>${title}</h2><span class="st-sum">${sum}</span></div>
+    <div class="st-grid">${sorted.map((r) => card(r, cell(r))).join('')}${out.map((r) => card(r, { cls: 'off', v: '未ログイン' })).join('')}</div>
+    ${all.length ? '' : '<p class="muted">名簿がまだありません</p>'}`;
+}
+function minLeft(seed, pid, set) {
+  const card = bingoCard(seed, pid); let best = 5;
+  const L = [];
+  for (let i = 0; i < 5; i++) { L.push([0, 1, 2, 3, 4].map((j) => [i, j])); L.push([0, 1, 2, 3, 4].map((j) => [j, i])); }
+  L.push([0, 1, 2, 3, 4].map((j) => [j, j])); L.push([0, 1, 2, 3, 4].map((j) => [j, 4 - j]));
+  for (const line of L) best = Math.min(best, line.filter(([r, c]) => card[r][c] !== 0 && !set.has(card[r][c])).length);
+  return best;
 }
 
 function lobbyPanel() {
   const r = rosterList(S.roster);
   return `<div class="card"><h2>ロビー</h2>
     <p>大画面にタイトルと参加用QRコードが出ています。参加 <b>${claimedPids().length}</b> / ${r.length}人</p>
-    <div class="chips">${r.map((x) => `<span class="chip ${S.claims?.[x.pid] ? 'on' : ''}">${esc(dispName(x))}</span>`).join('')}</div>
     ${r.length ? '' : '<p class="warn">名簿がまだありません。「名簿」タブで登録してね。</p>'}
     ${sortedQ().length ? `<button class="btn primary big" data-act="q-prepare" data-i="0">クイズを始める（第1問へ）</button>` : '<p class="warn">問題がまだありません。「問題」タブで登録してね。</p>'}
   </div>`;
