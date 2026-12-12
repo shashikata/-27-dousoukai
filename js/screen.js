@@ -57,7 +57,37 @@ function render() {
   if (g.mode === 'quiz' && g.q) return renderQuiz(g.q);
   if (g.mode === 'bingo') return renderBingo();
   if (g.mode === 'ranking') return renderRanking(g);
+  if (g.mode === 'photos') return renderPhotos(g.photo);
   return renderLobby();
+}
+
+// ---- 写真上映：今映す1枚だけ読める（ルールで game/photo/id と一致するものだけ） ----
+const photoCache = new Map();
+function loadPhoto(id) {
+  if (photoCache.has(id)) return photoCache.get(id);
+  const p = { url: null }; photoCache.set(id, p);
+  db.get(`photos/${id}`).then((d) => { p.url = d || ''; show.reset(); render(); }).catch(() => { p.url = ''; show.reset(); render(); });
+  if (photoCache.size > 12) photoCache.delete(photoCache.keys().next().value);
+  return p;
+}
+let photoLayers = [];
+function renderPhotos(ph) {
+  if (!ph?.id) {
+    photoLayers = [];
+    return show(`ph:none:${!!qr}:${S.settings?.photoUpload}`, () => `<div class="s-center s-ph-wait"><h1 class="s-title">懐かしの写真</h1>
+      ${S.settings?.photoUpload ? `<p class="s-sub">スマホのトップ画面から写真を送ってね</p>${qr ? `<img class="s-qr sm" src="${qr}" alt="">` : ''}` : '<p class="s-sub">まもなく上映</p>'}</div>`);
+  }
+  const p = loadPhoto(ph.id);
+  if (p.url === null) return; // 読み込み中は前の写真のまま
+  const by = ph.by ? `<span class="by">${esc(ph.by)}</span>` : '';
+  const cap = ph.cap ? `<span class="cap">${esc(ph.cap)}</span>` : '';
+  // 直前の1枚を下に残してクロスフェード
+  if (photoLayers.at(-1)?.id !== ph.id) photoLayers = [...photoLayers.slice(-1), { id: ph.id, url: p.url, at: ph.at }];
+  show(`ph:${ph.id}:${ph.at}:${!!p.url}:${ph.cap}:${ph.by}`, () => `<div class="s-photos">
+    ${photoLayers.map((l, i) => l.url ? `<div class="ph ${i === photoLayers.length - 1 ? 'in' : 'old'}"><img class="bg" src="${l.url}" alt=""><img class="fg" src="${l.url}" alt=""></div>` : '').join('')}
+    ${p.url ? '' : '<p class="s-sub">この写真は表示できません</p>'}
+    ${by || cap ? `<div class="ph-cap">${cap}${by}</div>` : ''}
+    ${ph.n ? `<div class="ph-no">${ph.i + 1} / ${ph.n}</div>` : ''}</div>`);
 }
 
 function renderLobby() {

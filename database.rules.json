@@ -68,6 +68,41 @@
       ".write": "auth != null && root.child('admins/' + auth.uid).exists()"
     },
 
+    "photos": {
+      ".write": "auth != null && root.child('admins/' + auth.uid).exists()",
+      "$id": {
+        ".read": "auth != null && (root.child('admins/' + auth.uid).exists() || root.child('game/photo/id').val() === $id)",
+        ".write": "auth != null && !data.exists() && root.child('claims/' + newData.parent().parent().child('photoMeta/' + $id + '/pid').val()).val() === auth.uid && root.child('settings/photoUpload').val() === true",
+        ".validate": "newData.isString() && newData.val().beginsWith('data:image/jpeg') && newData.val().length < 1200000"
+      }
+    },
+    "photoThumbs": {
+      ".read": "auth != null && root.child('admins/' + auth.uid).exists()",
+      ".write": "auth != null && root.child('admins/' + auth.uid).exists()",
+      "$id": {
+        ".write": "auth != null && !data.exists() && root.child('claims/' + newData.parent().parent().child('photoMeta/' + $id + '/pid').val()).val() === auth.uid && root.child('settings/photoUpload').val() === true",
+        ".validate": "newData.isString() && newData.val().beginsWith('data:image/jpeg') && newData.val().length < 120000"
+      }
+    },
+    "photoMeta": {
+      ".read": "auth != null && root.child('admins/' + auth.uid).exists()",
+      ".write": "auth != null && root.child('admins/' + auth.uid).exists()",
+      "$id": {
+        ".write": "auth != null && !data.exists() && root.child('claims/' + newData.child('pid').val()).val() === auth.uid && root.child('settings/photoUpload').val() === true",
+        ".validate": "newData.hasChildren(['pid', 'at']) && newData.child('at').val() === now && (!newData.child('cap').exists() || (newData.child('cap').isString() && newData.child('cap').val().length <= 30))"
+      }
+    },
+    "photoMine": {
+      ".write": "auth != null && root.child('admins/' + auth.uid).exists()",
+      "$pid": {
+        ".read": "auth != null && (root.child('admins/' + auth.uid).exists() || root.child('claims/' + $pid).val() === auth.uid)",
+        "$id": {
+          ".write": "auth != null && !data.exists() && root.child('claims/' + $pid).val() === auth.uid && newData.parent().parent().parent().child('photoMeta/' + $id + '/pid').val() === $pid",
+          ".validate": "newData.val() === true"
+        }
+      }
+    },
+
     "answers": {
       ".read": "auth != null && root.child('admins/' + auth.uid).exists()",
       ".write": "auth != null && root.child('admins/' + auth.uid).exists()",

@@ -59,7 +59,7 @@ function startAdmin() {
   main.hidden = true;
   $('#tabs').hidden = false;
   showTab('run');
-  const subs = { settings: 'settings', roster: 'roster', claims: 'claims', qbank: 'qbank', game: 'game', scores: 'scores', bingo: 'bingo', invites: 'adminInvites', secrets: 'secrets', results: 'results' };
+  const subs = { settings: 'settings', roster: 'roster', claims: 'claims', qbank: 'qbank', game: 'game', scores: 'scores', bingo: 'bingo', invites: 'adminInvites', secrets: 'secrets', results: 'results', photoThumbs: 'photoThumbs', photoMeta: 'photoMeta' };
   for (const [k, path] of Object.entries(subs)) {
     db.sub(path, (v) => {
       S[k] = v;
@@ -84,7 +84,7 @@ function watchRound() {
 function onChange(k) {
   if (k === 'settings' || k === 'game') { $('#brand').textContent = `司会｜${S.settings?.title || '同窓会ゲーム'}`; }
   renderInfo();
-  if (['game', 'qbank', 'answers', 'buzz', 'scores', 'roster', 'claims', 'bingo'].includes(k)) renderRun();
+  if (['game', 'qbank', 'answers', 'buzz', 'scores', 'roster', 'claims', 'bingo'].includes(k) || (['photoThumbs', 'photoMeta', 'settings'].includes(k) && S.game?.mode === 'photos')) renderRun();
   if (['scores', 'roster', 'claims'].includes(k)) { renderScores(); renderAward(); }
   if (['results', 'roster', 'claims', 'scores'].includes(k)) renderHistory();
   if (k === 'game') renderTimerPanel();
@@ -121,7 +121,7 @@ let judge = { rk: null, ok: {} };
 let award = {}; // ポイント形式の問題で配る点 pid → 点
 
 // ---------- 進行：モード ----------
-const MODES = [['lobby', 'ロビー'], ['quiz', 'クイズ'], ['bingo', 'ビンゴ'], ['ranking', 'ランキング']];
+const MODES = [['lobby', 'ロビー'], ['quiz', 'クイズ'], ['bingo', 'ビンゴ'], ['photos', '写真'], ['ranking', 'ランキング']];
 function renderModebar() {
   const m = S.game?.mode || 'lobby';
   $('#modebar').innerHTML = MODES.map(([k, l]) => `<button class="${m === k ? 'on' : ''}" data-act="mode" data-mode="${k}">${l}</button>`).join('');
@@ -143,6 +143,7 @@ function renderRun() {
   if (m === 'quiz') el.innerHTML = quizPanel();
   else if (m === 'bingo') el.innerHTML = bingoPanel();
   else if (m === 'ranking') el.innerHTML = rankingPanel();
+  else if (m === 'photos') el.innerHTML = photosPanel();
   else el.innerHTML = lobbyPanel();
   if (jumpOpen) { const j = el.querySelector('.qjump'); if (j) j.open = true; }
   renderStatus();
@@ -206,6 +207,11 @@ function renderStatus() {
       const st = bingoStatus(bingoCard(S.bingo.seed, r.pid), set);
       return st.reach ? { cls: 'reach', v: `リーチ${st.reach > 1 ? ` ×${st.reach}` : ''}` } : { cls: '', v: `あと${minLeft(S.bingo.seed, r.pid, set)}個` };
     };
+  } else if (m === 'photos') {
+    title = '写真を送った人';
+    const cnt = {}; for (const x of Object.values(S.photoMeta || {})) cnt[x.pid] = (cnt[x.pid] || 0) + 1;
+    sum = `<b>${Object.keys(S.photoMeta || {}).length}</b>枚`;
+    cell = (r) => (cnt[r.pid] ? { cls: 'done', v: `${cnt[r.pid]}枚` } : { cls: '', v: '—' });
   } else if (m === 'ranking') {
     title = '順位';
     const rk = Object.fromEntries(ranking(S.roster, S.claims, S.scores).map((x) => [x.pid, x.rank]));
@@ -236,6 +242,52 @@ function lobbyPanel() {
     ${sortedQ().length ? `<button class="btn primary big" data-act="q-prepare" data-i="0">クイズを始める（第1問へ）</button>` : '<p class="warn">問題がまだありません。「問題」タブで登録してね。</p>'}
   </div>`;
 }
+
+// ---------- 進行：写真上映 ----------
+// 大画面は game/photo.id の写真だけ読める。一覧（サムネ）と誰が送ったかは司会だけ
+const photoList = () => Object.entries(S.photoMeta || {}).map(([id, m]) => ({ id, ...m })).sort((a, b) => (a.at || 0) - (b.at || 0));
+function photosPanel() {
+  const L = photoList(); const cur = S.game?.photo?.id; const o = S.game?.photoOpt || {};
+  const i = L.findIndex((x) => x.id === cur);
+  return `<div class="card"><h2>懐かしの写真</h2>
+    <div class="row wrap gap">
+      <label class="chk"><input type="checkbox" id="phUpload" ${S.settings?.photoUpload ? 'checked' : ''}> スマホから受け付ける</label>
+      <label class="chk"><input type="checkbox" id="phBy" ${o.by !== false ? 'checked' : ''}> 送った人の名前を出す</label>
+    </div>
+    <div class="row wrap gap"><span class="muted">自動で送る</span>${[[0, 'しない'], [5, '5秒'], [8, '8秒'], [12, '12秒']].map(([k, l]) => `<button class="btn sm ${(o.auto || 0) === k ? 'on' : ''}" data-act="ph-auto" data-s="${k}">${l}</button>`).join('')}</div>
+    <div class="navbar"><button class="btn" data-act="ph-step" data-d="-1" ${L.length ? '' : 'disabled'}>‹ 前</button>
+      <span class="navpos">${i >= 0 ? `${i + 1} / ${L.length}枚` : `${L.length}枚`}</span>
+      <button class="btn" data-act="ph-step" data-d="1" ${L.length ? '' : 'disabled'}>次 ›</button></div>
+    <div class="row gap"><button class="btn sm ghost" data-act="ph-hide" ${cur ? '' : 'disabled'}>画面から消す</button><span class="hint">→キー/スペースで次の写真。写真をタップで大画面に出す</span></div>
+    ${L.length ? `<div class="phgrid">${L.map((x, k) => `<figure class="ph ${x.id === cur ? 'on' : ''}" data-act="ph-show" data-id="${x.id}" role="button">
+      ${S.photoThumbs?.[x.id] ? `<img src="${S.photoThumbs[x.id]}" alt="" loading="lazy">` : '<div class="noimg"></div>'}
+      <figcaption><b>${k + 1}</b> ${esc(nameOf(x.pid))}${x.cap ? `<small>${esc(x.cap)}</small>` : ''}</figcaption>
+      <button class="del" data-act="ph-del" data-id="${x.id}" aria-label="削除">×</button></figure>`).join('')}</div>`
+    : `<p class="muted">まだ写真がありません。${S.settings?.photoUpload ? 'スマホのトップ画面から送れます。' : '「スマホから受け付ける」をオンにすると、参加者のトップ画面に送信ボタンが出ます。'}</p>`}
+  </div>`;
+}
+const showPhoto = busyWrap(async (id) => {
+  const L = photoList(); const i = L.findIndex((x) => x.id === id); const m = L[i];
+  if (!m) return db.update('game', { photo: null, driver: db.uid });
+  const by = S.game?.photoOpt?.by !== false ? nameOf(m.pid) : null;
+  await db.update('game', { photo: { id, at: db.now(), cap: m.cap || null, by, i, n: L.length }, driver: db.uid });
+});
+function stepPhoto(d) {
+  const L = photoList(); if (!L.length) return;
+  const i = L.findIndex((x) => x.id === S.game?.photo?.id);
+  showPhoto(L[(i < 0 ? (d > 0 ? 0 : L.length - 1) : (i + d + L.length) % L.length)].id);
+}
+const delPhoto = busyWrap(async (id) => {
+  const m = S.photoMeta?.[id]; if (!confirm('この写真を削除しますか？（元に戻せません）')) return;
+  const upd = { [`photos/${id}`]: null, [`photoThumbs/${id}`]: null, [`photoMeta/${id}`]: null };
+  if (m?.pid) upd[`photoMine/${m.pid}/${id}`] = null;
+  if (S.game?.photo?.id === id) upd['game/photo'] = null;
+  await db.update('', upd);
+});
+document.addEventListener('change', (e) => {
+  if (e.target.id === 'phUpload') db.set('settings/photoUpload', e.target.checked);
+  if (e.target.id === 'phBy') db.set('game/photoOpt/by', e.target.checked);
+});
 
 // ---------- 進行：クイズ ----------
 function quizPanel() {
@@ -542,6 +594,8 @@ const toggleGain = busyWrap(async (pid) => {
 // ---------- 自動進行（最後に操作した司会端末だけが行う） ----------
 let pendingSince = null;
 function drive() {
+  const ph = S.game?.photo; const auto = S.game?.photoOpt?.auto;
+  if (S.game?.mode === 'photos' && S.game?.driver === db.uid && auto && ph?.at && !busy && db.now() - ph.at > auto * 1000) return stepPhoto(1);
   const g = G();
   if (!g || S.game?.driver !== db.uid || S.game?.mode !== 'quiz' || busy) return;
   const now = db.now();
@@ -886,6 +940,11 @@ document.addEventListener('click', async (e) => {
     case 'team-n': return db.update('game/teams', { n: +d.n });
     case 'team-rand': return teamRandom();
     case 'team-cycle': { const T = S.game?.teams || {}; const n = T.n || 2; const cur = T.members?.[d.pid]; return db.set(`game/teams/members/${d.pid}`, cur == null ? 0 : cur + 1 >= n ? null : cur + 1); }
+    case 'ph-show': if (e.target.closest('.del')) return; return showPhoto(d.id);
+    case 'ph-del': return delPhoto(d.id);
+    case 'ph-step': return stepPhoto(+d.d);
+    case 'ph-hide': return db.update('game', { photo: null });
+    case 'ph-auto': return db.update('game', { photoOpt: { ...(S.game?.photoOpt || {}), auto: +d.s }, driver: db.uid });
     case 'timer': return startTimer(+d.s, $('#timerLabel')?.value.trim());
     case 'timer-custom': return startTimer(+$('#timerSec').value, $('#timerLabel').value.trim());
     case 'timer-add': { const t = S.game?.timer; if (!t) return; const base = Math.max(t.end, db.now()); return db.update('game/timer', { end: base + +d.s * 1000, total: Math.max(t.total, base + +d.s * 1000 - db.now()) }); }
@@ -965,8 +1024,10 @@ document.addEventListener('keydown', (e) => {
   if (e.key === 'ArrowRight' || e.key === ' ') {
     e.preventDefault();
     if (S.game?.mode === 'bingo') return drawBingo();
+    if (S.game?.mode === 'photos') return stepPhoto(1);
     if (S.game?.mode === 'quiz' && g) nextStep(g, sortedQ())?.run();
-  } else if (e.key === 'ArrowLeft' && S.game?.mode === 'quiz' && g && g.index > 0) prepareQ(g.index - 1);
+  } else if (e.key === 'ArrowLeft' && S.game?.mode === 'photos') stepPhoto(-1);
+  else if (e.key === 'ArrowLeft' && S.game?.mode === 'quiz' && g && g.index > 0) prepareQ(g.index - 1);
 });
 
 // ---------- チーム戦 ----------
