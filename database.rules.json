@@ -20,13 +20,30 @@
     },
     "roster": {
       ".read": "auth != null",
+      ".write": "auth != null && root.child('admins/' + auth.uid).exists()",
+      "$pid": {
+        "nick": {
+          ".write": "auth != null && root.child('claims/' + $pid).val() === auth.uid",
+          ".validate": "!newData.exists() || (newData.isString() && newData.val().length >= 1 && newData.val().length <= 12)"
+        }
+      }
+    },
+    "secrets": {
+      ".read": "auth != null && root.child('admins/' + auth.uid).exists()",
       ".write": "auth != null && root.child('admins/' + auth.uid).exists()"
+    },
+    "proofs": {
+      ".read": "auth != null && root.child('admins/' + auth.uid).exists()",
+      "$uid": {
+        ".write": "auth != null && auth.uid === $uid",
+        ".validate": "newData.isString() && newData.val().length <= 20"
+      }
     },
     "claims": {
       ".read": "auth != null",
       ".write": "auth != null && root.child('admins/' + auth.uid).exists()",
       "$pid": {
-        ".write": "auth != null && ((!data.exists() && newData.val() === auth.uid && root.child('roster/' + $pid).exists()) || (data.val() === auth.uid && !newData.exists()))"
+        ".write": "auth != null && ((newData.val() === auth.uid && root.child('roster/' + $pid).exists() && root.child('secrets/' + $pid).exists() && newData.parent().parent().child('proofs/' + auth.uid).val() === root.child('secrets/' + $pid).val()) || (data.val() === auth.uid && !newData.exists()))"
       }
     },
 

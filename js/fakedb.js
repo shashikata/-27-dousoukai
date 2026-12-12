@@ -30,7 +30,9 @@ export function connect(host) {
     ws.onmessage = (ev) => {
       const m = JSON.parse(ev.data);
       if (m.op === 'hello') {
-        tree = m.tree || {}; offset = m.now - Date.now(); uid = m.uid;
+        tree = m.tree || {}; offset = m.now - Date.now();
+        // タブごとに uid を保つ（本番の匿名認証がリロード後も同じ uid になるのに合わせる）
+        uid = sessionStorage.getItem('fakeUid') || m.uid; sessionStorage.setItem('fakeUid', uid);
         resolve(api);
       } else if (m.op === 'patch') {
         for (const [p, v] of Object.entries(m.changes)) tree = setAt(tree, split(p), clone(v));
