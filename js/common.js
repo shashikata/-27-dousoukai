@@ -12,6 +12,7 @@ export const QTYPES = {
   free: '自由記述',
   majority: '多数派が正解',
   minhaya: 'みんはや風（1文字ずつ表示・入力して自動判定）',
+  points: 'ポイント付与（ゲームなど。司会が点を配る）',
 };
 
 // 解答の表記ゆれを吸収：全角半角・カタカナ→ひらがな・大文字小文字・空白や記号
@@ -73,4 +74,24 @@ export async function keepAwake() {
     let lock = await navigator.wakeLock?.request('screen');
     document.addEventListener('visibilitychange', async () => { if (document.visibilityState === 'visible') lock = await navigator.wakeLock?.request('screen'); });
   } catch { /* 非対応なら何もしない */ }
+}
+
+// ---- ログイン ----
+// ローマ字IDの表記ゆれを吸収（shouta / shota / syota、yuuki / yuki など）。これがそのまま pid になる
+export function romajiKey(s) {
+  return String(s ?? '')
+    .normalize('NFKD').replace(/[̀-ͯ]/g, '') // ō → o
+    .toLowerCase().replace(/[^a-z0-9]/g, '')
+    .replace(/sy/g, 'sh').replace(/zy|jy/g, 'j').replace(/ty|cy/g, 'ch')
+    .replace(/si/g, 'shi').replace(/ti/g, 'chi').replace(/tu/g, 'tsu').replace(/(?<![sc])hu/g, 'fu').replace(/zi/g, 'ji')
+    .replace(/shh/g, 'sh').replace(/chh/g, 'ch')
+    .replace(/ou|oo/g, 'o').replace(/uu/g, 'u').replace(/oh(?![aiueo])/g, 'o')
+    .replace(/([a-z])\1+/g, '$1');
+}
+// パスワード（6J26 / 6j26 / ６Ｊ２６ / 6J026 を同じに）。番号だけなら 6J を付ける
+export const PASS_PREFIX = '6J';
+export function normPass(s) {
+  let p = String(s ?? '').normalize('NFKC').toUpperCase().replace(/[^A-Z0-9]/g, '');
+  if (/^\d+$/.test(p)) p = PASS_PREFIX + p;
+  return p.replace(/([A-Z])0+(\d)/g, '$1$2');
 }

@@ -1,0 +1,170 @@
+// 大画面（プロジェクター用）。読むだけで、何も書き込まない。
+import { initDB } from './db.js';
+import { $, esc, arr, bingoLetter, keepAwake } from './common.js';
+import { SHAPES, TYPE_SHORT, connBanner, minhayaShown, startTicker, view, ranking, rosterList, visibleDrawn, pageURL, choiceHTML, dispName } from './ui.js';
+
+const S = { roster: undefined, claims: undefined, game: undefined, settings: undefined, scores: undefined, bingo: undefined };
+const stage = $('#stage');
+const show = view(stage);
+let db;
+try {
+  db = await initDB();
+} catch (e) {
+  stage.innerHTML = `<div class="s-center"><p class="s-big">接続できませんでした</p><p>${esc(e.message)}</p></div>`;
+  throw e;
+}
+connBanner(db);
+keepAwake();
+for (const k of Object.keys(S)) db.sub(k, (v) => { S[k] = v; if (k === 'game') onAward(); render(); });
+startTicker(db, (now) => { tick(now); render(); });
+
+$('#fs').onclick = () => { document.documentElement.requestFullscreen?.(); };
+document.addEventListener('fullscreenchange', () => { $('#fs').hidden = !!document.fullscreenElement; });
+
+const nameOf = (pid) => dispName(S.roster?.[pid]);
+let qr = null;
+const joinURL = pageURL('index.html');
+import('../vendor/lib.js').then((L) => L.qrToDataURL(joinURL, { margin: 1, width: 600, errorCorrectionLevel: 'M' })).then((u) => { qr = u; show.reset(); render(); });
+
+function render() {
+  if (Object.values(S).some((v) => v === undefined)) return;
+  document.title = `大画面 | ${S.settings?.title || '同窓会ゲーム'}`;
+  const g = S.game || {};
+  if (g.mode === 'quiz' && g.q) return renderQuiz(g.q);
+  if (g.mode === 'bingo') return renderBingo();
+  if (g.mode === 'ranking') return renderRanking(g);
+  return renderLobby();
+}
+
+function renderLobby() {
+  const r = rosterList(S.roster); const claimed = r.filter((x) => S.claims?.[x.pid]);
+  show(`lobby:${S.settings?.title}:${!!qr}:${r.map((x) => dispName(x) + (S.claims?.[x.pid] ? 1 : 0)).join()}`, () => `
+    <div class="s-lobby">
+      <div class="s-lobby-l">
+        <h1 class="s-title">${esc(S.settings?.title || '同窓会ゲーム')}</h1>
+        <p class="s-sub">スマホでQRコードを読み取ってログインしてね<br><small>ID: 下の名前のローマ字　パスワード: 6J＋出席番号</small></p>
+        <p class="s-count">参加 <b>${claimed.length}</b><small> / ${r.length}人</small></p>
+        <div class="s-names">${r.map((x) => `<span class="${S.claims?.[x.pid] ? 'on' : ''}">${esc(dispName(x))}</span>`).join('')}</div>
+      </div>
+      <div class="s-lobby-r">${qr ? `<img class="qr" src="${qr}" alt="参加用QRコード">` : ''}<p class="url">${esc(joinURL.replace(/\?.*$/, ''))}</p></div>
+    </div>`);
+}
+
+function renderQuiz(q) {
+  const head = `<div class="s-qhead"><span class="s-qno">第${q.index + 1}問<small> / ${q.total}</small></span><span class="tag t-${q.type}">${TYPE_SHORT[q.type]}</span></div>`;
+  if (q.phase === 'ready') {
+    return show(`ready:${q.key}`, () => `<div class="s-center pop"><p class="s-qbig">第${q.index + 1}問</p><p class="s-sub"><span class="tag t-${q.type}">${TYPE_SHORT[q.type]}</span></p></div>`);
+  }
+  const timer = q.deadline && q.phase === 'open' ? `<div class="s-timer"><b data-deadline="${q.deadline}"></b><div class="bar"><i data-bar-start="${q.openedAt}" data-bar-end="${q.deadline}"></i></div></div>` : '';
+  const nClaim = Object.keys(S.claims || {}).length;
+  if (q.phase === 'reveal') return renderReveal(q, head);
+  const status = q.phase === 'closed' ? '<div class="s-status">締め切り！</div>' : q.phase === 'judging' ? '<div class="s-status">判定中…</div>' : '';
+  switch (q.type) {
+    case 'choice': case 'majority': {
+      const ch = arr(q.choices);
+      return show(`open:${q.key}:${q.phase}:${q.answeredCount}`, () => `${head}<p class="s-qtext">${esc(q.text)}</p>
+        <div class="s-choices n${ch.length}">${ch.map((t, i) => `<div class="s-choice ${SHAPES[i].cls}">${choiceHTML(i, t)}</div>`).join('')}</div>
+        <div class="s-foot">${timer}<div class="s-answered">回答 <b>${q.answeredCount || 0}</b> / ${nClaim}</div>${status}</div>`);
+    }
+    case 'free':
+      return show(`open:${q.key}:${q.phase}:${q.answeredCount}`, () => `${head}<p class="s-qtext xl">${esc(q.text)}</p>
+        <div class="s-foot">${timer}<div class="s-answered">回答 <b>${q.answeredCount || 0}</b> / ${nClaim}</div>${status}</div>`);
+    case 'buzzer': {
+      const queue = arr(q.queue);
+      return show(`bz:${q.key}:${queue.join()}:${q.answerer}:${JSON.stringify(q.locked || {})}`, () => `${head}<p class="s-qtext xl">${esc(q.text)}</p>
+        <div class="s-queue">${queue.length ? queue.map((p, i) => `<div class="${p === q.answerer ? 'now' : ''} ${q.locked?.[p] ? 'out' : ''}"><span>${i + 1}</span>${esc(nameOf(p))}${q.locked?.[p] ? ' ×' : ''}</div>`).join('') : '<p class="s-sub">早押し受付中！</p>'}</div>`);
+    }
+    case 'minhaya': {
+      const locked = Object.keys(q.locked || {});
+      return show(`mh:${q.key}:${q.answerer}:${locked.join()}:${q.lastWrong?.pid}`, () => `${head}
+        <p class="s-qtext xl mh"><span data-minhaya></span><i class="caret"></i></p>
+        <div class="s-mhstat">
+          ${q.answerer ? `<div class="s-answerer"><b>${esc(nameOf(q.answerer))}</b> さんが回答中… <span class="s-sec" data-deadline="${q.answerDeadline}"></span></div>` : q.readStart ? '' : ''}
+          ${q.lastWrong ? `<div class="s-wrong">× ${esc(nameOf(q.lastWrong.pid))}「${esc(q.lastWrong.v)}」</div>` : ''}
+          ${locked.length ? `<div class="s-locked">お手つき: ${locked.map((p) => esc(nameOf(p))).join('、')}</div>` : ''}
+        </div><div class="s-countin" data-countin="${q.readStart}"></div>`);
+    }
+    case 'points':
+      return show(`pt:${q.key}`, () => `${head}<p class="s-qtext xl">${esc(q.text)}</p>`);
+  }
+  return show(`unk:${q.key}`, head);
+}
+
+function renderReveal(q, head) {
+  const r = q.result || {};
+  show(`rv:${q.key}`, () => {
+    const gains = Object.entries(r.gains || {}).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]);
+    const ch = arr(q.choices); const c = arr(r.counts); const max = Math.max(1, ...c);
+    let body = '';
+    if (q.type === 'choice' || q.type === 'majority') {
+      const correct = q.type === 'choice' ? [r.correct] : arr(r.correct);
+      body = `<p class="s-qtext sm">${esc(q.text)}</p><div class="s-result">${ch.map((t, i) => `<div class="s-rrow ${SHAPES[i].cls} ${correct.includes(i) ? 'correct' : 'dim'}">
+        <div class="lbl">${choiceHTML(i, t)}</div><div class="s-rbar"><i style="--w:${(c[i] || 0) / max}"></i></div><b>${c[i] || 0}人</b></div>`).join('')}</div>`;
+      if (q.type === 'choice' && gains.length) body += `<div class="s-fast"><span>早かった人</span>${gains.slice(0, 5).map(([p, v], i) => `<em>${i + 1}. ${esc(nameOf(p))} <small>${v}点</small></em>`).join('')}</div>`;
+      if (q.type === 'majority') body += `<p class="s-sub">多数派を選んだ ${gains.length}人に ${q.points}点！</p>`;
+    } else if (q.type === 'free') {
+      body = `<p class="s-qtext sm">${esc(q.text)}</p><p class="s-answer">${esc(r.answerText)}</p>
+        <div class="s-groups">${arr(r.groups).map((gr) => `<span class="${gr.ok ? 'ok' : 'ng'}">${gr.ok ? '○' : '×'} ${esc(gr.t)} <small>${gr.n}</small></span>`).join('')}</div>
+        <p class="s-sub">正解 ${gains.length}人</p>`;
+    } else if (q.type === 'buzzer' || q.type === 'minhaya') {
+      body = `<p class="s-qtext sm">${esc(q.text)}</p><p class="s-answer">${esc(r.answerText)}</p>
+        ${r.winner ? `<p class="s-winner">🎉 ${esc(nameOf(r.winner))} さん 正解！ <small>+${r.gains?.[r.winner] ?? ''}点</small></p>` : '<p class="s-sub">正解者なし</p>'}`;
+    } else if (q.type === 'points') {
+      body = `<p class="s-qtext sm">${esc(q.text)}</p><div class="s-award-list">${gains.map(([p, v]) => `<div><b>${esc(nameOf(p))}</b><span>+${v}点</span></div>`).join('') || '<p class="s-sub">得点なし</p>'}</div>`;
+    }
+    return `${head}<div class="s-reveal">${body}</div>`;
+  });
+}
+
+// ---- ビンゴ ----
+let rouletteN = 1;
+function renderBingo() {
+  const b = S.bingo || {};
+  if (!b.seed) return show('bingo-wait', '<div class="s-center"><p class="s-big">ビンゴ準備中…</p></div>');
+  const { list, pending } = visibleDrawn(b, db.now());
+  const set = new Set(list); const last = list.at(-1);
+  const winners = Object.entries(b.winners || {}).filter(([, k]) => k <= list.length).sort((a, x) => a[1] - x[1]);
+  show(`bingo:${b.seed}:${list.length}:${pending}:${winners.length}:${b.reachCount}`, () => `
+    <div class="s-bingo">
+      <div class="s-bingo-l">
+        <div class="s-ball ${pending ? 'spinning' : 'landed'}">${pending ? '<span data-roulette></span>' : last ? `<small>${bingoLetter(last)}</small><span>${last}</span>` : '<span class="muted">?</span>'}</div>
+        <p class="s-sub">${list.length}個目</p>
+        <div class="s-bstats"><div>リーチ <b>${pending ? '…' : b.reachCount || 0}</b>人</div><div>ビンゴ <b>${winners.length}</b>人</div></div>
+        ${winners.length ? `<div class="s-bwin">${winners.slice(0, 4).map(([p, k]) => `<span>🎉 ${esc(nameOf(p))}<small>${k}個目</small></span>`).join('')}${winners.length > 4 ? `<span>ほか${winners.length - 4}人</span>` : ''}</div>` : ''}
+      </div>
+      <div class="s-board">${'BINGO'.split('').map((L, r) => `<div class="s-brow"><b>${L}</b>${Array.from({ length: 15 }, (_, i) => r * 15 + i + 1).map((n) => `<span class="${set.has(n) ? 'hit' : ''} ${n === last && !pending ? 'new' : ''}">${n}</span>`).join('')}</div>`).join('')}</div>
+    </div>`);
+}
+
+// ---- ランキング ----
+function renderRanking(g) {
+  const list = ranking(S.roster, S.claims, S.scores).filter((r) => r.rank <= 10).slice(0, 10);
+  show(`rank:${g.rankAt}:${list.map((r) => r.pid + r.score).join()}`, () => `<h1 class="s-rtitle">ランキング</h1>
+    <ol class="s-rank">${list.map((r, i) => `<li class="r${r.rank}" style="animation-delay:${(list.length - 1 - i) * 0.7 + (r.rank === 1 ? 1.2 : 0)}s"><span class="rk">${r.rank}</span><span class="nm">${esc(r.name)}</span><b>${r.score}<small>点</small></b></li>`).join('')}</ol>`);
+}
+
+// ---- ポイント付与のお知らせ ----
+let lastAward;
+function onAward() {
+  const a = S.game?.award;
+  if (lastAward === undefined) { lastAward = a?.key ?? null; return; }
+  if (!a?.key || a.key === lastAward) return;
+  lastAward = a.key;
+  const el = $('#overlay');
+  el.innerHTML = `<div class="s-award pop"><p class="pts">${a.pts > 0 ? '+' : ''}${a.pts}点</p>${a.note ? `<p class="note">${esc(a.note)}</p>` : ''}
+    <div class="names">${Object.keys(a.pids || {}).map((p) => `<span>${esc(nameOf(p))}</span>`).join('')}</div></div>`;
+  el.classList.add('on');
+  clearTimeout(onAward.t); onAward.t = setTimeout(() => el.classList.remove('on'), 6000);
+}
+
+function tick(now) {
+  const q = S.game?.q;
+  if (S.game?.mode === 'quiz' && q?.type === 'minhaya') {
+    const t = (q.text || '').slice(0, minhayaShown(q, now));
+    for (const el of document.querySelectorAll('[data-minhaya]')) if (el.textContent !== t) el.textContent = t;
+    const ci = document.querySelector('[data-countin]');
+    if (ci) { const s = Math.ceil((+ci.dataset.countin - now) / 1000); ci.textContent = s > 0 && q.phase === 'open' ? s : ''; }
+  }
+  const r = document.querySelector('[data-roulette]');
+  if (r) { rouletteN = 1 + Math.floor(Math.random() * 75); r.textContent = rouletteN; }
+}

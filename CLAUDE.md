@@ -23,15 +23,21 @@
 | `js/common.js` | `esc`, `arr`（Firebaseの配列/オブジェクトの揺れ吸収）, `QTYPES`, `normalizeAnswer`/`isCorrectText`（表記ゆれ吸収）, `speedScore`, `bingoCard(seed,pid)`（決定的に生成）, `bingoStatus(card, drawnSet)`, `bingoLetter`, `keepAwake` |
 | `database.rules.json` | セキュリティルール（下記のデータ設計に対応）。Firebaseコンソールに貼る |
 
-## これから作るもの
+## 画面（実装済み）
 
-`index.html` / `host.html` / `screen.html`、`css/style.css`、`js/player.js` / `js/host.js` / `js/screen.js`、ユーザー向けの `README.md` の仕上げ。
+| ファイル | 中身 |
+|---|---|
+| `index.html` + `js/player.js` | 参加者。ログイン → ニックネーム → ロビー/クイズ/ビンゴ/順位 |
+| `host.html` + `js/host.js` | 司会。タブ「進行・問題・名簿・設定」。判定と得点計算はすべてここ |
+| `screen.html` + `js/screen.js` | 大画面。読むだけ |
+| `js/ui.js` | 3画面共通（接続バナー、カウントダウン、`view()` 差分描画、`minhayaShown`、`ranking`、`dispName` など） |
+| `css/style.css` | 共通スタイル。大画面は `body.screen` 以下で vw/vh 指定 |
 
 ## はしの要望（必ず満たす）
 
-1. **クイズは5形式**: 4択（早いほど高得点）、早押し（口頭回答）、自由記述（司会が判定）、多数派が正解、**みんはや風**（問題文が1文字ずつ表示→早押し→押した人が答えを入力→自動判定）。
+1. **クイズは6形式**: ポイント付与（司会が名前を選んで点を配る。ゲーム用）を追加。ほかは 4択（早いほど高得点）、早押し（口頭回答）、自由記述（司会が判定）、多数派が正解、**みんはや風**（問題文が1文字ずつ表示→早押し→押した人が答えを入力→自動判定）。
 2. **ビンゴ**: カードは各自のスマホに自動で配る。抽選番号で自動マーク、リーチ/ビンゴも自動判定。
-3. **参加方法**: 名簿から自分の名前を選ぶ（名簿は司会画面で登録）。
+3. **参加方法**: ID＝下の名前のローマ字、パスワード＝6J＋出席番号 でログインし、入ったらニックネームを決められる（名簿は司会画面で「名前, ローマ字, 番号」を貼って登録）。ローマ字の表記ゆれは `romajiKey()`、パスワードの表記ゆれは `normPass()` で吸収。
 4. **大画面あり**。ただし**問題文を各自のスマホにも表示するかどうかを、司会の設定でオン/オフ**できること（`settings/showQuestionOnPhone`）。
 5. 名簿や答えなどの個人情報・ネタバレは**リポジトリに入れない**（Publicなので）。すべてFirebaseに置き、答えは司会しか読めない。
 
@@ -41,24 +47,30 @@
 admins/{uid}: true | "<招待コード>"   最初の1人は空のとき true で自分を登録。2人目以降は adminInvites のコードで登録
 adminInvites/{code}: true            司会のみ読み書き
 settings: { title, showQuestionOnPhone: bool }   全員読み・司会書き
-roster/{pid}: { name, order }        全員読み・司会書き。pid は db.key() で作る
-claims/{pid}: uid                    参加者が setIfAbsent で自分の名前を確保。本人は解除可、司会はいつでも変更可
+roster/{pid}: { name, login, order, nick }   全員読み・司会書き。pid = romajiKey(ローマ字)。nick だけは本人（claims/{pid}===uid）も書ける（12字以内）
+secrets/{pid}: "6J26"                パスワード（normPass 済み）。司会のみ読み書き
+proofs/{uid}: "6J26"                 ログイン時に本人が書く。司会のみ読める
+claims/{pid}: uid                    ログイン＝ update('', {proofs/uid: pw, claims/pid: uid}) を1回で書く。ルールが proofs と secrets の一致を確認。
+                                     パスワードが合えば上書きできる（スマホを替えた人は再ログインで引き継ぎ）。本人は解除可、司会はいつでも変更可
 qbank/{qid}: { order, type, text, choices[], answer(番号), accept[](正解表記の候補), limit(秒), points, penalty }   司会のみ（ネタバレ防止）
 game: 全員読み・司会書き
   mode: 'lobby' | 'quiz' | 'bingo' | 'ranking'
-  q: { key(ラウンドキー), index, total, type, text, choices, limit, points,
+  driver: uid       自動進行（締切・みんはや）をする司会端末＝最後に操作した司会端末
+  rankAt            ランキングのアニメを流し直す合図
+  award: { key, at, pts, note, pids/{pid}: true }   いつでもポイント付与。スクリーンとスマホにお知らせが出る
+  q: { key(ラウンドキー), qid, index, total, type, text,   // text/choices は出題(open)時に入れる choices, limit, points,
        phase: 'ready' | 'open' | 'closed' | 'judging' | 'reveal',
        openedAt, deadline,              // サーバー時刻ミリ秒
        acceptAnswers: bool, acceptBuzz: bool,
        answeredCount,
        // 早押し・みんはや
-       queue[], answerer: pid, answerDeadline, locked/{pid}: true,
+       queue[], answerer: pid, answerDeadline, locked/{pid}: true, lastWrong: {pid, v},
        readStart, readOffset, cps, paused,   // みんはやの表示文字数 = paused ? readOffset : readOffset + floor((now - readStart)/1000*cps)
-       result: { correct, counts[], gains/{pid}: 点, note } }
+       result: { correct, counts[], gains/{pid}: 点, answerText, winner, groups[{t,n,ok}] } }
 answers/{rk}/{pid}: { v: 番号 or 文字列(60字以内), at: サーバー時刻 }   1回だけ書ける。読めるのは司会のみ
 buzz/{rk}/{pid}: { at: サーバー時刻 }                                   1回だけ。locked の人は不可
 scores/{pid}: 合計点          全員読み・司会書き
-bingo: { seed, drawn{0..n}: 番号, winners/{pid}: 何番目の抽選で揃ったか, reachCount }   全員読み・司会書き
+bingo: { seed, drawn{0..n}: 番号, winners/{pid}: 何番目の抽選で揃ったか, reachCount, lastAt }   全員読み・司会書き。lastAt から2.6秒は演出中で、最新番号を伏せる
 ```
 
 ルールの要点: 回答は `game/q/key` が一致し、`acceptAnswers` かつ締切前、または自分が `answerer` で `answerDeadline` 前のときだけ書ける。`at` は `now` と一致必須（`db.TS` を入れる）。
@@ -73,6 +85,7 @@ bingo: { seed, drawn{0..n}: 番号, winners/{pid}: 何番目の抽選で揃っ�
 - **早押し**: open で buzz を受け付ける。司会は `at` 順の行列を見て ○ / ×。× なら次の人へ。○ か「スルー」で reveal。
 - **みんはや**: 出題の3秒後に `readStart` から1文字ずつ表示（cps のデフォルトは6）。buzz を受けたら司会側は300msほど待ってから最も早い `at` を選び、`paused`・`readOffset`・`answerer`・`answerDeadline`（15秒）を設定。押した人のスマホに入力欄を出す。`isCorrectText` で自動判定。正解なら reveal。誤答か時間切れなら `locked` に入れて、表示を再開する。全文が出てから5秒たっても誰も押さなければ reveal（得点なし）。
 - **ビンゴ**: 司会が抽選ボタンを押すと、まだ出ていない番号を1つ `drawn` に追加する。スクリーンでは大きな番号（ルーレット演出）と1〜75の履歴を表示。各スマホは自分のカードを `bingoCard(seed, pid)` で作り、自動でマークしてリーチ/ビンゴを表示。勝者は司会画面が全員分を計算して `winners` に書く（同じ回に揃った人は同着）。名前を確保した人だけが対象。
+- **ポイント付与（形式）**: open でお題を表示 → 司会が名前をタップして点を決める（±10調整可）→ 確定で reveal。
 - **ランキング**: `mode='ranking'` でスクリーンに上位10人をアニメ付きで表示。スマホには自分の順位と点数を表示。司会は点数を手動で±調整できる。
 - **ロビー**: スクリーンにタイトル、参加用QRコード（`qrToDataURL(location.origin + パス + 'index.html')`）、参加者数と名前。
 - **問題の編集**: 司会画面にフォーム式のエディタ（並べ替え・形式選択・選択肢・正解・accept・制限時間・配点）。加えて、スプレッドシートからTSVを貼り付けて一括登録、JSONでのエクスポート/インポート（バックアップ用）。
@@ -88,6 +101,8 @@ bingo: { seed, drawn{0..n}: 番号, winners/{pid}: 何番目の抽選で揃っ�
 
 ## テスト方法
 
+`?fake=` のときは uid をタブごとに sessionStorage に保つ（リロードしても同じ人のまま）。簡易DBはルールを検証しないので、パスワード違いの拒否は本番ルールでしか確かめられない。
+
 この開発環境では Firebase エミュレータのダウンロードがブロックされたため、簡易DBで動作を確認する。
 
 ```
@@ -97,7 +112,7 @@ npm run serve     # http://localhost:8000
 # http://localhost:8000/host.html?fake=localhost:8787 など
 ```
 
-Playwright で参加者30タブ＋司会＋スクリーンを同時に開き、全形式とビンゴを1周させる。本番のルールは、Firebaseコンソールの「ルール」→「ルールプレイグラウンド」で主要な書き込み（claim、回答、締切後の回答拒否、他人名義の書き込み拒否）を確認する。
+Playwright で参加者30人（コンテキストを分ける）＋司会＋スクリーンを同時に開き、全形式とビンゴを1周させる。本番のルールは、Firebaseコンソールの「ルール」→「ルールプレイグラウンド」で主要な書き込み（ログイン＝proofs+claims、パスワード違いの拒否、回答、締切後の回答拒否、他人名義の書き込み拒否）を確認する。
 
 ## 公開手順（はし側の作業）
 
