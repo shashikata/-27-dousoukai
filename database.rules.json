@@ -1,0 +1,71 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+
+    "admins": {
+      ".read": "auth != null",
+      "$uid": {
+        ".write": "auth != null && (root.child('admins/' + auth.uid).exists() || (auth.uid === $uid && ((newData.val() === true && !root.child('admins').exists()) || (newData.isString() && newData.val().length < 40 && root.child('adminInvites/' + newData.val()).exists()))))"
+      }
+    },
+    "adminInvites": {
+      ".read": "auth != null && root.child('admins/' + auth.uid).exists()",
+      ".write": "auth != null && root.child('admins/' + auth.uid).exists()"
+    },
+
+    "settings": {
+      ".read": "auth != null",
+      ".write": "auth != null && root.child('admins/' + auth.uid).exists()"
+    },
+    "roster": {
+      ".read": "auth != null",
+      ".write": "auth != null && root.child('admins/' + auth.uid).exists()"
+    },
+    "claims": {
+      ".read": "auth != null",
+      ".write": "auth != null && root.child('admins/' + auth.uid).exists()",
+      "$pid": {
+        ".write": "auth != null && ((!data.exists() && newData.val() === auth.uid && root.child('roster/' + $pid).exists()) || (data.val() === auth.uid && !newData.exists()))"
+      }
+    },
+
+    "qbank": {
+      ".read": "auth != null && root.child('admins/' + auth.uid).exists()",
+      ".write": "auth != null && root.child('admins/' + auth.uid).exists()"
+    },
+    "game": {
+      ".read": "auth != null",
+      ".write": "auth != null && root.child('admins/' + auth.uid).exists()"
+    },
+    "scores": {
+      ".read": "auth != null",
+      ".write": "auth != null && root.child('admins/' + auth.uid).exists()"
+    },
+    "bingo": {
+      ".read": "auth != null",
+      ".write": "auth != null && root.child('admins/' + auth.uid).exists()"
+    },
+
+    "answers": {
+      ".read": "auth != null && root.child('admins/' + auth.uid).exists()",
+      ".write": "auth != null && root.child('admins/' + auth.uid).exists()",
+      "$rk": {
+        "$pid": {
+          ".write": "auth != null && !data.exists() && root.child('claims/' + $pid).val() === auth.uid && root.child('game/q/key').val() === $rk && ((root.child('game/q/phase').val() === 'open' && root.child('game/q/acceptAnswers').val() === true && (!root.child('game/q/deadline').exists() || now <= root.child('game/q/deadline').val())) || (root.child('game/q/answerer').val() === $pid && now <= root.child('game/q/answerDeadline').val()))",
+          ".validate": "newData.hasChildren(['v', 'at']) && newData.child('at').val() === now && (newData.child('v').isNumber() || (newData.child('v').isString() && newData.child('v').val().length <= 60))"
+        }
+      }
+    },
+    "buzz": {
+      ".read": "auth != null && root.child('admins/' + auth.uid).exists()",
+      ".write": "auth != null && root.child('admins/' + auth.uid).exists()",
+      "$rk": {
+        "$pid": {
+          ".write": "auth != null && !data.exists() && root.child('claims/' + $pid).val() === auth.uid && root.child('game/q/key').val() === $rk && root.child('game/q/acceptBuzz').val() === true && !root.child('game/q/locked/' + $pid).exists()",
+          ".validate": "newData.hasChildren(['at']) && newData.child('at').val() === now"
+        }
+      }
+    }
+  }
+}
