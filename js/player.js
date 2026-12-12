@@ -83,15 +83,69 @@ function render() {
   const me = $('#me');
   me.hidden = !pid;
   if (pid) drawMe(pid);
+  watchMine(pid);
   if (!pid) { menu = false; return renderLogin(); }
   if (menu || (!S.roster[pid].nick && !localStorage.getItem(`nickAsked:${pid}`))) return renderNick(pid);
   const g = S.game || {};
   if (g.mode === 'quiz' && g.q) return renderQuiz(pid, g.q);
   if (g.mode === 'bingo') return renderBingo(pid);
   if (g.mode === 'ranking') return renderRanking(pid);
-  return show(`lobby:${pid}:${nameOf(pid)}`, () => `<div class="card center hello">
+  if (g.mode === 'photos') return show(`photos:${photoSig(pid)}`, () => `<div class="card center"><p class="big">写真を上映中</p><p class="muted">大画面を見てね</p></div>${photoCard(pid)}`);
+  return show(`lobby:${pid}:${nameOf(pid)}:${photoSig(pid)}`, () => `<div class="card center hello">
     <p class="big">${esc(nameOf(pid))} さん</p><p>ようこそ。<br>始まるまで少し待っててね。</p>
-    <p class="hint">この画面を開いたままにしておいてね。</p></div>`);
+    <p class="hint">この画面を開いたままにしておいてね。</p></div>${photoCard(pid)}`);
+}
+
+// ---------- 懐かしの写真（送るだけ。見るのは大画面） ----------
+const PHOTO_MAX = 10;
+let mine = { pid: null, ids: {}, off: null }; let upBusy = '';
+function watchMine(pid) {
+  if (mine.pid === pid) return;
+  mine.off?.(); mine = { pid, ids: {}, off: null };
+  if (pid) mine.off = db.sub(`photoMine/${pid}`, (v) => { mine.ids = v || {}; show.reset(); render(); });
+}
+const photoOpen = () => S.settings?.photoUpload === true;
+const photoSig = (pid) => (photoOpen() ? `${Object.keys(mine.ids).length}:${upBusy}` : 'x');
+function photoCard(pid) {
+  if (!photoOpen()) return '';
+  const n = Object.keys(mine.ids).length; const left = PHOTO_MAX - n;
+  return `<form class="card photo-up" data-form="photo">
+    <h2>懐かしの写真を送る</h2>
+    <p class="muted">大画面で上映します。司会が選んで映すので、送った写真がすぐ全部出るわけではないよ。</p>
+    ${upBusy ? `<p class="big">${esc(upBusy)}</p>` : left > 0 ? `
+    <label class="btn primary big filebtn">写真を選ぶ<input type="file" name="f" accept="image/*" multiple hidden></label>
+    <input name="cap" maxlength="30" placeholder="ひとこと（任意・例: 修学旅行の夜）" autocomplete="off">
+    <p class="hint">あと ${left}枚 送れます（送った: ${n}枚）</p>` : `<p>送れるのは ${PHOTO_MAX}枚まで。ありがとう！</p>`}
+  </form>`;
+}
+// 長辺 max px の JPEG にする
+async function shrink(file, max, q) {
+  const url = URL.createObjectURL(file);
+  try {
+    const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error('読み込めない画像')); i.src = url; });
+    const k = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight));
+    const c = document.createElement('canvas'); c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k);
+    const x = c.getContext('2d'); x.fillStyle = '#000'; x.fillRect(0, 0, c.width, c.height); x.drawImage(img, 0, 0, c.width, c.height);
+    let d = c.toDataURL('image/jpeg', q);
+    for (let qq = q - 0.1; d.length > 900000 && qq > 0.5; qq -= 0.1) d = c.toDataURL('image/jpeg', qq);
+    return d;
+  } finally { URL.revokeObjectURL(url); }
+}
+async function uploadPhotos(pid, files, cap) {
+  const list = [...files].slice(0, PHOTO_MAX - Object.keys(mine.ids).length);
+  if (!list.length) return;
+  let ok = 0;
+  for (const [i, f] of list.entries()) {
+    upBusy = `送信中… ${i + 1} / ${list.length}`; show.reset(); render();
+    try {
+      const big = await shrink(f, 1920, 0.85); const th = await shrink(f, 360, 0.7);
+      const id = db.key();
+      await db.update('', { [`photos/${id}`]: big, [`photoThumbs/${id}`]: th, [`photoMeta/${id}`]: { pid, at: db.TS, cap: cap || null }, [`photoMine/${pid}/${id}`]: true });
+      ok++;
+    } catch (e) { console.warn(e); toast(`送れなかった写真があります（${e.message}）`); }
+  }
+  upBusy = ''; show.reset(); render();
+  if (ok) { toast(`${ok}枚 送りました！`); vib(30); }
 }
 
 function renderLogin() {
@@ -276,10 +330,16 @@ main.addEventListener('click', async (e) => {
   } else if (d.act === 'answer') { for (const x of main.querySelectorAll('.choice')) x.disabled = true; b.classList.add('chosen'); sendAnswer(+d.v); }
   else if (d.act === 'buzz') { b.disabled = true; buzz(); }
 });
+main.addEventListener('change', (e) => {
+  if (e.target.name !== 'f' || !e.target.files?.length) return;
+  const f = e.target.form; const pid = myPid(); if (!pid) return;
+  uploadPhotos(pid, e.target.files, f.cap.value.trim().slice(0, 30));
+});
 main.addEventListener('submit', async (e) => {
   e.preventDefault();
   const f = e.target; const kind = f.dataset.form;
   if (kind === 'login') return login(f);
+  if (kind === 'photo') return;
   if (kind === 'nick') {
     const pid = myPid(); if (!pid) return;
     const nick = f.nick.value.trim().slice(0, 12);
