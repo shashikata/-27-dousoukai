@@ -1,10 +1,11 @@
 // 3画面で共通の表示まわり
-import { esc, arr } from './common.js?v=mxkpgmuq';
+import { esc, arr } from './common.js?v=mxkq5356';
 
 // 画面の「いまの状態」（司会・参加者・大画面で同じになっているかの確認用）
 export function stateKey(game) {
   const g = game || {}; const m = g.mode || 'lobby';
   if (m === 'quiz' && g.q) return `quiz:${g.q.key}:${g.q.phase}`;
+  if (m === 'vote') return g.vote?.key ? `vote:${g.vote.key}:${g.vote.phase}` : 'vote';
   return m;
 }
 
@@ -57,6 +58,32 @@ export function startTicker(db, extra) {
   }, 100);
 }
 
+// 画像を長辺 max px の JPEG（dataURL）にする。limit 文字を超えたら画質を下げる
+export async function shrinkImage(file, max, q, limit = 900000) {
+  const url = URL.createObjectURL(file);
+  try {
+    const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error('読み込めない画像')); i.src = url; });
+    const k = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight));
+    const c = document.createElement('canvas'); c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k);
+    const x = c.getContext('2d'); x.fillStyle = '#000'; x.fillRect(0, 0, c.width, c.height); x.drawImage(img, 0, 0, c.width, c.height);
+    let d = c.toDataURL('image/jpeg', q);
+    for (let qq = q - 0.1; d.length > limit && qq > 0.3; qq -= 0.1) d = c.toDataURL('image/jpeg', qq);
+    return d;
+  } finally { URL.revokeObjectURL(url); }
+}
+
+// 問題の写真（qimg/{qid}）。出題中だけ読める。読めたら onload を呼ぶ
+export function qimgLoader(db, onload) {
+  const cache = new Map();
+  return (qid) => {
+    if (!qid) return null;
+    if (cache.has(qid)) return cache.get(qid);
+    cache.set(qid, null);
+    db.get(`qimg/${qid}`).then((d) => { cache.set(qid, d || ''); onload(); }).catch(() => cache.delete(qid));
+    return null;
+  };
+}
+
 // ---- チーム戦（game/teams = { on, n, names[], members{pid: 番号} }）----
 export const TEAM_COLORS = ['#0a84ff', '#ff9f0a', '#30d158', '#ff375f', '#bf5af2', '#64d2ff'];
 export const teamName = (teams, i) => arr(teams?.names)[i] || `チーム${'ABCDEF'[i] || i + 1}`;
@@ -103,7 +130,7 @@ export const rosterList = (roster) => Object.entries(roster || {}).map(([pid, r]
 // 順位（同点は同順位）。名前を確保した人と、点数を持っている人が対象
 export function ranking(roster, claims, scores) {
   const list = rosterList(roster)
-    .filter((r) => claims?.[r.pid] || scores?.[r.pid])
+    .filter((r) => (claims?.[r.pid] && !r.noQuiz) || scores?.[r.pid])
     .map((r) => ({ pid: r.pid, name: dispName(r), score: scores?.[r.pid] || 0 }))
     .sort((a, b) => b.score - a.score || 0);
   for (const r of list) r.rank = 1 + list.filter((x) => x.score > r.score).length;

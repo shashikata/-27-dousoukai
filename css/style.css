@@ -291,7 +291,7 @@ button.chip { cursor: pointer; min-height: 34px; }
 }
 .tabs button.on { background: var(--material-thick); color: var(--text); font-weight: 600; box-shadow: 0 1px 4px rgba(0,0,0,.12); }
 /* セグメントコントロール */
-.modebar { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 2px; padding: 2px; margin-bottom: 14px; background: var(--fill); border-radius: 11px; }
+.modebar { display: grid; grid-template-columns: repeat(auto-fit, minmax(64px, 1fr)); gap: 2px; padding: 2px; margin-bottom: 14px; background: var(--fill); border-radius: 11px; }
 .modebar button { min-height: 34px; border-radius: 9px; border: 0; background: transparent; color: var(--text); font: inherit; font-size: .88rem; font-weight: 500; cursor: pointer; white-space: nowrap; padding: 0 4px; }
 .modebar button.on { background: var(--material-thick); font-weight: 600; box-shadow: 0 1px 4px rgba(0,0,0,.14); }
 .ans { color: var(--ok); font-weight: 500; font-size: .92rem; }
@@ -737,3 +737,41 @@ body.player main { padding-bottom: 90px; }
 .s-photos .ph-no { position: absolute; right: 3vw; bottom: 3vh; font-size: 1.2vw; color: rgba(255,255,255,.5); font-variant-numeric: tabular-nums; }
 @keyframes phIn { from { opacity: 0; } to { opacity: 1; } }
 @keyframes phZoom { from { transform: scale(1); } to { transform: scale(1.04); } }
+
+/* ---- 問題の写真 ---- */
+.qimg { display: block; max-width: 688px; width: calc(100% - 32px); max-height: 42vh; object-fit: contain; margin: 16px auto -4px; border-radius: 14px; background: #000; }
+.qimg-host { display: block; max-width: 100%; max-height: 220px; object-fit: contain; border-radius: 10px; margin: 8px 0; background: #000; }
+.qimg-prev { display: block; max-width: 100%; max-height: 200px; object-fit: contain; border-radius: 10px; margin: 8px 0; background: #000; }
+.phgrid.sm { grid-template-columns: repeat(auto-fill, minmax(90px, 1fr)); max-height: 260px; overflow: auto; }
+.s-qimg { position: absolute; left: 3vw; top: 5vh; bottom: 5vh; width: 46vw; height: 90vh; object-fit: contain; border-radius: 1.4vw; z-index: 1; animation: phIn .6s ease both; }
+body.screen.withimg #stage { inset: 0 auto auto 0; width: calc(50vw / .6); height: calc(100vh / .6); transform-origin: 0 0; transform: translateX(50vw) scale(.6); }
+
+/* ---- 投票 ---- */
+.vlist { display: grid; gap: 6px; margin: 8px 0 12px; }
+.vrow { display: grid; grid-template-columns: 1.6em minmax(0, 8em) 1fr 2.4em; gap: 8px; align-items: center; font-size: .9rem; }
+.vrow .rk { color: var(--text-2); text-align: right; font-variant-numeric: tabular-nums; }
+.vrow .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vrow .bar, .s-vres .bar { height: 8px; background: var(--fill); border-radius: 99px; overflow: hidden; }
+.vrow .bar i, .s-vres .bar i { display: block; height: 100%; width: calc(var(--w) * 100%); background: var(--accent); border-radius: 99px; }
+.vrow b { text-align: right; font-variant-numeric: tabular-nums; }
+.vsearch { margin: 8px 0; }
+.vcands { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; }
+.vc { min-height: 52px; padding: 8px 10px; border-radius: 12px; border: 0; background: var(--fill); color: var(--text); font: inherit; font-weight: 600; cursor: pointer; text-align: left; }
+.vc small { display: block; font-weight: 400; font-size: .75rem; color: var(--text-2); }
+.vc:active { background: var(--accent); color: #fff; }
+.vres { list-style: none; padding: 0; margin: 12px 0; display: grid; gap: 8px; text-align: left; }
+.vres li { display: grid; grid-template-columns: 3em 1fr auto; align-items: center; padding: 10px 14px; border-radius: 12px; background: var(--fill); }
+.vres li.me { box-shadow: inset 0 0 0 2px var(--accent); }
+.vres .rk { color: var(--text-2); }
+.s-vtitle { font-size: 5.4vw; font-weight: 600; margin: 1vh 0 3vh; text-align: center; }
+.s-vtitle.sm { font-size: 3.2vw; margin: .5vh 0 4vh; }
+.s-vote { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+.s-vres { list-style: none; padding: 0; margin: 0; width: min(80vw, 140vh); display: grid; gap: 2vh; }
+.s-vres li { display: grid; grid-template-columns: 4vw minmax(0, 24vw) 1fr 9vw; align-items: center; gap: 1.6vw; padding: 1.8vh 2vw; border-radius: 1.2vw; background: rgba(255,255,255,.06); font-size: 2.6vw; font-weight: 600; opacity: 0; animation: slideIn .7s cubic-bezier(.2,.9,.3,1) forwards; }
+.s-vres li.r1 { font-size: 3.4vw; background: rgba(10,132,255,.18); }
+.s-vres .rk { color: rgba(255,255,255,.55); text-align: center; font-weight: 500; }
+.s-vres .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.s-vres .bar { height: 1.6vh; }
+.s-vres b { text-align: right; font-variant-numeric: tabular-nums; }
+.s-vres b small { font-size: .5em; margin-left: .2em; color: rgba(255,255,255,.6); }
+.s-vtotal { margin-top: 3vh; color: rgba(255,255,255,.5); font-size: 1.4vw; }

@@ -1,7 +1,7 @@
 // 参加者画面（スマホ）。answers / buzz に書くだけで、判定は司会画面が行う。
-import { initDB } from './db.js?v=mxkpgmuq';
-import { $, esc, arr, romajiKey, normPass, bingoCard, bingoStatus, bingoLetter, keepAwake } from './common.js?v=mxkpgmuq';
-import { SHAPES, TYPE_SHORT, connBanner, toast, minhayaShown, startTicker, view, ranking, rosterList, visibleDrawn, choiceHTML, dispName, stateKey, drawTimer, teamScores, teamName, TEAM_COLORS } from './ui.js?v=mxkpgmuq';
+import { initDB } from './db.js?v=mxkq5356';
+import { $, esc, arr, romajiKey, normPass, bingoCard, bingoStatus, bingoLetter, keepAwake } from './common.js?v=mxkq5356';
+import { SHAPES, TYPE_SHORT, connBanner, toast, minhayaShown, startTicker, view, ranking, rosterList, visibleDrawn, choiceHTML, dispName, stateKey, drawTimer, teamScores, teamName, TEAM_COLORS, shrinkImage, qimgLoader } from './ui.js?v=mxkq5356';
 
 const S = { roster: undefined, claims: undefined, game: undefined, settings: undefined, scores: undefined, bingo: undefined };
 const main = $('#main');
@@ -87,7 +87,13 @@ function render() {
   if (!pid) { menu = false; return renderLogin(); }
   if (menu || (!S.roster[pid].nick && !localStorage.getItem(`nickAsked:${pid}`))) return renderNick(pid);
   const g = S.game || {};
+  drawQimg(g);
+  if (g.mode === 'quiz' && g.q && S.roster[pid].noQuiz) {
+    return show(`watch:${g.q.key}:${g.q.phase}:${showQ()}`, () => `<div class="card center"><div class="qhead"><span class="qno">第${g.q.index + 1}問</span><span class="tag t-${g.q.type}">${TYPE_SHORT[g.q.type]}</span></div>
+      <p class="big">クイズは見学中</p>${showQ() && g.q.text && g.q.phase !== 'ready' && g.q.type !== 'minhaya' ? `<p class="qtext">${esc(g.q.text)}</p>` : ''}<p class="muted">大画面を見て楽しんでね</p></div>`);
+  }
   if (g.mode === 'quiz' && g.q) return renderQuiz(pid, g.q);
+  if (g.mode === 'vote') return renderVote(pid, g.vote || {});
   if (g.mode === 'bingo') return renderBingo(pid);
   if (g.mode === 'ranking') return renderRanking(pid);
   if (g.mode === 'photos') return show(`photos:${photoSig(pid)}`, () => `<div class="card center"><p class="big">写真を上映中</p><p class="muted">大画面を見てね</p></div>${photoCard(pid)}`);
@@ -118,19 +124,6 @@ function photoCard(pid) {
     <p class="hint">あと ${left}枚 送れます（送った: ${n}枚）</p>` : `<p>送れるのは ${PHOTO_MAX}枚まで。ありがとう！</p>`}
   </form>`;
 }
-// 長辺 max px の JPEG にする
-async function shrink(file, max, q) {
-  const url = URL.createObjectURL(file);
-  try {
-    const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error('読み込めない画像')); i.src = url; });
-    const k = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight));
-    const c = document.createElement('canvas'); c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k);
-    const x = c.getContext('2d'); x.fillStyle = '#000'; x.fillRect(0, 0, c.width, c.height); x.drawImage(img, 0, 0, c.width, c.height);
-    let d = c.toDataURL('image/jpeg', q);
-    for (let qq = q - 0.1; d.length > 900000 && qq > 0.5; qq -= 0.1) d = c.toDataURL('image/jpeg', qq);
-    return d;
-  } finally { URL.revokeObjectURL(url); }
-}
 async function uploadPhotos(pid, files, cap) {
   const list = [...files].slice(0, PHOTO_MAX - Object.keys(mine.ids).length);
   if (!list.length) return;
@@ -138,7 +131,7 @@ async function uploadPhotos(pid, files, cap) {
   for (const [i, f] of list.entries()) {
     upBusy = `送信中… ${i + 1} / ${list.length}`; show.reset(); render();
     try {
-      const big = await shrink(f, 1920, 0.85); const th = await shrink(f, 360, 0.7);
+      const big = await shrinkImage(f, 1920, 0.85); const th = await shrinkImage(f, 360, 0.7, 100000);
       const id = db.key();
       await db.update('', { [`photos/${id}`]: big, [`photoThumbs/${id}`]: th, [`photoMeta/${id}`]: { pid, at: db.TS, cap: cap || null }, [`photoMine/${pid}/${id}`]: true });
       ok++;
@@ -146,6 +139,45 @@ async function uploadPhotos(pid, files, cap) {
   }
   upBusy = ''; show.reset(); render();
   if (ok) { toast(`${ok}枚 送りました！`); vib(30); }
+}
+
+// ---------- 問題の写真 ----------
+const qimg = qimgLoader(db, () => render());
+function drawQimg(g) {
+  const el = $('#qimg'); const q = g.q;
+  const on = g.mode === 'quiz' && q?.img && q.phase !== 'ready' && showQ();
+  const src = on ? qimg(q.qid) : null;
+  if (!src) { if (!el.hidden) { el.hidden = true; el.removeAttribute('src'); } return; }
+  if (el.getAttribute('src') !== src) el.src = src;
+  el.hidden = false;
+}
+
+// ---------- 投票 ----------
+function renderVote(pid, v) {
+  if (!v.key || v.phase === 'done') return show('vote:none', () => `<div class="card center"><p class="big">投票</p><p class="muted">まもなくお題が出るよ</p></div>`);
+  const mine = mem.get(`vote:${v.key}`);
+  const title = `<p class="muted">投票</p><p class="big">${esc(v.title)}</p>`;
+  if (v.phase === 'reveal') {
+    const top = arr(v.result?.top);
+    return show(`vote:${v.key}:reveal:${top.length}`, () => `<div class="card center">${title}
+      ${top.length ? `<ol class="vres">${top.slice(0, 3).map(([p, c], i) => `<li class="${p === pid ? 'me' : ''}"><span class="rk">${i + 1}位</span><span class="nm">${esc(nameOf(p))}</span><b>${c}票</b></li>`).join('')}</ol>` : '<p class="muted">票がありませんでした</p>'}
+      ${mine ? `<p class="muted">あなたは ${esc(nameOf(mine))} さんに投票</p>` : ''}</div>`);
+  }
+  if (v.phase === 'closed' || mine) {
+    return show(`vote:${v.key}:${v.phase}:${mine}`, () => `<div class="card center">${title}
+      ${mine ? `<p>あなたの投票: <b>${esc(nameOf(mine))}</b> さん</p>` : '<p class="muted">（投票なし）</p>'}<p>${v.phase === 'closed' ? '締め切り！ 発表を待ってね' : '締め切りまで待ってね'}</p></div>`);
+  }
+  const cands = rosterList(S.roster).filter((r) => !r.noVote && !(v.noSelf && r.pid === pid));
+  return show(`vote:${v.key}:open:${cands.length}`, () => `<div class="card">${title.replace('class="muted"', 'class="muted center"')}
+    <input class="vsearch" type="search" placeholder="名前でしぼりこむ" autocomplete="off" data-vsearch>
+    <div class="vcands">${cands.map((r) => `<button class="vc" data-act="vote" data-pid="${r.pid}" data-k="${esc((r.name + (r.nick || '') + r.pid).toLowerCase())}">${esc(dispName(r))}${r.nick ? `<small>${esc(r.name)}</small>` : ''}</button>`).join('')}</div>
+    <p class="hint">1人1票。投票したら変えられないよ。</p></div>`);
+}
+async function sendVote(pid, target) {
+  const v = S.game?.vote; if (!v?.key || v.phase !== 'open') return;
+  if (!confirm(`${nameOf(target)} さんに投票しますか？`)) return;
+  try { await db.set(`ballots/${v.key}/${pid}`, target); mem.set(`vote:${v.key}`, target); vib(30); } catch { toast('投票できませんでした（締め切られたかも）'); }
+  show.reset(); render();
 }
 
 function renderLogin() {
@@ -288,6 +320,7 @@ function renderBingo(pid) {
 function renderRanking(pid) {
   const list = ranking(S.roster, S.claims, S.scores);
   const me = list.find((r) => r.pid === pid);
+  if (!me && S.roster[pid]?.noQuiz) return show(`rank:watch:${list.length}`, () => `<div class="card center"><p class="big">ランキング発表</p><p class="muted">大画面を見てね（${list.length}人が参加）</p></div>`);
   const ts = teamScores(S.game?.teams, S.scores); const tm = S.game?.teams?.members?.[pid];
   const myTeam = ts.find((t) => t.i === tm);
   return show(`rank:${me?.rank}:${me?.score}:${list.length}:${myTeam?.rank}:${myTeam?.score}`, () => `<div class="card center"><p class="muted">あなたの順位</p>
@@ -329,6 +362,12 @@ main.addEventListener('click', async (e) => {
     if (pid && confirm('ログアウトしますか？')) { await db.remove(`claims/${pid}`).catch(() => toast('ログアウトできませんでした')); menu = false; }
   } else if (d.act === 'answer') { for (const x of main.querySelectorAll('.choice')) x.disabled = true; b.classList.add('chosen'); sendAnswer(+d.v); }
   else if (d.act === 'buzz') { b.disabled = true; buzz(); }
+  else if (d.act === 'vote' && pid) sendVote(pid, d.pid);
+});
+main.addEventListener('input', (e) => {
+  if (!e.target.matches('[data-vsearch]')) return;
+  const k = e.target.value.trim().toLowerCase();
+  for (const b of main.querySelectorAll('.vc')) b.hidden = !!k && !b.dataset.k.includes(k) && !b.textContent.toLowerCase().includes(k);
 });
 main.addEventListener('change', (e) => {
   if (e.target.name !== 'f' || !e.target.files?.length) return;

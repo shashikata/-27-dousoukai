@@ -1,7 +1,7 @@
 // 大画面（プロジェクター用）。読むだけで、何も書き込まない。
-import { initDB } from './db.js?v=mxkpgmuq';
-import { $, esc, arr, bingoLetter, keepAwake, normalizeAnswer } from './common.js?v=mxkpgmuq';
-import { SHAPES, TYPE_SHORT, connBanner, minhayaShown, startTicker, view, ranking, rosterList, visibleDrawn, pageURL, choiceHTML, dispName, stateKey, drawTimer, teamScores, TEAM_COLORS } from './ui.js?v=mxkpgmuq';
+import { initDB } from './db.js?v=mxkq5356';
+import { $, esc, arr, bingoLetter, keepAwake, normalizeAnswer } from './common.js?v=mxkq5356';
+import { SHAPES, TYPE_SHORT, connBanner, minhayaShown, startTicker, view, ranking, rosterList, visibleDrawn, pageURL, choiceHTML, dispName, stateKey, drawTimer, teamScores, TEAM_COLORS, qimgLoader } from './ui.js?v=mxkq5356';
 
 const S = { roster: undefined, claims: undefined, game: undefined, settings: undefined, scores: undefined, bingo: undefined };
 const stage = $('#stage');
@@ -54,11 +54,40 @@ function render() {
   document.title = `大画面 | ${S.settings?.title || '同窓会ゲーム'}`;
   stage.dataset.state = stateKey(S.game);
   const g = S.game || {};
+  drawQimg(g);
   if (g.mode === 'quiz' && g.q) return renderQuiz(g.q);
+  if (g.mode === 'vote') return renderVote(g.vote || {});
   if (g.mode === 'bingo') return renderBingo();
   if (g.mode === 'ranking') return renderRanking(g);
   if (g.mode === 'photos') return renderPhotos(g.photo);
   return renderLobby();
+}
+
+// ---- 問題の写真：左に大きく出し、問題（#stage）は右に縮めて並べる ----
+const qimg = qimgLoader(db, () => render());
+function drawQimg(g) {
+  const el = $('#qimg'); const q = g.q;
+  const src = g.mode === 'quiz' && q?.img && q.phase !== 'ready' ? qimg(q.qid) : null;
+  document.body.classList.toggle('withimg', !!src);
+  if (!src) { if (!el.hidden) el.hidden = true; return; }
+  if (el.getAttribute('src') !== src) el.src = src;
+  el.hidden = false;
+}
+
+// ---- 投票 ----
+function renderVote(v) {
+  if (!v.key || v.phase === 'done') return show('vote:none', () => `<div class="s-center"><h1 class="s-title">投票</h1><p class="s-sub">まもなくお題を発表</p></div>`);
+  const nClaim = Object.keys(S.claims || {}).length;
+  if (v.phase !== 'reveal') {
+    return show(`vote:${v.key}:${v.phase}:${v.count}`, () => `<div class="s-center pop"><p class="s-sub">投票</p><h1 class="s-vtitle">${esc(v.title)}</h1>
+      <p class="s-sub">${v.phase === 'open' ? 'スマホで1人1票、投票してね' : '締め切り！'}</p>
+      <p class="s-count">投票 <b>${v.count || 0}</b><small> / ${nClaim}人</small></p></div>`);
+  }
+  const top = arr(v.result?.top).slice(0, 5); const max = top[0]?.[1] || 1;
+  // 下の順位から1つずつ出して、1位は少しためる
+  return show(`vote:${v.key}:reveal`, () => `<div class="s-vote"><p class="s-sub">投票結果</p><h1 class="s-vtitle sm">${esc(v.title)}</h1>
+    ${top.length ? `<ol class="s-vres">${top.map(([p, c], i) => `<li class="r${i + 1}" style="animation-delay:${(top.length - 1 - i) * 1.1 + (i === 0 ? 1.6 : 0)}s"><span class="rk">${i + 1}</span><span class="nm">${esc(nameOf(p))}</span><span class="bar"><i style="--w:${c / max}"></i></span><b>${c}<small>票</small></b></li>`).join('')}</ol>` : '<p class="s-sub">票がありませんでした</p>'}
+    <p class="s-vtotal">投票 ${v.result?.total || 0}人</p></div>`);
 }
 
 // ---- 写真上映：今映す1枚だけ読める（ルールで game/photo/id と一致するものだけ） ----
@@ -110,7 +139,7 @@ function renderQuiz(q) {
     return show(`ready:${q.key}:${arr(q.order).join()}`, () => `<div class="s-center pop"><p class="s-qbig">第${q.index + 1}問</p><p class="s-sub"><span class="tag t-${q.type}">${TYPE_SHORT[q.type]}</span></p>${lineup}</div>`);
   }
   const timer = q.deadline && q.phase === 'open' ? `<div class="s-timer"><b data-deadline="${q.deadline}"></b><div class="bar"><i data-bar-start="${q.openedAt}" data-bar-end="${q.deadline}"></i></div></div>` : '';
-  const nClaim = Object.keys(S.claims || {}).length;
+  const nClaim = Object.keys(S.claims || {}).filter((p) => S.roster?.[p] && !S.roster[p].noQuiz).length;
   if (q.phase === 'reveal') return renderReveal(q, head);
   const status = q.phase === 'closed' ? '<div class="s-status">締め切り！</div>' : q.phase === 'judging' ? '<div class="s-status">判定中…</div>' : '';
   switch (q.type) {
