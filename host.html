@@ -5,7 +5,18 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex">
 <title>司会 | 同窓会ゲーム</title>
-<link rel="stylesheet" href="css/style.css">
+<script>
+// 読み込みで止まったときに理由と再読み込みボタンを出す
+window.__loadErr = '';
+addEventListener('error', (e) => { window.__loadErr ||= e.message || String(e.error || ''); });
+addEventListener('unhandledrejection', (e) => { window.__loadErr ||= String(e.reason?.message || e.reason || ''); });
+setTimeout(() => {
+  const el = document.querySelector('#main > .card, #stage .s-big');
+  if (!el || !/接続中/.test(el.textContent)) return;
+  el.innerHTML = '<p>つながりません</p><p style="font-size:.6em;opacity:.7">電波を確認して、読み込み直してね。' + (window.__loadErr ? '<br><small>' + window.__loadErr.replace(/[<>&]/g, '') + '</small>' : '') + '</p><button class="btn primary" onclick="location.reload()">読み込み直す</button>';
+}, 12000);
+</script>
+<link rel="stylesheet" href="css/style.css?v=mxkpgmuq">
 </head>
 <body class="host">
 <header class="topbar">
@@ -142,6 +153,6 @@
   </form>
 </dialog>
 
-<script type="module" src="js/host.js"></script>
+<script type="module" src="js/host.js?v=mxkpgmuq"></script>
 </body>
 </html>

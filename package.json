@@ -5,7 +5,8 @@
   "scripts": {
     "build:vendor": "esbuild dev/vendor-entry.js --bundle --format=esm --minify --legal-comments=none --outfile=vendor/lib.js",
     "fake": "node dev/fake-server.mjs 8787",
-    "serve": "python3 -m http.server 8000"
+    "serve": "python3 -m http.server 8000",
+    "stamp": "node dev/stamp.mjs"
   },
   "devDependencies": {
     "esbuild": "^0.28.2",

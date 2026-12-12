@@ -5,7 +5,18 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
 <title>大画面 | 同窓会ゲーム</title>
-<link rel="stylesheet" href="css/style.css">
+<script>
+// 読み込みで止まったときに理由と再読み込みボタンを出す
+window.__loadErr = '';
+addEventListener('error', (e) => { window.__loadErr ||= e.message || String(e.error || ''); });
+addEventListener('unhandledrejection', (e) => { window.__loadErr ||= String(e.reason?.message || e.reason || ''); });
+setTimeout(() => {
+  const el = document.querySelector('#main > .card, #stage .s-big');
+  if (!el || !/接続中/.test(el.textContent)) return;
+  el.innerHTML = '<p>つながりません</p><p style="font-size:.6em;opacity:.7">電波を確認して、読み込み直してね。' + (window.__loadErr ? '<br><small>' + window.__loadErr.replace(/[<>&]/g, '') + '</small>' : '') + '</p><button class="btn primary" onclick="location.reload()">読み込み直す</button>';
+}, 12000);
+</script>
+<link rel="stylesheet" href="css/style.css?v=mxkpgmuq">
 </head>
 <body class="screen">
 <div id="stage"><div class="s-center"><p class="s-big">接続中…</p></div></div>
@@ -13,6 +24,6 @@
 <div id="flash"></div>
 <div id="tmr" class="tmr" hidden></div>
 <button id="fs" title="全画面">⛶ 全画面</button>
-<script type="module" src="js/screen.js"></script>
+<script type="module" src="js/screen.js?v=mxkpgmuq"></script>
 </body>
 </html>

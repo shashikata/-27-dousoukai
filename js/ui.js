@@ -1,5 +1,5 @@
 // 3画面で共通の表示まわり
-import { esc, arr } from './common.js';
+import { esc, arr } from './common.js?v=mxkpgmuq';
 
 // 画面の「いまの状態」（司会・参加者・大画面で同じになっているかの確認用）
 export function stateKey(game) {
