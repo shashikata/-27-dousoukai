@@ -71,6 +71,11 @@ game: 全員読み・司会書き
 answers/{rk}/{pid}: { v: 番号 or 文字列(60字以内), at: サーバー時刻 }   1回だけ書ける。読めるのは司会のみ
 buzz/{rk}/{pid}: { at: サーバー時刻 }                                   1回だけ。locked の人は不可
 results/{rk}: { i, t, p, title, g/{pid}: 点, a/{pid}: 答え, at }   司会のみ読み書き。回答履歴（司会画面の表）。doReveal の update に一緒に入るので、ルール未反映だと発表が失敗する
+photos/{id}: "data:image/jpeg;base64,..."   長辺1920px・0.9MB以内にスマホで縮小。司会と、game/photo/id が一致するとき（＝大画面で今映す1枚）だけ読める
+photoThumbs/{id}: 360pxのサムネ          司会のみ読める
+photoMeta/{id}: { pid, at, cap }         司会のみ読める。送信は settings/photoUpload が true のときだけ
+photoMine/{pid}/{id}: true               本人と司会が読める（送った枚数。1人10枚はスマホ側で制限）
+game/photo: { id, at, cap, by, i, n }    大画面に映す写真。game/photoOpt: { by: 名前を出すか, auto: 自動送り秒 }
 game/flash: { ok, pid, at }        早押し・みんはや・リレーの ○/× 演出の合図
 game/timer: { end, total, label }  みんなで見るタイマー（サーバー時刻）
 game/teams: { on, n, names[], members/{pid}: チーム番号 }   チーム戦。チームの点はメンバーの合計
@@ -105,6 +110,7 @@ bingo: { seed, drawn{0..n}: 番号, winners/{pid}: 何番目の抽選で揃っ�
 - 最終判定は司会: 発表後に「参加者の状況」のカードや履歴表のマスをタップで○×を切り替え（得点も連動）。みんはやは「やっぱり正解」
 - 各画面の data-state（`stateKey()`）で、司会・参加者・大画面の表示がずれていないかを e2e で確認
 - PC（幅1200px以上）の司会画面は3列で全部見える
+- 懐かしの写真: モード「写真」。スマホのトップ画面から送信（受付オン時）→ 司会がサムネをタップで大画面に表示、→キー/自動送り（5/8/12秒）、削除
 - 全員のスマホ上部に持ち点（増減で +N が出る）とチーム
 
 ## デザイン
