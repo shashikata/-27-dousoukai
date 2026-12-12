@@ -66,8 +66,8 @@ function render() {
 function renderLogin() {
   show(`login:${Object.keys(S.roster || {}).length > 0}`, () => `<form class="card login" data-form="login">
     <h2>ログイン</h2>
-    <label class="field">ID（下の名前のローマ字）<input name="id" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="例: shota" required></label>
-    <label class="field">パスワード（6J＋出席番号）<input name="pw" autocomplete="current-password" autocapitalize="characters" placeholder="例: 6J26" required></label>
+    <label class="field">ID（下の名前のローマ字）<input name="id" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="例: tarou" required></label>
+    <label class="field">パスワード（6J＋出席番号）<input name="pw" autocomplete="current-password" autocapitalize="characters" placeholder="例: 6J99" required></label>
     <button class="btn primary big">入る</button>
     <p class="hint">わからないときは司会に聞いてね。</p></form>`);
 }

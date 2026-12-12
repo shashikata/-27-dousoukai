@@ -77,7 +77,7 @@ export async function keepAwake() {
 }
 
 // ---- ログイン ----
-// ローマ字IDの表記ゆれを吸収（shouta / shota / syota、yuuki / yuki など）。これがそのまま pid になる
+// ローマ字IDの表記ゆれを吸収（tarou / taro / tarō、yuuki / yuki など）。これがそのまま pid になる
 export function romajiKey(s) {
   return String(s ?? '')
     .normalize('NFKD').replace(/[̀-ͯ]/g, '') // ō → o
@@ -88,7 +88,7 @@ export function romajiKey(s) {
     .replace(/ou|oo/g, 'o').replace(/uu/g, 'u').replace(/oh(?![aiueo])/g, 'o')
     .replace(/([a-z])\1+/g, '$1');
 }
-// パスワード（6J26 / 6j26 / ６Ｊ２６ / 6J026 を同じに）。番号だけなら 6J を付ける
+// パスワード（6J99 / 6j99 / ６Ｊ９９ / 6J099 を同じに）。番号だけなら 6J を付ける
 export const PASS_PREFIX = '6J';
 export function normPass(s) {
   let p = String(s ?? '').normalize('NFKC').toUpperCase().replace(/[^A-Z0-9]/g, '');
