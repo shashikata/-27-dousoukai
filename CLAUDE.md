@@ -48,8 +48,8 @@ admins/{uid}: true | "<招待コード>"   最初の1人は空のとき true で
 adminInvites/{code}: true            司会のみ読み書き
 settings: { title, showQuestionOnPhone: bool }   全員読み・司会書き
 roster/{pid}: { name, login, order, nick }   全員読み・司会書き。pid = romajiKey(ローマ字)。nick だけは本人（claims/{pid}===uid）も書ける（12字以内）
-secrets/{pid}: "6J26"                パスワード（normPass 済み）。司会のみ読み書き
-proofs/{uid}: "6J26"                 ログイン時に本人が書く。司会のみ読める
+secrets/{pid}: "6J99"                パスワード（normPass 済み）。司会のみ読み書き
+proofs/{uid}: "6J99"                 ログイン時に本人が書く。司会のみ読める
 claims/{pid}: uid                    ログイン＝ update('', {proofs/uid: pw, claims/pid: uid}) を1回で書く。ルールが proofs と secrets の一致を確認。
                                      パスワードが合えば上書きできる（スマホを替えた人は再ログインで引き継ぎ）。本人は解除可、司会はいつでも変更可
 qbank/{qid}: { order, type, text, choices[], answer(番号), accept[](正解表記の候補), limit(秒), points, penalty }   司会のみ（ネタバレ防止）
