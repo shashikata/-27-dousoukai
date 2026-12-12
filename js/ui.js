@@ -1,13 +1,20 @@
 // 3画面で共通の表示まわり
 import { esc, arr } from './common.js';
 
+// 画面の「いまの状態」（司会・参加者・大画面で同じになっているかの確認用）
+export function stateKey(game) {
+  const g = game || {}; const m = g.mode || 'lobby';
+  if (m === 'quiz' && g.q) return `quiz:${g.q.key}:${g.q.phase}`;
+  return m;
+}
+
 export const SHAPES = [
   { cls: 'c0', mark: '▲', name: '赤' },
   { cls: 'c1', mark: '◆', name: '青' },
   { cls: 'c2', mark: '●', name: '黄' },
   { cls: 'c3', mark: '■', name: '緑' },
 ];
-export const TYPE_SHORT = { choice: '4択', buzzer: '早押し', free: '自由記述', majority: '多数派', minhaya: 'みんはや', points: 'ポイント' };
+export const TYPE_SHORT = { choice: '4択', buzzer: '早押し', free: '自由記述', majority: '多数派', minhaya: 'みんはや', relay: 'リレー', points: 'ポイント' };
 
 // 接続が切れたら「再接続中…」を出す（つながる前の一瞬はちらつかないよう少し待つ）
 export function connBanner(db) {
@@ -48,6 +55,30 @@ export function startTicker(db, extra) {
     }
     extra?.(now);
   }, 100);
+}
+
+// ---- チーム戦（game/teams = { on, n, names[], members{pid: 番号} }）----
+export const TEAM_COLORS = ['#0a84ff', '#ff9f0a', '#30d158', '#ff375f', '#bf5af2', '#64d2ff'];
+export const teamName = (teams, i) => arr(teams?.names)[i] || `チーム${'ABCDEF'[i] || i + 1}`;
+export function teamScores(teams, scores) {
+  if (!teams?.on) return [];
+  const n = teams.n || 2; const list = Array.from({ length: n }, (_, i) => ({ i, name: teamName(teams, i), color: TEAM_COLORS[i % 6], score: 0, members: [] }));
+  for (const [pid, t] of Object.entries(teams.members || {})) if (list[t]) { list[t].members.push(pid); list[t].score += scores?.[pid] || 0; }
+  const sorted = [...list].sort((a, b) => b.score - a.score);
+  for (const t of sorted) t.rank = 1 + sorted.filter((x) => x.score > t.score).length;
+  return sorted;
+}
+
+// みんなで見るタイマー（game/timer = { end, total, label }）
+export const fmtClock = (ms) => { const s = Math.max(0, Math.ceil(ms / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
+export function drawTimer(el, t, now) {
+  if (!t?.end || now > t.end + 6000) { if (!el.hidden) el.hidden = true; return; }
+  el.hidden = false;
+  const left = t.end - now; const done = left <= 0;
+  const html = `${t.label ? `<small>${esc(t.label)}</small>` : ''}<b>${done ? '終了' : fmtClock(left)}</b><i style="transform:scaleX(${Math.max(0, Math.min(1, left / (t.total || 1)))})"></i>`;
+  if (el.dataset.h !== html) { el.dataset.h = html; el.innerHTML = html; }
+  el.classList.toggle('low', !done && left <= 10000);
+  el.classList.toggle('done', done);
 }
 
 // 同じ見た目のときは描き直さない（入力中の欄が消えないように）

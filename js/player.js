@@ -1,7 +1,7 @@
 // 参加者画面（スマホ）。answers / buzz に書くだけで、判定は司会画面が行う。
 import { initDB } from './db.js';
 import { $, esc, arr, romajiKey, normPass, bingoCard, bingoStatus, bingoLetter, keepAwake } from './common.js';
-import { SHAPES, TYPE_SHORT, connBanner, toast, minhayaShown, startTicker, view, ranking, rosterList, visibleDrawn, choiceHTML, dispName } from './ui.js';
+import { SHAPES, TYPE_SHORT, connBanner, toast, minhayaShown, startTicker, view, ranking, rosterList, visibleDrawn, choiceHTML, dispName, stateKey, drawTimer, teamScores, teamName, TEAM_COLORS } from './ui.js';
 
 const S = { roster: undefined, claims: undefined, game: undefined, settings: undefined, scores: undefined, bingo: undefined };
 const main = $('#main');
@@ -15,8 +15,8 @@ try {
 }
 connBanner(db);
 keepAwake();
-for (const k of Object.keys(S)) db.sub(k, (v) => { S[k] = v; if (k === 'game') onGame(); render(); });
-startTicker(db, (now) => { tickMinhaya(now); render(); });
+for (const k of Object.keys(S)) db.sub(k, (v) => { S[k] = v; if (k === 'game') { onGame(); onFlash(); } render(); });
+startTicker(db, (now) => { tickMinhaya(now); drawTimer($('#tmr'), S.game?.timer, now); render(); });
 
 const myPid = () => { for (const [p, u] of Object.entries(S.claims || {})) if (u === db.uid && S.roster?.[p]) return p; return null; };
 const nameOf = (pid) => dispName(S.roster?.[pid]);
@@ -42,16 +42,47 @@ function onGame() {
   } else if (lastAward === undefined) lastAward = a?.key ?? null;
 }
 
+// 自分への○×（早押し・みんはや・リレー）
+let lastFlash;
+function onFlash() {
+  const f = S.game?.q?.flash;
+  if (lastFlash === undefined) { lastFlash = f?.at ?? null; return; }
+  if (!f?.at || f.at === lastFlash) return;
+  lastFlash = f.at;
+  if (f.pid !== myPid() || db.now() - f.at > 3000) return;
+  document.body.classList.remove('fx-ok', 'fx-ng'); void document.body.offsetWidth;
+  document.body.classList.add(f.t === 'ok' ? 'fx-ok' : 'fx-ng');
+  vib(f.t === 'ok' ? [30, 40, 30] : [120, 60, 120]);
+  setTimeout(() => document.body.classList.remove('fx-ok', 'fx-ng'), 1000);
+}
+
+// 上のバー：名前・チーム・持ち点（増えたら +N がふわっと出る）
+let lastScore = null;
+function drawMe(pid) {
+  const me = $('#me'); const sc = S.scores?.[pid] || 0;
+  const tm = S.game?.teams?.on ? S.game.teams.members?.[pid] : undefined;
+  const team = tm != null ? `<span class="tdot" style="--tc:${TEAM_COLORS[tm % 6]}"></span><span class="tname">${esc(teamName(S.game.teams, tm))}</span>` : '';
+  const html = `${team}<span class="nm">${esc(nameOf(pid))}</span><b class="pts">${sc}<small>点</small></b>`;
+  if (me.dataset.h !== html) { me.dataset.h = html; me.innerHTML = html; }
+  if (lastScore !== null && sc !== lastScore) {
+    const d = sc - lastScore; const f = document.createElement('span');
+    f.className = `delta ${d > 0 ? 'up' : 'down'}`; f.textContent = `${d > 0 ? '+' : ''}${d}`;
+    me.append(f); setTimeout(() => f.remove(), 1600); me.classList.remove('bump'); void me.offsetWidth; me.classList.add('bump');
+  }
+  lastScore = sc;
+}
+
 // ---------- 描画 ----------
 let menu = false; // ニックネーム変更・ログアウトの画面
 function render() {
   if (Object.values(S).some((v) => v === undefined)) return;
   $('#brand').textContent = S.settings?.title || '同窓会ゲーム';
   document.title = S.settings?.title || '同窓会ゲーム';
+  main.dataset.state = stateKey(S.game);
   const pid = myPid();
   const me = $('#me');
   me.hidden = !pid;
-  if (pid) { const t = `${nameOf(pid)}｜${S.scores?.[pid] || 0}点 ▾`; if (me.textContent !== t) me.textContent = t; }
+  if (pid) drawMe(pid);
   if (!pid) { menu = false; return renderLogin(); }
   if (menu || (!S.roster[pid].nick && !localStorage.getItem(`nickAsked:${pid}`))) return renderNick(pid);
   const g = S.game || {};
@@ -89,7 +120,8 @@ function renderQuiz(pid, q) {
   const qtext = (cls = '') => (showQ() && q.text ? `<p class="qtext ${cls}">${esc(q.text)}</p>` : '');
   const mine = myAns(q.key);
   if (q.phase === 'ready') {
-    return show(`ready:${q.key}`, () => `<div class="card center">${head}<p class="huge">第${q.index + 1}問</p><p>${esc(TYPE_SHORT[q.type])}　まもなく出題！</p></div>`);
+    const ri = q.type === 'relay' ? arr(q.order).indexOf(pid) : -1;
+    return show(`ready:${q.key}:${ri}`, () => `<div class="card center">${head}<p class="huge">第${q.index + 1}問</p><p>${esc(TYPE_SHORT[q.type])}　まもなく出題</p>${ri >= 0 ? `<p class="big">あなたは ${ri + 1}番目</p>` : ''}</div>`);
   }
   if (q.phase === 'reveal') return renderReveal(pid, q, head, mine);
   if (q.phase === 'closed' || q.phase === 'judging') {
@@ -137,6 +169,15 @@ function renderQuiz(pid, q) {
       else body = `<button class="buzz" data-act="buzz" ${q.acceptBuzz ? '' : 'disabled'}>押す！</button>`;
       return show(`mh:${q.key}:${showQ()}:${q.answerer}:${locked}:${pressed ? 1 : 0}:${mine ? 1 : 0}:${q.acceptBuzz}:${q.lastWrong?.pid}`, () => `${head}${text}${lw}<div class="center">${body}</div>`);
     }
+    case 'relay': {
+      const order = arr(q.order); const t = q.turn || 0; const i = order.indexOf(pid);
+      let body;
+      if (i === t) body = `<div class="yourturn">あなたの番<small>声で答えてね</small></div>`;
+      else if (i === t + 1) body = `<p class="big">次はあなた</p><p class="muted">${esc(nameOf(order[t]))} さんが回答中</p>`;
+      else if (i >= 0 && i < t) body = `<p class="big okc">正解</p><p class="muted">${esc(nameOf(order[t]))} さんが回答中</p>`;
+      else body = `<p class="big">${esc(nameOf(order[t]))} さんが回答中</p>${i > t ? `<p class="muted">あなたは ${i + 1}番目</p>` : ''}`;
+      return show(`rl:${q.key}:${t}:${showQ()}`, () => `${head}${qtext()}${timer}<div class="card center">${body}<p class="muted">${t} / ${order.length}人 正解</p></div>`);
+    }
     case 'points':
       return show(`pt:${q.key}:${showQ()}`, () => `<div class="card center">${head}${showQ() ? `<p class="qtext">${esc(q.text)}</p>` : '<p class="muted">お題は大画面を見てね</p>'}<p>司会の指示に従ってね！</p></div>`);
   }
@@ -158,9 +199,11 @@ function renderReveal(pid, q, head, mine) {
     else if (q.type === 'free') main = `<p>正解は</p><p class="big">${esc(r.answerText || '')}</p>`;
     else if (q.type === 'buzzer' || q.type === 'minhaya') main = `${r.winner ? `<p>${esc(nameOf(r.winner))} さんが正解！</p>` : '<p>正解者なし</p>'}<p>答えは</p><p class="big">${esc(r.answerText || '')}</p>`;
     else if (q.type === 'points') main = `<p>結果発表</p>`;
+    else if (q.type === 'relay') main = `<p class="big ${r.cleared ? 'okc' : 'ngc'}">${r.cleared ? 'クリア' : '時間切れ'}</p><p class="muted">${arr(r.steps).length} / ${r.total || 0}人 正解</p>`;
     const res = gain > 0 ? `<div class="gain plus">+${gain}点</div>` : gain < 0 ? `<div class="gain minus">${gain}点</div>` : `<div class="gain zero">${mine || q.type !== 'choice' ? '残念…' : '回答なし'}</div>`;
-    return `<div class="card center">${head}${main}
-      ${mine && !['buzzer', 'points'].includes(q.type) ? `<p class="muted">あなたの答え: ${ansHTML(q, mine.v)}</p>` : ''}
+    const fx = gain > 0 ? 'res-ok' : gain < 0 || mine ? 'res-ng' : '';
+    return `<div class="card center ${fx}">${head}${main}
+      ${mine && !['buzzer', 'points', 'relay'].includes(q.type) ? `<p class="muted">あなたの答え: ${ansHTML(q, mine.v)}</p>` : ''}
       ${res}<p>合計 <b>${total}</b>点</p></div>`;
   });
 }
@@ -191,8 +234,11 @@ function renderBingo(pid) {
 function renderRanking(pid) {
   const list = ranking(S.roster, S.claims, S.scores);
   const me = list.find((r) => r.pid === pid);
-  return show(`rank:${me?.rank}:${me?.score}:${list.length}`, () => `<div class="card center"><p>あなたの順位</p>
-    <p class="huge">${me ? me.rank : '-'}<small>位</small></p><p class="big">${me?.score ?? 0}点</p><p class="muted">${list.length}人中</p></div>`);
+  const ts = teamScores(S.game?.teams, S.scores); const tm = S.game?.teams?.members?.[pid];
+  const myTeam = ts.find((t) => t.i === tm);
+  return show(`rank:${me?.rank}:${me?.score}:${list.length}:${myTeam?.rank}:${myTeam?.score}`, () => `<div class="card center"><p class="muted">あなたの順位</p>
+    <p class="huge">${me ? me.rank : '-'}<small>位</small></p><p class="big">${me?.score ?? 0}点</p><p class="muted">${list.length}人中</p></div>
+    ${myTeam ? `<div class="card center"><p class="muted"><span class="tdot" style="--tc:${myTeam.color}"></span>${esc(myTeam.name)}</p><p class="huge">${myTeam.rank}<small>位</small></p><p class="big">${myTeam.score}点</p><p class="muted">${ts.length}チーム中</p></div>` : ''}`);
 }
 
 function tickMinhaya(now) {

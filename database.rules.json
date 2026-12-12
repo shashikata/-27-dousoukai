@@ -55,6 +55,10 @@
       ".read": "auth != null",
       ".write": "auth != null && root.child('admins/' + auth.uid).exists()"
     },
+    "results": {
+      ".read": "auth != null && root.child('admins/' + auth.uid).exists()",
+      ".write": "auth != null && root.child('admins/' + auth.uid).exists()"
+    },
     "scores": {
       ".read": "auth != null",
       ".write": "auth != null && root.child('admins/' + auth.uid).exists()"
