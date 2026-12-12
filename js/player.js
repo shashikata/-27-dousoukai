@@ -59,7 +59,7 @@ function render() {
   if (g.mode === 'bingo') return renderBingo(pid);
   if (g.mode === 'ranking') return renderRanking(pid);
   return show(`lobby:${pid}:${nameOf(pid)}`, () => `<div class="card center hello">
-    <p class="big">${esc(nameOf(pid))} さん</p><p>ようこそ！🎉<br>始まるまでちょっと待っててね。</p>
+    <p class="big">${esc(nameOf(pid))} さん</p><p>ようこそ。<br>始まるまで少し待っててね。</p>
     <p class="hint">この画面を開いたままにしておいてね。</p></div>`);
 }
 
@@ -184,7 +184,7 @@ function renderBingo(pid) {
         <div class="lastnum">${pending ? '<span class="spin">抽選中…</span>' : last ? `<small>${bingoLetter(last)}</small>${last}` : '<span class="muted">まだ</span>'}</div>
         <div class="bstat">${won ? `<span class="badge bingo">BINGO!</span>` : st.reach ? `<span class="badge reach">リーチ${st.reach > 1 ? '×' + st.reach : ''}！</span>` : ''}<small>${list.length}個目</small></div></div>
       <div class="card bingo-card ${won ? 'won' : ''}"><div class="bhead">${'BINGO'.split('').map((c) => `<div>${c}</div>`).join('')}</div><div class="grid">${cells}</div></div>
-      ${won ? '<p class="center big">🎉 ビンゴ！ 司会に知らせてね 🎉</p>' : '<p class="hint center">出た番号は自動でマークされるよ</p>'}`;
+      ${won ? '<p class="center big">ビンゴ！</p><p class="hint center">司会に知らせてね</p>' : '<p class="hint center">出た番号は自動でマークされるよ</p>'}`;
   });
 }
 

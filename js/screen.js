@@ -38,13 +38,12 @@ function render() {
 
 function renderLobby() {
   const r = rosterList(S.roster); const claimed = r.filter((x) => S.claims?.[x.pid]);
-  show(`lobby:${S.settings?.title}:${!!qr}:${r.map((x) => dispName(x) + (S.claims?.[x.pid] ? 1 : 0)).join()}`, () => `
+  show(`lobby:${S.settings?.title}:${!!qr}:${claimed.length}:${r.length}`, () => `
     <div class="s-lobby">
       <div class="s-lobby-l">
         <h1 class="s-title">${esc(S.settings?.title || '同窓会ゲーム')}</h1>
         <p class="s-sub">スマホでQRコードを読み取ってログインしてね<br><small>ID: 下の名前のローマ字　パスワード: 6J＋出席番号</small></p>
         <p class="s-count">参加 <b>${claimed.length}</b><small> / ${r.length}人</small></p>
-        <div class="s-names">${r.map((x) => `<span class="${S.claims?.[x.pid] ? 'on' : ''}">${esc(dispName(x))}</span>`).join('')}</div>
       </div>
       <div class="s-lobby-r">${qr ? `<img class="qr" src="${qr}" alt="参加用QRコード">` : ''}<p class="url">${esc(joinURL.replace(/\?.*$/, ''))}</p></div>
     </div>`);
@@ -108,7 +107,7 @@ function renderReveal(q, head) {
         <p class="s-sub">正解 ${gains.length}人</p>`;
     } else if (q.type === 'buzzer' || q.type === 'minhaya') {
       body = `<p class="s-qtext sm">${esc(q.text)}</p><p class="s-answer">${esc(r.answerText)}</p>
-        ${r.winner ? `<p class="s-winner">🎉 ${esc(nameOf(r.winner))} さん 正解！ <small>+${r.gains?.[r.winner] ?? ''}点</small></p>` : '<p class="s-sub">正解者なし</p>'}`;
+        ${r.winner ? `<p class="s-winner">${esc(nameOf(r.winner))} さん 正解 <small>+${r.gains?.[r.winner] ?? ''}点</small></p>` : '<p class="s-sub">正解者なし</p>'}`;
     } else if (q.type === 'points') {
       body = `<p class="s-qtext sm">${esc(q.text)}</p><div class="s-award-list">${gains.map(([p, v]) => `<div><b>${esc(nameOf(p))}</b><span>+${v}点</span></div>`).join('') || '<p class="s-sub">得点なし</p>'}</div>`;
     }
@@ -130,7 +129,7 @@ function renderBingo() {
         <div class="s-ball ${pending ? 'spinning' : 'landed'}">${pending ? '<span data-roulette></span>' : last ? `<small>${bingoLetter(last)}</small><span>${last}</span>` : '<span class="muted">?</span>'}</div>
         <p class="s-sub">${list.length}個目</p>
         <div class="s-bstats"><div>リーチ <b>${pending ? '…' : b.reachCount || 0}</b>人</div><div>ビンゴ <b>${winners.length}</b>人</div></div>
-        ${winners.length ? `<div class="s-bwin">${winners.slice(0, 4).map(([p, k]) => `<span>🎉 ${esc(nameOf(p))}<small>${k}個目</small></span>`).join('')}${winners.length > 4 ? `<span>ほか${winners.length - 4}人</span>` : ''}</div>` : ''}
+        ${winners.length ? `<div class="s-bwin">${winners.slice(0, 4).map(([p, k]) => `<span>${esc(nameOf(p))}<small>${k}個目</small></span>`).join('')}${winners.length > 4 ? `<span>ほか${winners.length - 4}人</span>` : ''}</div>` : ''}
       </div>
       <div class="s-board">${'BINGO'.split('').map((L, r) => `<div class="s-brow"><b>${L}</b>${Array.from({ length: 15 }, (_, i) => r * 15 + i + 1).map((n) => `<span class="${set.has(n) ? 'hit' : ''} ${n === last && !pending ? 'new' : ''}">${n}</span>`).join('')}</div>`).join('')}</div>
     </div>`);
