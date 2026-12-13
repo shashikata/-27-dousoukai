@@ -1,7 +1,7 @@
 // 参加者画面（スマホ）。answers / buzz に書くだけで、判定は司会画面が行う。
-import { initDB } from './db.js?v=mxkq5356';
-import { $, esc, arr, romajiKey, normPass, bingoCard, bingoStatus, bingoLetter, keepAwake } from './common.js?v=mxkq5356';
-import { SHAPES, TYPE_SHORT, connBanner, toast, minhayaShown, startTicker, view, ranking, rosterList, visibleDrawn, choiceHTML, dispName, stateKey, drawTimer, teamScores, teamName, TEAM_COLORS, shrinkImage, qimgLoader } from './ui.js?v=mxkq5356';
+import { initDB } from './db.js?v=mxl600br';
+import { $, esc, arr, loginKey, normPass, bingoCard, bingoStatus, bingoLetter, keepAwake } from './common.js?v=mxl600br';
+import { SHAPES, TYPE_SHORT, connBanner, toast, minhayaShown, startTicker, view, ranking, rosterList, visibleDrawn, choiceHTML, dispName, stateKey, drawTimer, drawEnd, teamScores, teamName, TEAM_COLORS, shrinkImage, qimgLoader } from './ui.js?v=mxl600br';
 
 const S = { roster: undefined, claims: undefined, game: undefined, settings: undefined, scores: undefined, bingo: undefined };
 const main = $('#main');
@@ -16,7 +16,7 @@ try {
 connBanner(db);
 keepAwake();
 for (const k of Object.keys(S)) db.sub(k, (v) => { S[k] = v; if (k === 'game') { onGame(); onFlash(); } render(); });
-startTicker(db, (now) => { tickMinhaya(now); drawTimer($('#tmr'), S.game?.timer, now); render(); });
+startTicker(db, (now) => { tickMinhaya(now); drawTimer($('#tmr'), S.game?.timer, now); drawEnd($('#endc'), S.settings, now); render(); });
 
 const myPid = () => { for (const [p, u] of Object.entries(S.claims || {})) if (u === db.uid && S.roster?.[p]) return p; return null; };
 const nameOf = (pid) => dispName(S.roster?.[pid]);
@@ -183,8 +183,8 @@ async function sendVote(pid, target) {
 function renderLogin() {
   show(`login:${Object.keys(S.roster || {}).length > 0}`, () => `<form class="card login" data-form="login">
     <h2>ログイン</h2>
-    <label class="field">ID（下の名前のローマ字）<input name="id" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="例: tarou" required></label>
-    <label class="field">パスワード（6J＋出席番号）<input name="pw" autocomplete="current-password" autocapitalize="characters" placeholder="例: 6J99" required></label>
+    <label class="field">ID（06＋出席番号）<input name="id" autocomplete="username" inputmode="numeric" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="例: 0603（3番の人）" required></label>
+    <label class="field">パスワード（出席番号を2回）<input name="pw" type="password" autocomplete="current-password" inputmode="numeric" placeholder="例: 0303（3番の人）" required></label>
     <button class="btn primary big">入る</button>
     <p class="hint">わからないときは司会に聞いてね。</p></form>`);
 }
@@ -391,8 +391,8 @@ main.addEventListener('submit', async (e) => {
   sendAnswer(v);
 });
 async function login(f) {
-  const pid = romajiKey(f.id.value); const pw = normPass(f.pw.value);
-  if (!S.roster?.[pid]) return toast('そのIDは名簿にないみたい。ローマ字を確認してね');
+  const pid = loginKey(f.id.value); const pw = normPass(f.pw.value);
+  if (!S.roster?.[pid]) return toast('そのIDは名簿にないみたい。06＋出席番号（例: 0603）で入れてね');
   const btn = f.querySelector('button'); btn.disabled = true;
   try {
     // パスワードの照合はサーバーのルールで行う（proofs と claims を同時に書く）

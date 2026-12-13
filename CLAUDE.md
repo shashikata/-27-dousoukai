@@ -38,7 +38,7 @@
 
 1. **クイズは7形式**（リレー `relay` を追加: 順番に口頭で答え、司会が○で次の人へ。制限時間あり。正解ごとの点＋全部言えたらクリアボーナス）: ポイント付与（司会が名前を選んで点を配る。ゲーム用）を追加。ほかは 4択（早いほど高得点）、早押し（口頭回答）、自由記述（司会が判定）、多数派が正解、**みんはや風**（問題文が1文字ずつ表示→早押し→押した人が答えを入力→自動判定）。
 2. **ビンゴ**: カードは各自のスマホに自動で配る。抽選番号で自動マーク、リーチ/ビンゴも自動判定。
-3. **参加方法**: ID＝下の名前のローマ字、パスワード＝6J＋出席番号 でログインし、入ったらニックネームを決められる（名簿は司会画面で「名前, ローマ字, 番号」を貼って登録）。ローマ字の表記ゆれは `romajiKey()`、パスワードの表記ゆれは `normPass()` で吸収。
+3. **参加方法**: ID＝06＋出席番号2桁（3番→0603）、パスワード＝出席番号2桁を2回（0303）でログインし、入ったらニックネームを決められる（名簿は司会画面で「番号, 名前」を貼って登録。スプレッドシートの列をそのまま貼ってもよい）。IDの入力ゆれ（3 / 603 / 全角）は `loginKey()`、パスワードは `normPass()` で吸収。ID/PWの生成は `idOf()` / `passOf()`。
 4. **大画面あり**。ただし**問題文を各自のスマホにも表示するかどうかを、司会の設定でオン/オフ**できること（`settings/showQuestionOnPhone`）。
 5. 名簿や答えなどの個人情報・ネタバレは**リポジトリに入れない**（Publicなので）。すべてFirebaseに置き、答えは司会しか読めない。
 
@@ -47,10 +47,10 @@
 ```
 admins/{uid}: true | "<招待コード>"   最初の1人は空のとき true で自分を登録。2人目以降は adminInvites のコードで登録
 adminInvites/{code}: true            司会のみ読み書き
-settings: { title, showQuestionOnPhone: bool }   全員読み・司会書き
-roster/{pid}: { name, login, order, nick }   全員読み・司会書き。pid = romajiKey(ローマ字)。nick だけは本人（claims/{pid}===uid）も書ける（12字以内）
-secrets/{pid}: "6J99"                パスワード（normPass 済み）。司会のみ読み書き
-proofs/{uid}: "6J99"                 ログイン時に本人が書く。司会のみ読める
+settings: { title, showQuestionOnPhone: bool, photoUpload: bool, endTime: "21:00", showEnd: bool }   全員読み・司会書き
+roster/{pid}: { name, login, no, order, nick, noQuiz, noVote }   全員読み・司会書き。pid = loginKey(ID)（例: 0603）。nick だけは本人（claims/{pid}===uid）も書ける（12字以内）
+secrets/{pid}: "0303"                パスワード（normPass 済み）。司会のみ読み書き
+proofs/{uid}: "0303"                 ログイン時に本人が書く。司会のみ読める
 claims/{pid}: uid                    ログイン＝ update('', {proofs/uid: pw, claims/pid: uid}) を1回で書く。ルールが proofs と secrets の一致を確認。
                                      パスワードが合えば上書きできる（スマホを替えた人は再ログインで引き継ぎ）。本人は解除可、司会はいつでも変更可
 qbank/{qid}: { order, type, text, choices[], answer(番号), accept[](正解表記の候補), limit(秒), points, penalty }   司会のみ（ネタバレ防止）
@@ -114,6 +114,8 @@ bingo: { seed, drawn{0..n}: 番号, winners/{pid}: 何番目の抽選で揃っ�
 - クイズ参加/見学: 名簿タブ（またはロビーの状況カードをタップ）で `roster/{pid}/noQuiz`。見学の人は回答できず（ルールでも拒否）、締切の人数・ランキング・チーム分けから外れる。投票やビンゴはできる
 - 投票: モード「投票」。`game/vote: { key, title, phase: open|closed|reveal|done, noSelf, count, result: { top: [[pid, 票]], total } }`、`ballots/{key}/{pid}: 投票先pid`（司会のみ読める、1回だけ）、`voteLog/{key}`（過去の結果、司会のみ）。候補は名簿全員から `roster/{pid}/noVote` を除く。1位に点を配れる
 - 写真クイズ: 問題の編集画面で写真を付ける（ファイル or 送られた写真から）。`qimg/{qid}` に保存、`qbank/{qid}/img: true`。出題中（ready 以外）だけ読める。大画面は左に写真・右に問題、スマホは問題の上に写真
+- チーム戦の大画面: ロビーはチームごとのメンバー一覧（チーム分け発表）、クイズ・ビンゴ・投票中は上にチームの点数バー
+- 終わりの時刻までの残り: 3画面の隅に「21:00まで あと1時間23分」（設定タブで時刻とオン/オフ。既定は21:00でオン。当日以外は出さない）
 - 全員のスマホ上部に持ち点（増減で +N が出る）とチーム
 
 ## デザイン

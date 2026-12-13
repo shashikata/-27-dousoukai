@@ -775,3 +775,26 @@ body.screen.withimg #stage { inset: 0 auto auto 0; width: calc(50vw / .6); heigh
 .s-vres b { text-align: right; font-variant-numeric: tabular-nums; }
 .s-vres b small { font-size: .5em; margin-left: .2em; color: rgba(255,255,255,.6); }
 .s-vtotal { margin-top: 3vh; color: rgba(255,255,255,.5); font-size: 1.4vw; }
+
+/* ---- 大画面：チーム ---- */
+.s-teambar { position: absolute; top: 2.4vh; left: 50%; transform: translateX(-50%); z-index: 5; display: flex; gap: 1vw; padding: .8vh 1.2vw; border-radius: 99px; background: rgba(40,40,44,.6); -webkit-backdrop-filter: blur(24px) saturate(1.6); backdrop-filter: blur(24px) saturate(1.6); font-size: 1.3vw; font-weight: 500; white-space: nowrap; }
+.s-teambar .tb { display: inline-flex; align-items: center; gap: .4vw; }
+.s-teambar .tb b { font-weight: 600; font-variant-numeric: tabular-nums; margin-left: .3vw; }
+.s-teamlobby { flex: 1; display: flex; flex-direction: column; gap: 3vh; min-height: 0; }
+.s-tl-head { display: flex; align-items: center; gap: 2vw; }
+.s-tl-head .s-title.sm { font-size: 3.4vw; margin: 0; }
+.s-tl-head .s-sub { margin: 0; flex: 1; }
+.qr.sm { width: min(9vw, 17vh); padding: .5vw; border-radius: .8vw; }
+.s-tl-grid { flex: 1; display: grid; grid-template-columns: repeat(var(--n, 3), minmax(0, 1fr)); gap: 1.6vw; min-height: 0; }
+.s-tl-grid.n2 { --n: 2; } .s-tl-grid.n3 { --n: 3; } .s-tl-grid.n4 { --n: 4; } .s-tl-grid.n5 { --n: 5; } .s-tl-grid.n6 { --n: 6; }
+.s-tl { border-radius: 1.4vw; padding: 2vh 1.4vw; background: rgba(255,255,255,.05); box-shadow: inset 0 .5vh 0 var(--tc); overflow: hidden; opacity: 0; animation: slideIn .6s cubic-bezier(.2,.9,.3,1) forwards; }
+.s-tl h2 { margin: 0 0 1.6vh; font-size: 2.4vw; font-weight: 600; display: flex; align-items: center; }
+.s-tl h2 small { margin-left: auto; font-size: .55em; color: rgba(255,255,255,.55); font-weight: 500; }
+.s-tl ul { list-style: none; margin: 0; padding: 0; display: grid; gap: .9vh; font-size: min(1.9vw, 3.4vh); }
+.s-tl-grid.n5 .s-tl ul, .s-tl-grid.n6 .s-tl ul { font-size: min(1.5vw, 3vh); }
+.s-tl li { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* ---- 終わりの時刻までの残り ---- */
+.endc { font-size: .72rem; color: var(--text-2); font-variant-numeric: tabular-nums; white-space: nowrap; margin-left: auto; margin-right: 8px; }
+.endc.low { color: #ff9f0a; }
+.s-endc { position: absolute; left: 50%; bottom: 1.6vh; transform: translateX(-50%); z-index: 5; margin: 0; font-size: 1.1vw; color: rgba(255,255,255,.45); }

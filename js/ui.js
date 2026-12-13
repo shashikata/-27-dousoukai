@@ -1,5 +1,5 @@
 // 3画面で共通の表示まわり
-import { esc, arr } from './common.js?v=mxkq5356';
+import { esc, arr } from './common.js?v=mxl600br';
 
 // 画面の「いまの状態」（司会・参加者・大画面で同じになっているかの確認用）
 export function stateKey(game) {
@@ -106,6 +106,25 @@ export function drawTimer(el, t, now) {
   if (el.dataset.h !== html) { el.dataset.h = html; el.innerHTML = html; }
   el.classList.toggle('low', !done && left <= 10000);
   el.classList.toggle('done', done);
+}
+
+// 終わりの時刻までの残り（settings.endTime = "21:00"、settings.showEnd = false で非表示）
+export function drawEnd(el, settings, now) {
+  if (!el) return;
+  const endTime = settings?.endTime || '21:00';
+  const t = /^(\d{1,2}):(\d{2})$/.exec(endTime);
+  if (!t || settings?.showEnd === false) { if (!el.hidden) el.hidden = true; return; }
+  const end = new Date(now); end.setHours(+t[1], +t[2], 0, 0);
+  const left = end - now; let txt;
+  if (left > 12 * 3600000 || left < -3 * 3600000) { if (!el.hidden) el.hidden = true; return; } // 当日以外は出さない
+  if (left <= 0) txt = `${endTime} 終了`;
+  else {
+    const m = Math.ceil(left / 60000); const h = Math.floor(m / 60);
+    txt = `${endTime}まで あと${h ? `${h}時間${m % 60}分` : `${m}分`}`;
+  }
+  if (el.textContent !== txt) el.textContent = txt;
+  el.classList.toggle('low', left > 0 && left <= 15 * 60000);
+  el.hidden = false;
 }
 
 // 同じ見た目のときは描き直さない（入力中の欄が消えないように）

@@ -1,7 +1,7 @@
 // 司会画面。判定・集計・得点計算はすべてここで行う。
-import { initDB } from './db.js?v=mxkq5356';
-import { $, esc, arr, QTYPES, romajiKey, normPass, normalizeAnswer, isCorrectText, speedScore, bingoCard, bingoStatus, bingoLetter, keepAwake } from './common.js?v=mxkq5356';
-import { SHAPES, TYPE_SHORT, connBanner, toast, minhayaShown, startTicker, pageURL, rosterList, ranking, choiceHTML, dispName, stateKey, drawTimer, teamScores, teamName, TEAM_COLORS, shrinkImage, qimgLoader } from './ui.js?v=mxkq5356';
+import { initDB } from './db.js?v=mxl600br';
+import { $, esc, arr, QTYPES, loginKey, normPass, idOf, passOf, pad2, normalizeAnswer, isCorrectText, speedScore, bingoCard, bingoStatus, bingoLetter, keepAwake } from './common.js?v=mxl600br';
+import { SHAPES, TYPE_SHORT, connBanner, toast, minhayaShown, startTicker, pageURL, rosterList, ranking, choiceHTML, dispName, stateKey, drawTimer, drawEnd, teamScores, teamName, TEAM_COLORS, shrinkImage, qimgLoader } from './ui.js?v=mxl600br';
 
 const S = { admins: undefined, settings: null, roster: null, claims: null, qbank: null, game: null, scores: null, bingo: null, invites: null, secrets: null, results: null, answers: {}, buzz: {} };
 let db;
@@ -727,6 +727,7 @@ async function wrong(g, v) {
 }
 
 function tick(now) {
+  drawEnd($('#endc'), S.settings, now);
   const tp = $('#tmrHost'); if (tp) drawTimer(tp, S.game?.timer, now);
   const g = G(); if (!g || g.type !== 'minhaya') return;
   const n = minhayaShown(g, now);
@@ -973,8 +974,8 @@ async function importQs(list, replace) {
 function rosterLines() {
   return rosterList(S.roster).map((r) => {
     const pw = S.secrets?.[r.pid] || '';
-    const m = pw.match(/^6J(\d+)$/);
-    return `${r.name}, ${r.login || r.pid}, ${m ? m[1] : pw}`;
+    const std = r.no != null && r.pid === idOf(r.no) && pw === passOf(r.no);
+    return std ? `${r.no}, ${r.name}` : `${r.no ?? ''}, ${r.name}, ${r.pid}, ${pw}`;
   }).join('\n');
 }
 function fillRosterText(force) {
@@ -995,14 +996,17 @@ const saveRoster = busyWrap(async () => {
   const errs = []; const seen = new Map(); const rows = [];
   $('#rosterText').value.split('\n').forEach((line, i) => {
     if (!line.trim()) return;
-    const c = line.split(/\t|,|，|、/).map((x) => x.trim());
-    const [name, login, pw] = c;
-    const pid = romajiKey(login);
-    if (!name || !pid) { errs.push(`${i + 1}行目: 名前とローマ字が必要`); return; }
-    if (!pw) { errs.push(`${i + 1}行目: 番号（パスワード）が空`); return; }
-    if (seen.has(pid)) { errs.push(`${i + 1}行目: ID「${login}」が ${seen.get(pid)} さんと同じ（ローマ字に数字を足すなどして区別してね）`); return; }
+    // 「番号, 名前」が基本。スプレッドシートの列（番号・名前・チェック欄・ID・パスワード）をそのまま貼ってもいい
+    const c = line.split(/\t|,|，|、/).map((x) => x.normalize('NFKC').trim()).filter((x) => x && !/^(TRUE|FALSE)$/i.test(x));
+    const no = c.find((x) => /^\d{1,2}$/.test(x));
+    const name = c.find((x) => !/^\d+$/.test(x));
+    const four = c.filter((x) => /^\d{4}$/.test(x));
+    if (!name || no == null) { errs.push(`${i + 1}行目: 出席番号と名前が必要（例: 3, 稲井 秀太郎）`); return; }
+    const login = four[0] || idOf(no); const pw = four[1] || passOf(no);
+    const pid = loginKey(login);
+    if (seen.has(pid)) { errs.push(`${i + 1}行目: ID「${login}」が ${seen.get(pid)} さんと同じ`); return; }
     seen.set(pid, name);
-    rows.push({ name: name.slice(0, 30), login, pid, pass: normPass(pw) });
+    rows.push({ name: name.slice(0, 30), login, pid, no: +no, pass: normPass(pw) });
   });
   if (errs.length) { alert('直してほしい行があります:\n' + errs.join('\n')); return; }
   const removed = rosterList(S.roster).filter((r) => !seen.has(r.pid));
@@ -1010,7 +1014,7 @@ const saveRoster = busyWrap(async () => {
   const u = {};
   rows.forEach((r, i) => {
     // ニックネームは残すため、項目ごとに書く
-    u[`roster/${r.pid}/name`] = r.name; u[`roster/${r.pid}/login`] = r.login; u[`roster/${r.pid}/order`] = i + 1;
+    u[`roster/${r.pid}/name`] = r.name; u[`roster/${r.pid}/login`] = r.login; u[`roster/${r.pid}/order`] = i + 1; u[`roster/${r.pid}/no`] = r.no;
     u[`secrets/${r.pid}`] = r.pass;
   });
   for (const r of removed) { u[`roster/${r.pid}`] = null; u[`claims/${r.pid}`] = null; u[`secrets/${r.pid}`] = null; }
@@ -1025,11 +1029,15 @@ function renderSettings() {
   if (!started) return;
   const t = $('#setTitle'); if (document.activeElement !== t) t.value = S.settings?.title || '';
   $('#setShowQ').checked = S.settings?.showQuestionOnPhone !== false;
+  $('#setShowEnd').checked = S.settings?.showEnd !== false;
+  if (document.activeElement !== $('#setEnd')) $('#setEnd').value = S.settings?.endTime || '21:00';
   const urls = [['参加者用（みんなに配る）', 'index.html'], ['大画面用（プロジェクター）', 'screen.html'], ['司会用', 'host.html']];
   $('#urls').innerHTML = urls.map(([l, f]) => `<p>${l}<br><a href="${esc(pageURL(f))}" target="_blank">${esc(pageURL(f))}</a></p>`).join('');
   const codes = Object.keys(S.invites || {});
   $('#invites').innerHTML = codes.length ? `<p>使えるコード: ${codes.map((c) => `<b class="code">${esc(c)}</b> <button class="btn sm ghost" data-act="invite-del" data-code="${esc(c)}">無効にする</button>`).join(' ')}</p>` : '';
 }
+$('#setShowEnd').onchange = (e) => db.update('settings', { showEnd: e.target.checked, endTime: $('#setEnd').value || '21:00' });
+$('#setEnd').onchange = (e) => db.update('settings', { endTime: e.target.value || '21:00' });
 $('#setShowQ').onchange = (e) => db.update('settings', { showQuestionOnPhone: e.target.checked });
 function inviteCode() { const a = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; let s = ''; const r = crypto.getRandomValues(new Uint8Array(6)); for (const x of r) s += a[x % a.length]; return s; }
 
