@@ -1,7 +1,8 @@
 // 大画面（プロジェクター用）。読むだけで、何も書き込まない。
-import { initDB } from './db.js?v=mxl6ww4z';
-import { $, esc, arr, bingoLetter, keepAwake, normalizeAnswer } from './common.js?v=mxl6ww4z';
-import { SHAPES, TYPE_SHORT, connBanner, minhayaShown, startTicker, view, ranking, rosterList, visibleDrawn, pageURL, choiceHTML, dispName, stateKey, drawTimer, drawEnd, teamScores, TEAM_COLORS, qimgLoader } from './ui.js?v=mxl6ww4z';
+import { initDB } from './db.js?v=mxl71vha';
+import { $, esc, arr, bingoLetter, keepAwake, normalizeAnswer } from './common.js?v=mxl71vha';
+import { SHAPES, TYPE_SHORT, connBanner, minhayaShown, startTicker, view, ranking, rosterList, visibleDrawn, pageURL, choiceHTML, dispName, stateKey, drawTimer, drawEnd, teamScores, TEAM_COLORS, qimgLoader } from './ui.js?v=mxl71vha';
+import { cardHTML } from './baba.js?v=mxl71vha';
 
 const S = { roster: undefined, claims: undefined, game: undefined, settings: undefined, scores: undefined, bingo: undefined };
 const stage = $('#stage');
@@ -58,9 +59,62 @@ function render() {
   if (g.mode === 'quiz' && g.q) return renderQuiz(g.q);
   if (g.mode === 'vote') return renderVote(g.vote || {});
   if (g.mode === 'bingo') return renderBingo();
+  if (g.mode === 'baba') return renderBaba(g.baba || {});
   if (g.mode === 'ranking') return renderRanking(g);
   if (g.mode === 'photos') return renderPhotos(g.photo);
   return renderLobby();
+}
+
+// ---- ババ抜き：テーブルごとに丸く席を並べ、引いたカードを席から席へ飛ばす ----
+const babaSeen = {};
+function renderBaba(b) {
+  if (!b.tables) return show('baba-wait', '<div class="s-center"><p class="s-big">ババ抜き</p><p class="s-sub">まもなく配ります</p></div>');
+  const ts = Object.entries(b.tables).sort((x, y) => x[0].localeCompare(y[0], 'en', { numeric: true }));
+  const moves = [];
+  for (const [tk, t] of ts) {
+    const seen = babaSeen[`${b.key}:${tk}`];
+    if (seen !== undefined && t.last && t.last.n > seen) moves.push({ tk, ...t.last });
+    babaSeen[`${b.key}:${tk}`] = t.last?.n ?? 0;
+  }
+  const sig = `baba:${b.key}:${ts.map(([, t]) => `${t.n}.${t.turn}`).join('|')}`;
+  show(sig, () => `<div class="s-baba n${ts.length}">${ts.map(([tk, t], ti) => {
+    const seats = arr(t.seats); const n = seats.length;
+    const discard = 53 - Object.values(t.counts || {}).reduce((a, x) => a + x, 0);
+    const seatHTML = seats.map((p, k) => {
+      const a = Math.PI / 2 + (2 * Math.PI * k) / n; // 下から時計回り
+      const x = 50 + Math.cos(a) * 41; const y = 50 + Math.sin(a) * 37;
+      const c = t.counts?.[p] || 0;
+      const cls = [t.turn === p ? 'turn' : '', t.from === p ? 'from' : '', t.out?.[p] ? 'out' : '', t.loser === p ? 'lose' : ''].join(' ');
+      const tag = t.loser === p ? '<em class="ng">ババ</em>' : t.out?.[p] ? `<em class="ok">${t.out[p]}位</em>` : t.turn === p ? '<em class="acc">引く番</em>' : t.from === p ? '<em>引かれる</em>' : `<em class="dim">${c}枚</em>`;
+      return `<div class="sb-seat ${cls}" data-seat="${tk}:${p}" style="left:${x}%;top:${y}%"><div class="sb-fan">${Array.from({ length: Math.min(c, 9) }, (_, i) => `<i style="--r:${(i - (Math.min(c, 9) - 1) / 2) * 7}deg"></i>`).join('')}</div><b>${esc(nameOf(p))}</b>${tag}</div>`;
+    }).join('');
+    const done = !t.turn;
+    return `<div class="sb-table ${done ? 'done' : ''}"><div class="sb-felt"></div>${ts.length > 1 ? `<span class="sb-no">テーブル${ti + 1}</span>` : ''}
+      <div class="sb-center" data-pile="${tk}">${done ? `<p class="sb-end">${t.loser ? `${esc(nameOf(t.loser))} さんがババ` : 'おしまい'}</p>` : `<div class="sb-pile">${discard ? '<span class="pc back"></span><span class="pc back"></span>' : ''}</div><small>捨て札 ${discard}</small>`}</div>
+      ${seatHTML}</div>`;
+  }).join('')}</div>`);
+  if (moves.length) requestAnimationFrame(() => moves.forEach((m) => {
+    const at = (p) => stage.querySelector(`[data-seat="${m.tk}:${p}"]`)?.getBoundingClientRect();
+    sFly(at(m.from), at(m.by), null);
+    if (m.pair) setTimeout(() => m.pair.forEach((c, k) => sFly(at(m.by), stage.querySelector(`[data-pile="${m.tk}"]`)?.getBoundingClientRect(), c, k * 140)), 800);
+  }));
+}
+function sFly(from, to, face, delay = 0) {
+  if (!from || !to) return;
+  const el = document.createElement('div'); el.className = 'bb-fly s';
+  el.innerHTML = `<div class="bb-fly-in"><div class="f ${face ? 'front' : 'back'}" style="${face ? 'transform:none' : ''}">${cardHTML(face)}</div></div>`;
+  document.body.append(el);
+  const w = el.offsetWidth || 80; const h = el.offsetHeight || 112;
+  const x0 = from.left + from.width / 2 - w / 2; const y0 = from.top + from.height / 2 - h / 2;
+  const x1 = to.left + to.width / 2 - w / 2; const y1 = to.top + to.height / 2 - h / 2;
+  el.animate([
+    { transform: `translate(${x0}px, ${y0}px) scale(.6) rotate(-12deg)`, opacity: 0 },
+    { transform: `translate(${x0}px, ${y0 - 20}px) scale(1) rotate(-6deg)`, opacity: 1, offset: 0.15 },
+    { transform: `translate(${(x0 + x1) / 2}px, ${Math.min(y0, y1) - 80}px) scale(1.5) rotate(4deg)`, offset: 0.55 },
+    { transform: `translate(${x1}px, ${y1}px) scale(.7) rotate(0deg)`, opacity: 1, offset: 0.92 },
+    { transform: `translate(${x1}px, ${y1}px) scale(.6)`, opacity: 0 },
+  ], { duration: 1100, delay, easing: 'cubic-bezier(.3,.7,.3,1)', fill: 'both' });
+  setTimeout(() => el.remove(), 1100 + delay + 100);
 }
 
 // ---- 問題の写真：左に大きく出し、問題（#stage）は右に縮めて並べる ----
