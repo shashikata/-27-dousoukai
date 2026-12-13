@@ -16,15 +16,17 @@ setTimeout(() => {
   el.innerHTML = '<p>つながりません</p><p style="font-size:.6em;opacity:.7">電波を確認して、読み込み直してね。' + (window.__loadErr ? '<br><small>' + window.__loadErr.replace(/[<>&]/g, '') + '</small>' : '') + '</p><button class="btn primary" onclick="location.reload()">読み込み直す</button>';
 }, 12000);
 </script>
-<link rel="stylesheet" href="css/style.css?v=mxkq5356">
+<link rel="stylesheet" href="css/style.css?v=mxl600br">
 </head>
 <body class="screen">
 <img id="qimg" class="s-qimg" alt="" hidden>
+<div id="endc" class="endc s-endc" hidden></div>
+<div id="teamBar" class="s-teambar" hidden></div>
 <div id="stage"><div class="s-center"><p class="s-big">接続中…</p></div></div>
 <div id="overlay"></div>
 <div id="flash"></div>
 <div id="tmr" class="tmr" hidden></div>
 <button id="fs" title="全画面">⛶ 全画面</button>
-<script type="module" src="js/screen.js?v=mxkq5356"></script>
+<script type="module" src="js/screen.js?v=mxl600br"></script>
 </body>
 </html>

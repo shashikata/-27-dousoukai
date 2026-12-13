@@ -1,7 +1,7 @@
 // 大画面（プロジェクター用）。読むだけで、何も書き込まない。
-import { initDB } from './db.js?v=mxkq5356';
-import { $, esc, arr, bingoLetter, keepAwake, normalizeAnswer } from './common.js?v=mxkq5356';
-import { SHAPES, TYPE_SHORT, connBanner, minhayaShown, startTicker, view, ranking, rosterList, visibleDrawn, pageURL, choiceHTML, dispName, stateKey, drawTimer, teamScores, TEAM_COLORS, qimgLoader } from './ui.js?v=mxkq5356';
+import { initDB } from './db.js?v=mxl600br';
+import { $, esc, arr, bingoLetter, keepAwake, normalizeAnswer } from './common.js?v=mxl600br';
+import { SHAPES, TYPE_SHORT, connBanner, minhayaShown, startTicker, view, ranking, rosterList, visibleDrawn, pageURL, choiceHTML, dispName, stateKey, drawTimer, drawEnd, teamScores, TEAM_COLORS, qimgLoader } from './ui.js?v=mxl600br';
 
 const S = { roster: undefined, claims: undefined, game: undefined, settings: undefined, scores: undefined, bingo: undefined };
 const stage = $('#stage');
@@ -16,7 +16,7 @@ try {
 connBanner(db);
 keepAwake();
 for (const k of Object.keys(S)) db.sub(k, (v) => { S[k] = v; if (k === 'game') { onAward(); onFlash(); } render(); });
-startTicker(db, (now) => { tick(now); drawTimer($('#tmr'), S.game?.timer, now); timerSound(now); render(); });
+startTicker(db, (now) => { tick(now); drawTimer($('#tmr'), S.game?.timer, now); drawEnd($('#endc'), S.settings, now); timerSound(now); render(); });
 
 $('#fs').onclick = () => { document.documentElement.requestFullscreen?.(); };
 
@@ -54,7 +54,7 @@ function render() {
   document.title = `大画面 | ${S.settings?.title || '同窓会ゲーム'}`;
   stage.dataset.state = stateKey(S.game);
   const g = S.game || {};
-  drawQimg(g);
+  drawQimg(g); drawTeamBar(g);
   if (g.mode === 'quiz' && g.q) return renderQuiz(g.q);
   if (g.mode === 'vote') return renderVote(g.vote || {});
   if (g.mode === 'bingo') return renderBingo();
@@ -119,16 +119,38 @@ function renderPhotos(ph) {
     ${ph.n ? `<div class="ph-no">${ph.i + 1} / ${ph.n}</div>` : ''}</div>`);
 }
 
+// チーム戦のとき：上にチームの点数（クイズ・ビンゴ中）
+function drawTeamBar(g) {
+  const el = $('#teamBar'); const ts = teamScores(g.teams, S.scores);
+  const on = ts.length && ['quiz', 'bingo', 'vote'].includes(g.mode);
+  if (!on) { if (!el.hidden) el.hidden = true; return; }
+  const html = [...ts].sort((a, b) => a.i - b.i).map((t) => `<span class="tb" style="--tc:${t.color}"><span class="tdot"></span>${esc(t.name)}<b>${t.score}</b></span>`).join('');
+  if (el.dataset.h !== html) { el.dataset.h = html; el.innerHTML = html; }
+  el.hidden = false;
+}
+
 function renderLobby() {
   const r = rosterList(S.roster); const claimed = r.filter((x) => S.claims?.[x.pid]);
+  const ts = teamScores(S.game?.teams, S.scores);
+  if (ts.length) {
+    // チーム分けの発表：チームごとにメンバーを並べる
+    const list = [...ts].sort((a, b) => a.i - b.i);
+    return show(`lobby:teams:${!!qr}:${JSON.stringify(list.map((t) => [t.name, t.members.map(nameOf)]))}`, () => `
+      <div class="s-teamlobby">
+        <div class="s-tl-head"><h1 class="s-title sm">${esc(S.settings?.title || '同窓会ゲーム')}</h1><p class="s-sub">チーム分け</p>${qr ? `<img class="qr sm" src="${qr}" alt="参加用QRコード">` : ''}</div>
+        <div class="s-tl-grid n${list.length}">${list.map((t, k) => `<div class="s-tl" style="--tc:${t.color};animation-delay:${k * 0.25}s">
+          <h2><span class="tdot"></span>${esc(t.name)}<small>${t.members.length}人</small></h2>
+          <ul>${t.members.map((p) => `<li>${esc(nameOf(p))}</li>`).join('')}</ul></div>`).join('')}</div>
+      </div>`);
+  }
   show(`lobby:${S.settings?.title}:${!!qr}:${claimed.length}:${r.length}`, () => `
     <div class="s-lobby">
       <div class="s-lobby-l">
         <h1 class="s-title">${esc(S.settings?.title || '同窓会ゲーム')}</h1>
-        <p class="s-sub">スマホでQRコードを読み取ってログインしてね<br><small>ID: 下の名前のローマ字　パスワード: 6J＋出席番号</small></p>
+        <p class="s-sub">スマホでQRコードを読み取ってログインしてね<br><small>ID: 06＋出席番号（3番なら 0603）　パスワード: 出席番号を2回（0303）</small></p>
         <p class="s-count">参加 <b>${claimed.length}</b><small> / ${r.length}人</small></p>
       </div>
-      <div class="s-lobby-r">${qr ? `<img class="qr" src="${qr}" alt="参加用QRコード">` : ''}<p class="url">${esc(joinURL.replace(/\?.*$/, ''))}</p></div>
+      <div class="s-lobby-r">${qr ? `<img class="qr" src="${qr}" alt="参加用QRコード">` : ''}</div>
     </div>`);
 }
 

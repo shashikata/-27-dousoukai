@@ -16,11 +16,12 @@ setTimeout(() => {
   el.innerHTML = '<p>つながりません</p><p style="font-size:.6em;opacity:.7">電波を確認して、読み込み直してね。' + (window.__loadErr ? '<br><small>' + window.__loadErr.replace(/[<>&]/g, '') + '</small>' : '') + '</p><button class="btn primary" onclick="location.reload()">読み込み直す</button>';
 }, 12000);
 </script>
-<link rel="stylesheet" href="css/style.css?v=mxkq5356">
+<link rel="stylesheet" href="css/style.css?v=mxl600br">
 </head>
 <body class="host">
 <header class="topbar">
   <div class="brand" id="brand">司会画面</div>
+  <span class="endc" id="endc" hidden></span>
   <div class="who" id="hostInfo"></div>
 </header>
 <nav class="tabs" id="tabs" hidden>
@@ -90,10 +91,9 @@ setTimeout(() => {
 <section id="tab-roster" class="tab" hidden>
   <div class="card">
     <h2>名簿</h2>
-    <p class="hint">1行に1人、<b>名前, 下の名前のローマ字, 出席番号</b> の順にカンマ（またはタブ）区切り。スプレッドシートから3列コピーして貼ってもOK。<br>
-    参加者は <b>ローマ字がID</b>、<b>6J＋番号がパスワード</b>（例: 6J99）でログインする。番号の代わりに好きなパスワードを書いてもいい。<br>
-    ローマ字の書き方のゆれ（tarou / taro / tarō、yuuki / yuki など）は自動で吸収する。</p>
-    <textarea id="rosterText" rows="14" placeholder="山田 太郎, taro, 1&#10;佐藤 花子, hanako, 2"></textarea>
+    <p class="hint">1行に1人、<b>出席番号, 名前</b>（カンマかタブ区切り）。スプレッドシートの「番号・名前」の2列をコピーして貼ればOK（ID・パスワードの列も一緒に貼ってもいい）。<br>
+    参加者は <b>ID＝06＋番号</b>（3番なら 0603）、<b>パスワード＝番号を2回</b>（0303）でログインする。</p>
+    <textarea id="rosterText" rows="14" placeholder="3, 山田 太郎&#10;5, 山田 花子"></textarea>
     <button class="btn primary" data-act="roster-save">名簿を保存</button>
   </div>
   <div class="card">
@@ -109,6 +109,8 @@ setTimeout(() => {
     <label class="field">タイトル<input id="setTitle" maxlength="40" placeholder="6J2 同窓会"></label>
     <button class="btn" data-act="title-save">タイトルを保存</button>
     <label class="chk big"><input type="checkbox" id="setShowQ"> 問題文を参加者のスマホにも表示する</label>
+    <div class="row gap"><label class="chk big"><input type="checkbox" id="setShowEnd"> 終わりの時刻までの残りを表示する</label><input id="setEnd" type="time" class="num" value="21:00"></div>
+    <p class="hint">大画面・スマホ・司会画面の隅に「21:00まで あと1時間23分」と小さく出る。残り15分でオレンジになる。</p>
     <p class="hint">オフにすると、スマホには選択肢の記号（▲◆●■）とボタンだけが出て、問題は大画面で見てもらう形になる。</p>
   </div>
   <div class="card">
@@ -162,6 +164,6 @@ setTimeout(() => {
   </form>
 </dialog>
 
-<script type="module" src="js/host.js?v=mxkq5356"></script>
+<script type="module" src="js/host.js?v=mxl600br"></script>
 </body>
 </html>

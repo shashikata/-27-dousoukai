@@ -89,10 +89,18 @@ export function romajiKey(s) {
     .replace(/ou|oo/g, 'o').replace(/uu/g, 'u').replace(/oh(?![aiueo])/g, 'o')
     .replace(/([a-z])\1+/g, '$1');
 }
-// パスワード（6J99 / 6j99 / ６Ｊ９９ / 6J099 を同じに）。番号だけなら 6J を付ける
-export const PASS_PREFIX = '6J';
+// 番号のID: 06＋出席番号2桁（例: 3番 → 0603）。パスワード: 出席番号2桁を2回（例: 0303）
+export const ID_PREFIX = '06';
+export const pad2 = (n) => String(n).padStart(2, '0');
+export const idOf = (no) => ID_PREFIX + pad2(no);
+export const passOf = (no) => pad2(no) + pad2(no);
+// 入力されたIDを pid にする。全角・空白・ハイフンは無視。数字だけなら「3」「603」も 0603 として扱う。文字ならローマ字として扱う
+export function loginKey(s) {
+  const t = String(s ?? '').normalize('NFKC').replace(/[\s\-ー－_.]/g, '');
+  if (/^\d+$/.test(t)) return t.length <= 2 ? idOf(t) : t.length === 3 && t[0] === '6' ? '0' + t : t;
+  return romajiKey(t);
+}
+// パスワード（全角・空白を無視、英字は大文字に）
 export function normPass(s) {
-  let p = String(s ?? '').normalize('NFKC').toUpperCase().replace(/[^A-Z0-9]/g, '');
-  if (/^\d+$/.test(p)) p = PASS_PREFIX + p;
-  return p.replace(/([A-Z])0+(\d)/g, '$1$2');
+  return String(s ?? '').normalize('NFKC').toUpperCase().replace(/[^A-Z0-9]/g, '');
 }
