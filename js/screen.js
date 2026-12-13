@@ -1,9 +1,10 @@
 // 大画面（プロジェクター用）。読むだけで、何も書き込まない。
-import { initDB } from './db.js?v=mxlci28z';
-import { $, esc, arr, bingoLetter, keepAwake, normalizeAnswer } from './common.js?v=mxlci28z';
-import { SHAPES, TYPE_SHORT, connBanner, minhayaShown, startTicker, view, ranking, rosterList, visibleDrawn, pageURL, choiceHTML, dispName, stateKey, drawTimer, drawEnd, teamScores, TEAM_COLORS, qimgLoader } from './ui.js?v=mxlci28z';
-import { TITLES } from './dfg.js?v=mxlci28z';
-import { cardHTML } from './baba.js?v=mxlci28z';
+import { initDB } from './db.js?v=mxld2skt';
+import { $, esc, arr, bingoLetter, keepAwake, normalizeAnswer } from './common.js?v=mxld2skt';
+import { SHAPES, TYPE_SHORT, connBanner, minhayaShown, startTicker, view, ranking, rosterList, visibleDrawn, pageURL, choiceHTML, dispName, stateKey, drawTimer, drawEnd, teamScores, TEAM_COLORS, qimgLoader , barAttrs, secAttrs, qTimerSource } from './ui.js?v=mxld2skt';
+qTimerSource(() => S.game?.q);
+import { TITLES } from './dfg.js?v=mxld2skt';
+import { cardHTML } from './baba.js?v=mxld2skt';
 
 const S = { roster: undefined, claims: undefined, game: undefined, settings: undefined, scores: undefined, bingo: undefined };
 const stage = $('#stage');
@@ -310,7 +311,7 @@ function renderQuiz(q) {
     const lineup = q.type === 'relay' && arr(q.order).length ? `<div class="s-relay ready">${arr(q.order).map((p, i) => `<div><span class="n">${i + 1}</span><b>${esc(nameOf(p))}</b></div>`).join('')}</div>` : '';
     return show(`ready:${q.key}:${arr(q.order).join()}`, () => `<div class="s-center pop"><p class="s-qbig">第${q.index + 1}問</p><p class="s-sub"><span class="tag t-${q.type}">${TYPE_SHORT[q.type]}</span></p>${lineup}</div>`);
   }
-  const timer = q.deadline && q.phase === 'open' ? `<div class="s-timer"><b data-deadline="${q.deadline}"></b><div class="bar"><i data-bar-start="${q.openedAt}" data-bar-end="${q.deadline}"></i></div></div>` : '';
+  const timer = q.deadline && q.phase === 'open' ? `<div class="s-timer"><b ${secAttrs(q)}></b><div class="bar"><i ${barAttrs(q)}></i></div></div>` : '';
   const sb = {}; if (S.game?.baba?.sep) for (const t of Object.values(S.game.baba.tables || {})) if (t.turn) for (const p of arr(t.seats)) sb[p] = 1;
   const nClaim = Object.keys(S.claims || {}).filter((p) => S.roster?.[p] && !S.roster[p].noQuiz && !sb[p]).length;
   if (q.phase === 'reveal') return renderReveal(q, head);
@@ -327,7 +328,8 @@ function renderQuiz(q) {
         <div class="s-foot">${timer}<div class="s-answered">回答 <b>${q.answeredCount || 0}</b> / ${nClaim}</div>${status}</div>`);
     case 'buzzer': {
       const queue = arr(q.queue);
-      return show(`bz:${q.key}:${queue.join()}:${q.answerer}:${JSON.stringify(q.locked || {})}`, () => `${head}<p class="s-qtext xl">${esc(q.text)}</p>
+      const rd = !!q.readStart;
+      return show(`bz:${q.key}:${queue.join()}:${q.answerer}:${JSON.stringify(q.locked || {})}:${rd}:${!!q.paused}`, () => `${head}${rd ? `<p class="s-qtext xl mh"><span data-minhaya></span>${q.paused ? '' : '<i class="caret"></i>'}</p>` : `<p class="s-qtext xl">${esc(q.text)}</p>`}
         <div class="s-queue">${queue.length ? queue.map((p, i) => `<div class="${p === q.answerer ? 'now' : ''} ${q.locked?.[p] ? 'out' : ''}"><span>${i + 1}</span>${esc(nameOf(p))}${q.locked?.[p] ? ' ×' : ''}</div>`).join('') : '<p class="s-sub">早押し受付中！</p>'}</div>`);
     }
     case 'minhaya': {
@@ -461,7 +463,7 @@ function onAward() {
 
 function tick(now) {
   const q = S.game?.q;
-  if (curPanel === 'quiz' && q?.type === 'minhaya') {
+  if (curPanel === 'quiz' && (q?.type === 'minhaya' || q?.type === 'buzzer')) {
     const t = (q.text || '').slice(0, minhayaShown(q, now));
     for (const el of document.querySelectorAll('[data-minhaya]')) if (el.textContent !== t) el.textContent = t;
     const ci = document.querySelector('[data-countin]');

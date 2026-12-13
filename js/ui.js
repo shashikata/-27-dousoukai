@@ -1,5 +1,13 @@
 // 3画面で共通の表示まわり
-import { esc, arr } from './common.js?v=mxlci28z';
+import { esc, arr } from './common.js?v=mxld2skt';
+
+// その人のスマホに出す画面。司会が「始める」で配信した画面（game/assign/{pid}）。phoneFollow なら司会のモードに合わせる
+export function phoneMode(game, pid) {
+  const g = game || {};
+  if (g.phoneFollow) return g.mode || 'lobby';
+  return g.assign?.[pid] || 'lobby';
+}
+export const SCREEN_NAMES = { lobby: 'ロビー', quiz: 'クイズ', bingo: 'ビンゴ', photos: '写真', vote: '投票', ranking: 'ランキング', baba: 'ババ抜き', dfg: '大富豪' };
 
 // 画面の「いまの状態」（司会・参加者・大画面で同じになっているかの確認用）
 export function stateKey(game) {
@@ -42,17 +50,32 @@ export function minhayaShown(q, now) {
   return Math.min(len, off + Math.max(0, Math.floor(((now - q.readStart) / 1000) * (q.cps || 6))));
 }
 
+// クイズの制限時間の表示（司会が止めている間は残りを固定して点滅）
+// data-qt の付いた要素は、描き直さなくても毎回いまの game/q から残りを計算する
+export const barAttrs = (q) => `data-qt data-bar-start="${q.barStart ?? q.openedAt}" data-bar-end="${q.deadline}"`;
+export const secAttrs = (q) => `data-qt data-deadline="${q.deadline}"`;
+let qSrc = () => null;
+export const qTimerSource = (fn) => { qSrc = fn; };
+
 // 100msごとにカウントダウン類を更新。extra(now) も呼ぶ
 export function startTicker(db, extra) {
   setInterval(() => {
-    const now = db.now();
+    const now = db.now(); const q = qSrc();
+    const qp = q && q.tPause != null;
+    for (const el of document.querySelectorAll('[data-qt]')) {
+      if (qp) el.dataset.pause = q.tPause; else delete el.dataset.pause;
+      if (q && !qp) { if (el.dataset.deadline != null) el.dataset.deadline = q.deadline; if (el.dataset.barEnd != null) { el.dataset.barEnd = q.deadline; el.dataset.barStart = q.barStart ?? q.openedAt; } }
+      if (qp) el.dataset.full = q.tFull || 1;
+    }
     for (const el of document.querySelectorAll('[data-deadline]')) {
-      const r = String(Math.max(0, Math.ceil((+el.dataset.deadline - now) / 1000)));
+      const left = el.dataset.pause != null ? +el.dataset.pause : +el.dataset.deadline - now;
+      const r = String(Math.max(0, Math.ceil(left / 1000)));
       if (el.textContent !== r) el.textContent = r;
     }
     for (const el of document.querySelectorAll('[data-bar-end]')) {
       const s = +el.dataset.barStart; const e = +el.dataset.barEnd;
-      el.style.transform = `scaleX(${Math.max(0, Math.min(1, (e - now) / (e - s)))})`;
+      const f = el.dataset.pause != null ? +el.dataset.pause / (+el.dataset.full || 1) : (e - now) / (e - s);
+      el.style.transform = `scaleX(${Math.max(0, Math.min(1, f))})`;
     }
     extra?.(now);
   }, 100);

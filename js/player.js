@@ -1,9 +1,10 @@
 // 参加者画面（スマホ）。answers / buzz に書くだけで、判定は司会画面が行う。
-import { initDB } from './db.js?v=mxlci28z';
-import { $, esc, arr, loginKey, normPass, bingoCard, bingoStatus, bingoLetter, keepAwake } from './common.js?v=mxlci28z';
-import { SHAPES, TYPE_SHORT, connBanner, toast, minhayaShown, startTicker, view, ranking, rosterList, visibleDrawn, choiceHTML, dispName, stateKey, drawTimer, drawEnd, teamScores, teamName, TEAM_COLORS, shrinkImage, qimgLoader } from './ui.js?v=mxlci28z';
-import { cardHTML, SUITS, rankLabel } from './baba.js?v=mxlci28z';
-import { check, canPlay, TITLES } from './dfg.js?v=mxlci28z';
+import { initDB } from './db.js?v=mxld2skt';
+import { $, esc, arr, loginKey, normPass, bingoCard, bingoStatus, bingoLetter, keepAwake } from './common.js?v=mxld2skt';
+import { SHAPES, TYPE_SHORT, connBanner, toast, minhayaShown, startTicker, view, ranking, rosterList, visibleDrawn, choiceHTML, dispName, stateKey, phoneMode, drawTimer, drawEnd, teamScores, teamName, TEAM_COLORS, shrinkImage, qimgLoader , barAttrs, secAttrs, qTimerSource } from './ui.js?v=mxld2skt';
+qTimerSource(() => S.game?.q);
+import { cardHTML, SUITS, rankLabel } from './baba.js?v=mxld2skt';
+import { check, canPlay, TITLES } from './dfg.js?v=mxld2skt';
 
 const S = { roster: undefined, claims: undefined, game: undefined, settings: undefined, scores: undefined, bingo: undefined };
 const main = $('#main');
@@ -83,8 +84,9 @@ function render() {
   if (Object.values(S).some((v) => v === undefined)) return;
   $('#brand').textContent = S.settings?.title || '同窓会ゲーム';
   document.title = S.settings?.title || '同窓会ゲーム';
-  main.dataset.state = stateKey(S.game);
   const pid = myPid();
+  const pm = pid ? phoneMode(S.game, pid) : 'lobby';
+  main.dataset.state = stateKey({ ...(S.game || {}), mode: pm });
   const me = $('#me');
   me.hidden = !pid;
   if (pid) drawMe(pid);
@@ -93,7 +95,7 @@ function render() {
   watchDfg(pid);
   if (!pid) { menu = false; return renderLogin(); }
   if (!PEEK && (menu || (!S.roster[pid].nick && !localStorage.getItem(`nickAsked:${pid}`)))) return renderNick(pid);
-  const g = S.game || {};
+  const g = { ...(S.game || {}), mode: pm };
   // 別進行のババ抜きに座っている人は、テーブルが終わって20秒たつまでババ抜きを出す
   if (g.mode !== 'baba' && sepSeat(pid)) { main.dataset.state = 'baba'; drawQimg({}); return renderBaba(pid); }
   if (g.mode !== 'dfg' && dfgSepSeat(pid)) { main.dataset.state = 'dfg'; drawQimg({}); return renderDfg(pid); }
@@ -216,7 +218,7 @@ function renderNick(pid) {
 
 function renderQuiz(pid, q) {
   const head = `<div class="qhead"><span class="qno">第${q.index + 1}問</span><span class="tag t-${q.type}">${TYPE_SHORT[q.type]}</span></div>`;
-  const qtext = (cls = '') => (showQ() && q.text ? `<p class="qtext ${cls}">${esc(q.text)}</p>` : '');
+  const qtext = (cls = '') => (showQ() && q.text ? (q.type === 'buzzer' && q.readStart && q.phase === 'open' ? `<p class="qtext mh ${cls}"><span data-minhaya></span>${q.paused ? '' : '<i class="caret"></i>'}</p>` : `<p class="qtext ${cls}">${esc(q.text)}</p>`) : '');
   const mine = myAns(q.key);
   if (q.phase === 'ready') {
     const ri = q.type === 'relay' ? arr(q.order).indexOf(pid) : -1;
@@ -230,7 +232,7 @@ function renderQuiz(pid, q) {
       <p>${q.phase === 'judging' ? '司会が判定中…' : '結果発表を待ってね'}</p></div>`);
   }
   // open
-  const timer = q.deadline ? `<div class="timer"><div class="bar"><i data-bar-start="${q.openedAt}" data-bar-end="${q.deadline}"></i></div><span class="sec"><b data-deadline="${q.deadline}"></b>秒</span></div>` : '';
+  const timer = q.deadline ? `<div class="timer"><div class="bar"><i ${barAttrs(q)}></i></div><span class="sec"><b ${secAttrs(q)}></b>秒</span></div>` : '';
   switch (q.type) {
     case 'choice': case 'majority': {
       if (mine) return show(`done:${q.key}`, () => `<div class="card center">${head}<p>回答しました</p><div class="picked ${SHAPES[mine.v].cls}">${choiceHTML(mine.v, showQ() ? arr(q.choices)[mine.v] : null)}</div>${timer}<p class="muted">締め切りまで待ってね</p></div>`);
@@ -252,7 +254,7 @@ function renderQuiz(pid, q) {
       else if (locked) body = `<p class="big">残念…</p><p class="muted">ほかの人の回答を待ってね</p>`;
       else if (pressed) body = `<p class="big">押した！</p><p>${pos >= 0 ? `${pos + 1}番目` : '受付中…'}</p>${q.answerer ? `<p class="muted">${esc(nameOf(q.answerer))} さんが回答中</p>` : ''}`;
       else body = `<button class="buzz" data-act="buzz">押す！</button>${q.answerer ? `<p class="muted center">${esc(nameOf(q.answerer))} さんが回答中</p>` : ''}`;
-      return show(`bz:${q.key}:${showQ()}:${q.answerer}:${locked}:${pressed ? 1 : 0}:${pos}`, () => `${head}${qtext()}<div class="center">${body}</div>`);
+      return show(`bz:${q.key}:${showQ()}:${q.answerer}:${locked}:${pressed ? 1 : 0}:${pos}:${!!q.paused}`, () => `${head}${qtext()}<div class="center">${body}</div>`);
     }
     case 'minhaya': {
       const locked = q.locked?.[pid]; const pressed = myBuzz(q.key);
@@ -371,7 +373,7 @@ function sepSeat(pid) {
   return Object.values(b.tables || {}).find((t) => arr(t.seats).includes(pid) && (t.turn || db.now() - (t.endAt || 0) < 20000)) || null;
 }
 function watchBaba(pid) {
-  const k = S.game?.mode === 'baba' || S.game?.baba?.sep ? S.game?.baba?.key : null;
+  const k = pid && (phoneMode(S.game, pid) === 'baba' || S.game?.baba?.sep) ? S.game?.baba?.key : null;
   const id = k && pid ? `${k}:${pid}` : null;
   if (id === BP.id) return;
   BP.unsubs.forEach((u) => u()); BP.unsubs = []; BP.id = id; BP.handObj = undefined; BP.acts = {}; BP.sel = null; BP.seenN = {}; BP.seenH = undefined;
@@ -505,7 +507,7 @@ function babaMotion(mv, pid, { lostCard, lostRect, gotCard }) {
 // ---------- 大富豪 ----------
 const DP = { id: null, handObj: undefined, unsubs: [], sel: new Set(), seenN: {}, myRects: null, flashN: null };
 function watchDfg(pid) {
-  const k = S.game?.mode === 'dfg' || S.game?.dfg?.sep ? S.game?.dfg?.key : null;
+  const k = pid && (phoneMode(S.game, pid) === 'dfg' || S.game?.dfg?.sep) ? S.game?.dfg?.key : null;
   const id = k && pid ? `${k}:${pid}` : null;
   if (id === DP.id) return;
   DP.unsubs.forEach((u) => u()); DP.unsubs = []; DP.id = id; DP.handObj = undefined; DP.sel = new Set(); DP.seenN = {};
@@ -604,7 +606,7 @@ function renderRanking(pid) {
 
 function tickMinhaya(now) {
   const q = S.game?.q;
-  if (q?.type !== 'minhaya') return;
+  if (q?.type !== 'minhaya' && q?.type !== 'buzzer') return;
   const t = (q.text || '').slice(0, minhayaShown(q, now));
   for (const el of document.querySelectorAll('[data-minhaya]')) if (el.textContent !== t) el.textContent = t;
 }
