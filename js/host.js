@@ -1,10 +1,10 @@
 // 司会画面。判定・集計・得点計算はすべてここで行う。
-import { initDB } from './db.js?v=mxldh313';
-import { parse, check, has8, sortHand, TITLES } from './dfg.js?v=mxldh313';
-import { SAMPLE_QS } from './samples.js?v=mxldh313';
-import { cardHTML, deck, deckCount, shuffle, dropPairs, splitTables, seatOrder, nextActive, isJoker, rankOf } from './baba.js?v=mxldh313';
-import { $, esc, arr, QTYPES, loginKey, normPass, idOf, passOf, pad2, normalizeAnswer, isCorrectText, speedScore, bingoCard, bingoStatus, bingoLetter, keepAwake } from './common.js?v=mxldh313';
-import { SHAPES, TYPE_SHORT, connBanner, toast, minhayaShown, startTicker, pageURL, withParams, rosterList, ranking, choiceHTML, dispName as pubDispName, stateKey, phoneMode, SCREEN_NAMES, drawTimer, drawEnd, teamScores, teamName, TEAM_COLORS, shrinkImage, qimgLoader , barAttrs, secAttrs, qTimerSource } from './ui.js?v=mxldh313';
+import { initDB } from './db.js?v=mxldrcv8';
+import { parse, check, has8, sortHand, TITLES } from './dfg.js?v=mxldrcv8';
+import { SAMPLE_QS } from './samples.js?v=mxldrcv8';
+import { cardHTML, deck, deckCount, shuffle, dropPairs, splitTables, seatOrder, nextActive, isJoker, rankOf } from './baba.js?v=mxldrcv8';
+import { $, esc, arr, QTYPES, loginKey, normPass, idOf, passOf, pad2, normalizeAnswer, isCorrectText, speedScore, bingoCard, bingoStatus, bingoLetter, keepAwake } from './common.js?v=mxldrcv8';
+import { SHAPES, TYPE_SHORT, connBanner, toast, minhayaShown, startTicker, pageURL, withParams, rosterList, ranking, choiceHTML, dispName as pubDispName, stateKey, phoneMode, SCREEN_NAMES, drawTimer, drawEnd, teamScores, teamName, TEAM_COLORS, shrinkImage, qimgLoader , barAttrs, secAttrs, qTimerSource } from './ui.js?v=mxldrcv8';
 qTimerSource(() => S.game?.q);
 
 const S = { admins: undefined, settings: null, roster: null, claims: null, qbank: null, game: null, scores: null, bingo: null, invites: null, secrets: null, results: null, answers: {}, buzz: {} };
@@ -1271,6 +1271,7 @@ document.addEventListener('click', async (e) => {
     case 'baba-pick-clear': return db.set('game/babaOpt/pick', null);
     case 'baba-end': if (confirm('ババ抜きを片付けますか？（遊んでいた人は元の画面に戻る）')) { const u = { 'game/baba': null, ...(S.game?.mode === 'baba' ? { 'game/mode': 'lobby' } : {}) }; for (const [p, v] of Object.entries(S.game?.assign || {})) if (v === 'baba') u[`game/assign/${p}`] = null; await db.update('', u); } return;
     case 'baba-auto': return babaDraw(d.t, null);
+    case 'take-driver': return db.set('game/driver', db.uid);
     case 'baba-award': return babaAward(+d.p);
     case 'hint-pick': return hintPick(d.pid, +d.gi);
     case 'hint-rand': return hintRand();
@@ -1517,6 +1518,11 @@ function openScreen(focus) {
 $('#scrClose').addEventListener('click', () => { $('#scrModal').hidden = true; $('#scrFrame').removeAttribute('src'); if (document.fullscreenElement) document.exitFullscreen(); });
 $('#scrFs').addEventListener('click', () => { const m = $('#scrModal'); if (document.fullscreenElement) document.exitFullscreen(); else m.requestFullscreen?.(); });
 
+// 引く・出すの処理（と自動進行）は driver の司会端末だけがする。別の端末が driver のままだと止まって見えるので、ここで引き取れる
+function driverNote() {
+  if (S.game?.driver === db.uid) return '<p class="drv ok">カードの処理はこの端末がしてる（この画面を閉じないでね）</p>';
+  return '<div class="drv ng"><span>カードの処理を別の司会端末がしてる。その端末が閉じてると、引いたり出したりできへん</span><button class="btn sm primary" data-act="take-driver">この端末で処理する</button></div>';
+}
 function babaPanel(inSide) {
   const b = S.game?.baba; const size = babaSize(); const all = babaPids(); const pick = babaPicked();
   const opts = `<div class="row wrap gap"><span>1テーブル</span>${[0, 3, 4, 5, 6, 8].map((s) => `<button class="btn sm ${size === s ? 'on' : ''}" data-act="baba-size" data-s="${s}">${s ? `${s}人` : '全員で1つ'}</button>`).join('')}</div>
@@ -1540,7 +1546,7 @@ function babaPanel(inSide) {
   }).join('');
   const done = ts.every(([, t]) => !t.turn);
   const winners = ts.flatMap(([, t]) => arr(t.seats).filter((p) => t.out?.[p] && t.loser !== p));
-  return `<div class="card"><h2>ババ抜き${b.sep ? '（別進行）' : ''}${done ? '（全テーブル終了）' : ''}</h2><p class="hint">全員の手札が見える（司会だけ）。オレンジ枠は今狙われてるカード。</p><div class="row wrap gap"><button class="btn sm" data-act="scr-view" data-focus="baba">テーブルを大きく見る</button></div>${rows}
+  return `<div class="card"><h2>ババ抜き${b.sep ? '（別進行）' : ''}${done ? '（全テーブル終了）' : ''}</h2>${driverNote()}<p class="hint">全員の手札が見える（司会だけ）。オレンジ枠は今狙われてるカード。</p><div class="row wrap gap"><button class="btn sm" data-act="scr-view" data-focus="baba">テーブルを大きく見る</button></div>${rows}
     ${done ? `<div class="row wrap gap"><button class="btn primary" data-act="baba-award" data-p="50">ババ以外の${winners.length}人に +50点</button><button class="btn" data-act="baba-award" data-p="100">+100点</button></div>` : ''}
     <div class="row wrap gap"><button class="btn sm ghost" data-act="baba-end">ババ抜きを片付ける（みんな元の画面へ）</button></div>
     ${inSide ? '' : `<hr>${opts}`}</div>`;
@@ -1670,7 +1676,7 @@ function dfgPanel(inSide) {
       <div class="dfg-hfield">場: ${field.length ? field.map((c) => cardHTML(c, 'sm')).join('') + `<small>${esc(nameOf(t.by))}</small>` : '<span class="muted">なし</span>'}</div><div class="bb-hps">${ppl}</div></div>`;
   }).join('');
   const done = ts.every(([, t]) => !t.turn);
-  return `<div class="card"><h2>大富豪${g.sep ? '（別進行）' : ''}${done ? '（全テーブル終了）' : ''}</h2><p class="hint">全員の手札が見える（司会だけ）。</p><div class="row wrap gap"><button class="btn sm" data-act="scr-view" data-focus="dfg">テーブルを大きく見る</button></div>${rows}
+  return `<div class="card"><h2>大富豪${g.sep ? '（別進行）' : ''}${done ? '（全テーブル終了）' : ''}</h2>${driverNote()}<p class="hint">全員の手札が見える（司会だけ）。</p><div class="row wrap gap"><button class="btn sm" data-act="scr-view" data-focus="dfg">テーブルを大きく見る</button></div>${rows}
     ${done ? `<div class="row wrap gap"><button class="btn primary" data-act="dfg-award">身分で点を配る（大富豪+100・富豪+50・平民+20）</button></div>` : ''}
     <div class="row wrap gap"><button class="btn sm ghost" data-act="dfg-end">大富豪を片付ける（みんな元の画面へ）</button></div>
     ${inSide ? '' : `<hr>${opts}`}</div>`;
