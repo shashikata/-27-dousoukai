@@ -103,6 +103,20 @@
       }
     },
 
+    "memos": {
+      ".read": "auth != null && root.child('admins/' + auth.uid).exists()",
+      ".write": "auth != null && root.child('admins/' + auth.uid).exists()"
+    },
+    "memoFiles": {
+      ".read": "auth != null && root.child('admins/' + auth.uid).exists()",
+      ".write": "auth != null && root.child('admins/' + auth.uid).exists()",
+      "$fid": { ".validate": "newData.isString() && newData.val().beginsWith('data:') && newData.val().length < 10000000" }
+    },
+    "memoThumbs": {
+      ".read": "auth != null && root.child('admins/' + auth.uid).exists()",
+      ".write": "auth != null && root.child('admins/' + auth.uid).exists()",
+      "$fid": { ".validate": "newData.isString() && newData.val().beginsWith('data:image/jpeg') && newData.val().length < 200000" }
+    },
     "qimg": {
       ".write": "auth != null && root.child('admins/' + auth.uid).exists()",
       "$qid": {
