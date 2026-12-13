@@ -1,9 +1,10 @@
 // 司会画面。判定・集計・得点計算はすべてここで行う。
-import { initDB } from './db.js?v=mxl74w2y';
-import { SAMPLE_QS } from './samples.js?v=mxl74w2y';
-import { deck, shuffle, dropPairs, splitTables, nextActive, isJoker, rankOf } from './baba.js?v=mxl74w2y';
-import { $, esc, arr, QTYPES, loginKey, normPass, idOf, passOf, pad2, normalizeAnswer, isCorrectText, speedScore, bingoCard, bingoStatus, bingoLetter, keepAwake } from './common.js?v=mxl74w2y';
-import { SHAPES, TYPE_SHORT, connBanner, toast, minhayaShown, startTicker, pageURL, withParams, rosterList, ranking, choiceHTML, dispName as pubDispName, stateKey, drawTimer, drawEnd, teamScores, teamName, TEAM_COLORS, shrinkImage, qimgLoader } from './ui.js?v=mxl74w2y';
+import { initDB } from './db.js?v=mxl7m7z8';
+import { parse, check, has8, sortHand, TITLES } from './dfg.js?v=mxl7m7z8';
+import { SAMPLE_QS } from './samples.js?v=mxl7m7z8';
+import { cardHTML, deck, deckCount, shuffle, dropPairs, splitTables, seatOrder, nextActive, isJoker, rankOf } from './baba.js?v=mxl7m7z8';
+import { $, esc, arr, QTYPES, loginKey, normPass, idOf, passOf, pad2, normalizeAnswer, isCorrectText, speedScore, bingoCard, bingoStatus, bingoLetter, keepAwake } from './common.js?v=mxl7m7z8';
+import { SHAPES, TYPE_SHORT, connBanner, toast, minhayaShown, startTicker, pageURL, withParams, rosterList, ranking, choiceHTML, dispName as pubDispName, stateKey, drawTimer, drawEnd, teamScores, teamName, TEAM_COLORS, shrinkImage, qimgLoader } from './ui.js?v=mxl7m7z8';
 
 const S = { admins: undefined, settings: null, roster: null, claims: null, qbank: null, game: null, scores: null, bingo: null, invites: null, secrets: null, results: null, answers: {}, buzz: {} };
 let db;
@@ -65,7 +66,7 @@ function startAdmin() {
   for (const [k, path] of Object.entries(subs)) {
     db.sub(path, (v) => {
       S[k] = v;
-      if (k === 'game') { watchRound(); watchVote(); watchBaba(); }
+      if (k === 'game') { watchRound(); watchVote(); watchBaba(); watchDfg(); }
       onChange(k);
     });
   }
@@ -114,7 +115,9 @@ $('#tabs').addEventListener('click', (e) => { const t = e.target.closest('button
 const sortedQ = () => Object.entries(S.qbank || {}).map(([id, q]) => ({ id, ...q })).sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
 const claimedPids = () => Object.keys(S.claims || {}).filter((p) => S.roster?.[p]);
 // クイズに参加する人（名簿で「見学」にした人を除く）
-const quizPids = () => claimedPids().filter((p) => !S.roster[p].noQuiz);
+// 別進行のババ抜きで遊んでいる人（テーブルが終わっていない人）
+const sepBusy = () => { const o = {}; for (const b of [S.game?.baba, S.game?.dfg]) if (b?.sep) for (const t of Object.values(b.tables || {})) if (t.turn) for (const p of arr(t.seats)) o[p] = true; return o; };
+const quizPids = () => { const sb = sepBusy(); return claimedPids().filter((p) => !S.roster[p].noQuiz && !sb[p]); };
 const voteCands = () => rosterList(S.roster).filter((r) => !r.noVote);
 // 司会画面ではニックネームと本名を両方出す（例: はなこ（山田 花子））。大画面やスマホに出す名前は pubName
 const dispName = (r) => (r?.nick && r.nick !== r.name ? `${r.nick}（${r.name}）` : r?.name || '');
@@ -130,7 +133,7 @@ let judge = { rk: null, ok: {} };
 let award = {}; // ポイント形式の問題で配る点 pid → 点
 
 // ---------- 進行：モード ----------
-const MODES = [['lobby', 'ロビー'], ['quiz', 'クイズ'], ['bingo', 'ビンゴ'], ['photos', '写真'], ['vote', '投票'], ['baba', 'ババ抜き'], ['ranking', 'ランキング']];
+const MODES = [['lobby', 'ロビー'], ['quiz', 'クイズ'], ['bingo', 'ビンゴ'], ['photos', '写真'], ['vote', '投票'], ['baba', 'ババ抜き'], ['dfg', '大富豪'], ['ranking', 'ランキング']];
 function renderModebar() {
   const m = S.game?.mode || 'lobby';
   $('#modebar').innerHTML = MODES.map(([k, l]) => `<button class="${m === k ? 'on' : ''}" data-act="mode" data-mode="${k}">${l}</button>`).join('');
@@ -155,7 +158,13 @@ function renderRun() {
   else if (m === 'photos') el.innerHTML = photosPanel();
   else if (m === 'vote') el.innerHTML = votePanel();
   else if (m === 'baba') el.innerHTML = babaPanel();
+  else if (m === 'dfg') el.innerHTML = dfgPanel();
   else el.innerHTML = lobbyPanel();
+  // 別進行のババ抜きは右の列で見張る
+  const bx = $('#babaBox'); const sideOn = !!S.game?.baba?.sep && m !== 'baba';
+  const dx = $('#dfgBox'); const dOn = !!S.game?.dfg?.sep && m !== 'dfg';
+  dx.hidden = !dOn; if (dOn) $('#dfgSide').innerHTML = dfgPanel(true).replace(/^<div class="card">|<\/div>$/g, '');
+  bx.hidden = !sideOn; if (sideOn) $('#babaSide').innerHTML = babaPanel(true).replace(/^<div class="card">|<\/div>$/g, '');
   if (jumpOpen) { const j = el.querySelector('.qjump'); if (j) j.open = true; }
   renderStatus();
 }
@@ -167,6 +176,7 @@ function renderStatus() {
   const inn = all.filter((r) => S.claims?.[r.pid]); const out = all.filter((r) => !S.claims?.[r.pid]);
   const m = S.game?.mode || 'lobby'; const g = G();
   let title = '参加者の状況'; let sum = `ログイン <b>${inn.length}</b> / ${all.length}`;
+  const sb = sepBusy();
   let cell = (r) => (r.noQuiz ? { cls: '', v: 'クイズ見学（タップで参加）', act: 'quiz-toggle' } : { cls: 'done', v: 'ログイン中', act: 'quiz-toggle' });
   if (m === 'lobby') sum += `　クイズ参加 <b>${quizPids().length}</b>`;
   if (m === 'quiz' && g) {
@@ -234,6 +244,18 @@ function renderStatus() {
       if (t.turn === r.pid) return { cls: 'now', v: pre + `引く番（${c}枚）` };
       return { cls: 'done', v: pre + `${c}枚${t.from === r.pid ? '・引かれる' : ''}` };
     };
+  } else if (m === 'dfg' && S.game?.dfg?.tables) {
+    title = '大富豪の状況';
+    const tabs = Object.entries(S.game.dfg.tables).sort((x, y) => x[0].localeCompare(y[0], 'en', { numeric: true }));
+    const where = {}; tabs.forEach(([, t], i) => arr(t.seats).forEach((p) => { where[p] = { t, i }; }));
+    sum = `${tabs.length}テーブル　終了 <b>${tabs.filter(([, t]) => !t.turn).length}</b>`;
+    cell = (r) => {
+      const w = where[r.pid]; if (!w) return { cls: 'off', v: '参加なし' };
+      const t = w.t; const pre = `T${w.i + 1} `; const ti = dfgTitleOf(t, r.pid);
+      if (ti) return { cls: t.out[r.pid] === 1 ? 'good' : t.out[r.pid] === arr(t.seats).length ? 'bad' : 'done', v: pre + ti };
+      if (t.turn === r.pid) return { cls: 'now', v: pre + `番（${t.counts?.[r.pid] ?? 0}枚）` };
+      return { cls: 'done', v: pre + `${t.counts?.[r.pid] ?? 0}枚${t.passes?.[r.pid] ? '・パス' : ''}` };
+    };
   } else if (m === 'bingo' && S.bingo?.seed) {
     title = 'ビンゴの状況';
     const drawn = arr(S.bingo.drawn); const set = new Set(drawn); const w = S.bingo.winners || {};
@@ -265,7 +287,7 @@ function renderStatus() {
   const card = (r, c0) => { const c = revealTap && !r.noQuiz ? { ...c0, act: 'gain-toggle' } : c0; return `<div class="st ${c.cls || ''}" data-pid="${r.pid}" ${c.act ? `data-act="${c.act}" data-def="${G()?.points ?? 100}" role="button"` : ''}>
       <span class="nm">${S.game?.teams?.on && S.game.teams.members?.[r.pid] != null ? `<span class="tdot" style="--tc:${TEAM_COLORS[S.game.teams.members[r.pid] % 6]}"></span>` : ''}${esc(pubDispName(r))}</span>${r.nick && r.nick !== r.name ? `<span class="rn">${esc(r.name)}</span>` : ''}<span class="v">${c.raw ? c.v : esc(c.v)}</span><span class="sc">${S.scores?.[r.pid] || 0}</span>${m === 'lobby' ? `<button class="st-nick" data-act="nick-edit" data-pid="${r.pid}" title="ニックネームを変える">名前</button>` : ''}${m === 'lobby' && S.claims?.[r.pid] ? `<button class="st-out" data-act="unclaim" data-pid="${r.pid}" title="ログアウトさせる" aria-label="ログアウトさせる">ログアウト</button>` : ''}</div>`; };
   el.innerHTML = `<div class="st-head"><h2>${title}</h2><span class="st-sum">${sum}</span></div>
-    <div class="st-grid">${sorted.map((r) => card(r, cell(r))).join('')}${out.map((r) => card(r, { cls: 'off', v: '未ログイン' })).join('')}</div>
+    <div class="st-grid">${sorted.map((r) => card(r, sb[r.pid] && m !== 'baba' && m !== 'dfg' ? { cls: 'now', v: 'カードゲーム中' } : cell(r))).join('')}${out.map((r) => card(r, { cls: 'off', v: '未ログイン' })).join('')}</div>
     ${all.length ? '' : '<p class="muted">名簿がまだありません</p>'}`;
 }
 function minLeft(seed, pid, set) {
@@ -761,7 +783,8 @@ function drive() {
     const n = Object.keys(S.ballots || {}).length;
     if (n !== (v.count || 0)) { busy = true; db.set('game/vote/count', n).finally(() => { busy = false; }); }
   }
-  if (S.game?.mode === 'baba' && S.game?.driver === db.uid && !busy) driveBaba();
+  if ((S.game?.mode === 'baba' || S.game?.baba?.sep) && S.game?.driver === db.uid && !busy) driveBaba();
+  if ((S.game?.mode === 'dfg' || S.game?.dfg?.sep) && S.game?.driver === db.uid && !busy) driveDfg();
   const ph = S.game?.photo; const auto = S.game?.photoOpt?.auto;
   if (S.game?.mode === 'photos' && S.game?.driver === db.uid && auto && ph?.at && !busy && db.now() - ph.at > auto * 1000) return stepPhoto(1);
   const g = G();
@@ -1185,7 +1208,21 @@ document.addEventListener('click', async (e) => {
     case 'relay-rand': { const c = quizPids().sort(() => Math.random() - 0.5); return relaySetOrder(c.slice(0, +d.n || 5)); }
     case 'relay-clear': return relaySetOrder([]);
     case 'baba-size': return db.set('game/babaOpt/size', +d.s);
-    case 'baba-deal': return babaDeal();
+    case 'baba-deal': return babaDeal(!!d.sep);
+    case 'baba-pick': return db.set(`game/babaOpt/pick/${d.pid}`, S.game?.babaOpt?.pick?.[d.pid] ? null : true);
+    case 'dfg-size': return db.set('game/dfgOpt/size', +d.s);
+    case 'dfg-deal': return dfgDeal(!!d.sep);
+    case 'dfg-pick': return db.set(`game/dfgOpt/pick/${d.pid}`, S.game?.dfgOpt?.pick?.[d.pid] ? null : true);
+    case 'dfg-pick-clear': return db.set('game/dfgOpt/pick', null);
+    case 'dfg-autopass': { const t = S.game?.dfg?.tables?.[d.t]; return t?.turn && dfgMove(d.t, t.turn, null); }
+    case 'dfg-next': return dfgNext(d.t);
+    case 'dfg-award': return dfgAward();
+    case 'dfg-end': if (confirm('大富豪を片付けますか？（遊んでいた人は元の画面に戻る）')) { await db.update('', { 'game/dfg': null, ...(S.game?.mode === 'dfg' ? { 'game/mode': 'lobby' } : {}) }); } return;
+    case 'seat-tap': return seatTap(d.pid);
+    case 'seat-rand': return db.set('game/seatOrder', shuffle(rosterList(S.roster).filter((r) => S.claims?.[r.pid]).map((r) => r.pid)));
+    case 'seat-clear': return db.set('game/seatOrder', null);
+    case 'baba-pick-clear': return db.set('game/babaOpt/pick', null);
+    case 'baba-end': if (confirm('ババ抜きを片付けますか？（遊んでいた人は元の画面に戻る）')) { await db.update('', { 'game/baba': null, ...(S.game?.mode === 'baba' ? { 'game/mode': 'lobby' } : {}) }); } return;
     case 'baba-auto': return babaDraw(d.t, null);
     case 'baba-award': return babaAward(+d.p);
     case 'hint-pick': return hintPick(d.pid, +d.gi);
@@ -1363,46 +1400,62 @@ function watchBaba() {
   BB.unsubs.forEach((u) => u()); BB.unsubs = []; BB.key = k; BB.hands = {}; BB.acts = {};
   if (!k) return;
   BB.unsubs.push(db.sub(`babaHands/${k}`, (v) => { BB.hands = v || {}; renderRun(); }));
-  BB.unsubs.push(db.sub(`babaAct/${k}`, (v) => { BB.acts = v || {}; }));
+  BB.unsubs.push(db.sub(`babaAct/${k}`, (v) => { BB.acts = v || {}; renderRun(); }));
 }
 const babaPids = () => rosterList(S.roster).filter((r) => S.claims?.[r.pid] && !r.noBaba).map((r) => r.pid);
-function babaPanel() {
-  const b = S.game?.baba; const size = +S.game?.babaOpt?.size || 5; const n = babaPids().length;
-  const opts = `<div class="row wrap gap"><span>1テーブル</span>${[3, 4, 5, 6, 8].map((s) => `<button class="btn sm ${size === s ? 'on' : ''}" data-act="baba-size" data-s="${s}">${s}人</button>`).join('')}<span class="muted">ログイン中 ${n}人 → ${n >= 2 ? `${splitCount(n, size)}テーブル` : '2人以上必要'}</span></div>`;
-  if (!b?.tables) return `<div class="card"><h2>ババ抜き</h2><p class="hint">ログインしている人をテーブルに分けて配る。各自のスマホに手札が出て、自分の番に隣の人のカードをタップして引く。同じ数字の2枚は自動で捨てる。</p>${opts}<button class="btn primary big" data-act="baba-deal" ${n >= 2 ? '' : 'disabled'}>配って始める</button></div>`;
+// 別進行：選んだ人だけで遊ぶ（ほかの人は今のモードのまま）。sep のテーブルに座っている人のスマホはババ抜きを優先して出す
+const babaPicked = () => babaPids().filter((p) => S.game?.babaOpt?.pick?.[p]);
+function babaPanel(inSide) {
+  const b = S.game?.baba; const size = babaSize(); const all = babaPids(); const pick = babaPicked();
+  const opts = `<div class="row wrap gap"><span>1テーブル</span>${[0, 4, 5, 6, 8].map((s) => `<button class="btn sm ${size === s ? 'on' : ''}" data-act="baba-size" data-s="${s}">${s ? `${s}人` : '全員で1つ'}</button>`).join('')}</div>
+    <label class="chk"><input type="checkbox" id="babaAuto" ${S.game?.babaOpt?.auto === false ? '' : 'checked'}> 30秒たっても引かない人は自動で引く</label>
+    <details class="bb-pickppl" ${pick.length ? 'open' : ''}><summary>別進行で遊ぶ人を選ぶ（${pick.length}人）</summary>
+      <div class="chips">${all.map((p) => `<button class="chip ${S.game?.babaOpt?.pick?.[p] ? 'on' : ''}" data-act="baba-pick" data-pid="${p}">${esc(nameOf(p))}</button>`).join('')}</div>
+      <div class="row wrap gap"><button class="btn sm ghost" data-act="baba-pick-clear">選び直す</button></div></details>
+    ${seatPanel(all)}
+    <div class="row wrap gap"><button class="btn primary" data-act="baba-deal" ${all.length >= 2 ? '' : 'disabled'}>全員（${all.length}人）で始める</button><button class="btn" data-act="baba-deal" data-sep="1" ${pick.length >= 2 ? '' : 'disabled'}>選んだ${pick.length}人だけ別進行で始める</button></div>
+    <p class="hint">「全員で」は全員の画面と大画面がババ抜きに切り替わる。「別進行」は選んだ人のスマホだけがババ抜きになって、ほかの人はクイズなどをそのまま続けられる（大画面と司会のモードは変わらない）。</p>`;
+  if (!b?.tables) return `<div class="card"><h2>ババ抜き</h2><p class="hint">テーブルに分けて配る。各自のスマホに手札が出て、自分の番に隣の人のカードをタップして引く。同じ数字の2枚は自動で捨てる。人数が多いとトランプを何組か混ぜる。</p>${opts}</div>`;
   const ts = Object.entries(b.tables).sort((x, y) => x[0].localeCompare(y[0], 'en', { numeric: true }));
   const rows = ts.map(([tk, t], ti) => {
     const seats = arr(t.seats); const out = t.out || {};
     const ppl = seats.map((p) => {
       const tag = t.loser === p ? '<em class="ngc">ババ</em>' : out[p] ? `<em class="okc">${out[p]}位</em>` : t.turn === p ? '<em class="acc">引く番</em>' : t.from === p ? '<em>引かれる</em>' : '';
-      return `<span class="bb-hp ${t.turn === p ? 'on' : ''}">${esc(nameOf(p))}<small>${t.counts?.[p] ?? 0}枚</small>${tag}</span>`;
+      const cards = arr(BB.hands[p]?.c); const aim = t.from === p && t.turn ? BB.acts[t.turn]?.i : null;
+      return `<div class="bb-hp ${t.turn === p ? 'on' : ''}"><span class="nm">${esc(nameOf(p))}<small>${t.counts?.[p] ?? 0}枚</small>${tag}</span><span class="bb-hcards">${cards.map((c, i) => cardHTML(c, `sm ${aim === i ? 'aim' : ''}`)).join('')}</span></div>`;
     }).join('');
-    return `<div class="bb-ht"><div class="row between"><b>テーブル${ti + 1}</b>${t.loser !== undefined && !t.turn ? '<span class="muted">終了</span>' : `<button class="btn sm" data-act="baba-auto" data-t="${tk}">${esc(nameOf(t.turn))} さんの代わりに引く</button>`}</div><div class="bb-hps">${ppl}</div></div>`;
+    return `<div class="bb-ht"><div class="row between"><b>テーブル${ti + 1}${t.turn ? `　<span class="muted">${esc(nameOf(t.turn))} → ${esc(nameOf(t.from))}</span>` : ''}</b>${!t.turn ? '<span class="muted">終了</span>' : `<button class="btn sm" data-act="baba-auto" data-t="${tk}">代わりに引く</button>`}</div><div class="bb-hps">${ppl}</div></div>`;
   }).join('');
   const done = ts.every(([, t]) => !t.turn);
   const winners = ts.flatMap(([, t]) => arr(t.seats).filter((p) => t.out?.[p] && t.loser !== p));
-  return `<div class="card"><h2>ババ抜き${done ? '（全テーブル終了）' : ''}</h2>${rows}
+  return `<div class="card"><h2>ババ抜き${b.sep ? '（別進行）' : ''}${done ? '（全テーブル終了）' : ''}</h2><p class="hint">全員の手札が見える（司会だけ）。オレンジ枠は今狙われてるカード。</p>${rows}
     ${done ? `<div class="row wrap gap"><button class="btn primary" data-act="baba-award" data-p="50">ババ以外の${winners.length}人に +50点</button><button class="btn" data-act="baba-award" data-p="100">+100点</button></div>` : ''}
-    <hr>${opts}<button class="btn ${done ? 'primary' : ''}" data-act="baba-deal">${done ? 'もう一回（配り直す）' : '配り直す'}</button></div>`;
+    <div class="row wrap gap"><button class="btn sm ghost" data-act="baba-end">ババ抜きを片付ける（みんな元の画面へ）</button></div>
+    ${inSide ? '' : `<hr>${opts}`}</div>`;
 }
-const splitCount = (n, size) => Math.max(1, Math.round(n / Math.max(2, size)));
-const babaDeal = busyWrap(async () => {
-  const ps = babaPids(); if (ps.length < 2) return toast('2人以上ログインしてね');
+const babaSize = () => { const s = S.game?.babaOpt?.size; return s == null ? 0 : +s; };
+const splitCount = (n, size) => (size > 0 ? Math.max(1, Math.round(n / Math.max(2, size))) : 1);
+const BABA_WAIT = 30000;
+document.addEventListener('change', (e) => { if (e.target.id === 'babaAuto') db.set('game/babaOpt/auto', e.target.checked); });
+const babaDeal = busyWrap(async (sep) => {
+  const ps = sep ? babaPicked() : babaPids(); if (ps.length < 2) return toast('2人以上選んでね');
   const b = S.game?.baba; if (b?.tables && Object.values(b.tables).some((t) => t.turn) && !confirm('今のババ抜きをやめて配り直しますか？')) return;
-  const size = +S.game?.babaOpt?.size || 5; const key = db.key(); const u = {}; const tables = {}; const turns = {};
-  splitTables(ps, size).forEach((seats, ti) => {
-    const d = shuffle(deck()); const hands = seats.map(() => []);
+  const size = babaSize(); const key = db.key(); const u = {}; const tables = {}; const turns = {}; const now = db.now();
+  const so = seatOrder(ps, arr(S.game?.seatOrder));
+  splitTables(so.list, size, so.ordered).forEach((seats, ti) => {
+    const d = shuffle(deck(deckCount(seats.length))); const hands = seats.map(() => []);
     d.forEach((c, i) => hands[i % seats.length].push(c));
     const counts = {}; const out = {}; let rank = 0;
     seats.forEach((p, i) => { const { hand } = dropPairs(hands[i]); u[`babaHands/${key}/${p}`] = { c: hand, n: 0 }; counts[p] = hand.length; });
     for (const p of seats) if (!counts[p]) out[p] = ++rank;
     const left = seats.filter((p) => !out[p]);
-    const t = { seats, counts, n: 0 };
+    const t = { seats, counts, n: 0, total: d.length, turnAt: now };
     if (Object.keys(out).length) t.out = out;
     if (left.length >= 2) { t.turn = left[0]; t.from = nextActive(seats, out, left[0]); turns[left[0]] = true; } else t.loser = left[0] || '';
     tables[`t${ti}`] = t;
   });
-  Object.assign(u, { 'game/mode': 'baba', 'game/driver': db.uid, 'game/baba': { key, at: db.now(), tables, ...(Object.keys(turns).length ? { turns } : {}) } });
+  Object.assign(u, { 'game/driver': db.uid, 'game/baba': { key, at: db.now(), tables, ...(sep ? { sep: true } : {}), ...(Object.keys(turns).length ? { turns } : {}) } });
+  if (!sep) u['game/mode'] = 'baba';
   await db.update('', u);
 });
 // tk のテーブルで、いまの番の人が i 番目のカードを引く（i が無効ならランダム）
@@ -1421,12 +1474,11 @@ const babaDraw = busyWrap(async (tk, idx) => {
   if (!vh.length && !out[victim]) out[victim] = ++rank;
   const left = seats.filter((p) => !out[p]);
   const n = (t.n || 0) + 1;
-  const nt = { seats, counts: { ...t.counts, [drawer]: dh.length, [victim]: vh.length }, n, last: { by: drawer, from: victim, i, n, at: db.now(), ...(pair ? { pair } : {}) } };
+  const nt = { seats, total: t.total || 53, turnAt: db.now(), counts: { ...t.counts, [drawer]: dh.length, [victim]: vh.length }, n, last: { by: drawer, from: victim, i, n, at: db.now(), ...(pair ? { pair } : {}) } };
   if (Object.keys(out).length) nt.out = out;
   // 本人だけが読める手札に、何が起きたかも入れておく（スマホの動きに使う）
   const u = { [`babaHands/${b.key}/${drawer}`]: { c: dh, n, from: victim, ...(pair ? { pair } : { got: card }) }, [`babaHands/${b.key}/${victim}`]: { c: vh, n, by: drawer, lost: card }, [`babaAct/${b.key}/${drawer}`]: null, [`game/baba/turns/${drawer}`]: null };
-  if (left.length <= 1) nt.loser = left[0] || '';
-  else {
+  if (left.length <= 1) { nt.loser = left[0] || ''; nt.endAt = db.now(); } else {
     nt.turn = out[victim] ? nextActive(seats, out, victim) : victim; nt.from = nextActive(seats, out, nt.turn);
     u[`game/baba/turns/${nt.turn}`] = true;
   }
@@ -1442,6 +1494,8 @@ function driveBaba() {
   for (const [tk, t] of Object.entries(b.tables)) {
     const a = t.turn && BB.acts[t.turn];
     if (a?.t === 'draw' && arr(BB.hands[t.from]?.c).length) return babaDraw(tk, a.i);
+    // 引かない人は自動で（選んでいたカードがあればそれを）
+    if (t.turn && S.game?.babaOpt?.auto !== false && t.turnAt && db.now() - t.turnAt > BABA_WAIT && arr(BB.hands[t.from]?.c).length) return babaDraw(tk, a?.t === 'aim' && a.i >= 0 ? a.i : null);
   }
   for (const [pid, a] of Object.entries(BB.acts)) if (a?.t === 'shuffle' && BB.hands[pid]) return babaShuffle(pid);
 }
@@ -1452,4 +1506,155 @@ const babaAward = busyWrap(async (pts) => {
   const u = { 'game/award': { key: db.key(), at: db.TS, pts, note: 'ババ抜き', pids: Object.fromEntries(ws.map((p) => [p, true])) } };
   for (const p of ws) u[`scores/${p}`] = (S.scores?.[p] || 0) + pts;
   await db.update('', u); toast(`${ws.length}人に +${pts}点`);
+});
+
+// ---------- 席順（ババ抜き・大富豪で共通）。game/seatOrder = [pid…]。空ならランダム ----------
+function seatPanel(pool) {
+  const order = arr(S.game?.seatOrder).filter((p) => S.roster?.[p]);
+  const rest = pool.filter((p) => !order.includes(p));
+  return `<details class="seatbox" ${order.length ? 'open' : ''}><summary>席順を決める（${order.length ? `${order.length}人決定` : 'ランダム'}）</summary>
+    <p class="hint">名前をタップした順に時計回りで座る（もう一度タップで外す）。決めてない人は後ろにランダム。テーブルが複数なら、この順で前から区切る。引くのは自分の次の席の人から。</p>
+    <ol class="seat-list">${order.map((p) => `<li><button class="chip on" data-act="seat-tap" data-pid="${p}">${esc(nameOf(p))}</button></li>`).join('')}</ol>
+    <div class="chips">${rest.map((p) => `<button class="chip" data-act="seat-tap" data-pid="${p}">${esc(nameOf(p))}</button>`).join('')}</div>
+    <div class="row wrap gap"><button class="btn sm" data-act="seat-rand">ランダムに並べる</button>${order.length ? '<button class="btn sm ghost" data-act="seat-clear">席順をリセット</button>' : ''}</div></details>`;
+}
+const seatTap = (pid) => { const o = arr(S.game?.seatOrder); const i = o.indexOf(pid); if (i >= 0) o.splice(i, 1); else o.push(pid); return db.set('game/seatOrder', o.length ? o : null); };
+
+// ---------- 大富豪（手札は司会が全員分を持って、出す・パスを処理する） ----------
+const DF = { key: null, hands: {}, acts: {}, unsubs: [] };
+function watchDfg() {
+  const k = S.game?.dfg?.key || null;
+  if (k === DF.key) return;
+  DF.unsubs.forEach((u) => u()); DF.unsubs = []; DF.key = k; DF.hands = {}; DF.acts = {};
+  if (!k) return;
+  DF.unsubs.push(db.sub(`dfgHands/${k}`, (v) => { DF.hands = v || {}; renderRun(); }));
+  DF.unsubs.push(db.sub(`dfgAct/${k}`, (v) => { DF.acts = v || {}; }));
+}
+const DFG_WAIT = 45000;
+const dfgSize = () => +(S.game?.dfgOpt?.size ?? 5);
+const dfgPicked = () => babaPids().filter((p) => S.game?.dfgOpt?.pick?.[p]);
+const DFG_PTS = { 大富豪: 100, 富豪: 50, 平民: 20, 貧民: 0, 大貧民: 0 };
+function dfgTitleOf(t, p) { const r = t.out?.[p]; return r ? TITLES(arr(t.seats).length)[r - 1] : ''; }
+function dfgPanel(inSide) {
+  const g = S.game?.dfg; const size = dfgSize(); const all = babaPids(); const pick = dfgPicked();
+  const opts = `<div class="row wrap gap"><span>1テーブル</span>${[3, 4, 5, 6].map((s) => `<button class="btn sm ${size === s ? 'on' : ''}" data-act="dfg-size" data-s="${s}">${s}人</button>`).join('')}<span class="muted">${all.length}人 → ${splitCount(all.length, size)}テーブル</span></div>
+    <label class="chk"><input type="checkbox" id="dfgAuto" ${S.game?.dfgOpt?.auto === false ? '' : 'checked'}> 45秒たっても出さない人は自動でパス</label>
+    <details class="bb-pickppl" ${pick.length ? 'open' : ''}><summary>別進行で遊ぶ人を選ぶ（${pick.length}人）</summary>
+      <div class="chips">${all.map((p) => `<button class="chip ${S.game?.dfgOpt?.pick?.[p] ? 'on' : ''}" data-act="dfg-pick" data-pid="${p}">${esc(nameOf(p))}</button>`).join('')}</div>
+      <div class="row wrap gap"><button class="btn sm ghost" data-act="dfg-pick-clear">選び直す</button></div></details>
+    ${seatPanel(all)}
+    <div class="row wrap gap"><button class="btn primary" data-act="dfg-deal" ${all.length >= 2 ? '' : 'disabled'}>全員（${all.length}人）で始める</button><button class="btn" data-act="dfg-deal" data-sep="1" ${pick.length >= 2 ? '' : 'disabled'}>選んだ${pick.length}人だけ別進行で始める</button></div>
+    <p class="hint">ルール：3が一番弱く2が一番強い、ジョーカーは何にでもなる（1枚ならスペードの3で返せる）。8切り・革命（4枚以上）・階段（同じマーク3枚以上の連番）あり。2回目からは前の順位でカードを交換（大貧民→大富豪に強い2枚、大富豪→大貧民に弱い2枚、貧民と富豪は1枚）。</p>`;
+  if (!g?.tables) return `<div class="card"><h2>大富豪</h2>${opts}</div>`;
+  const ts = Object.entries(g.tables).sort((x, y) => x[0].localeCompare(y[0], 'en', { numeric: true }));
+  const rows = ts.map(([tk, t], ti) => {
+    const seats = arr(t.seats);
+    const ppl = seats.map((p) => {
+      const ti2 = dfgTitleOf(t, p); const tag = ti2 ? `<em class="${t.out[p] === 1 ? 'okc' : t.out[p] === seats.length ? 'ngc' : ''}">${ti2}</em>` : t.turn === p ? '<em class="acc">番</em>' : t.passes?.[p] ? '<em>パス</em>' : '';
+      return `<div class="bb-hp ${t.turn === p ? 'on' : ''}"><span class="nm">${esc(nameOf(p))}<small>${t.counts?.[p] ?? 0}枚</small>${tag}</span><span class="bb-hcards">${arr(DF.hands[p]?.c).map((c) => cardHTML(c, 'sm')).join('')}</span></div>`;
+    }).join('');
+    const field = arr(t.field);
+    return `<div class="bb-ht"><div class="row between"><b>テーブル${ti + 1}　<span class="muted">${t.round || 1}回目${t.rev ? '・革命中' : ''}</span></b>${t.turn ? `<button class="btn sm" data-act="dfg-autopass" data-t="${tk}">${esc(nameOf(t.turn))} さんの代わりにパス</button>` : `<button class="btn sm primary" data-act="dfg-next" data-t="${tk}">次の回（交換あり）</button>`}</div>
+      <div class="dfg-hfield">場: ${field.length ? field.map((c) => cardHTML(c, 'sm')).join('') + `<small>${esc(nameOf(t.by))}</small>` : '<span class="muted">なし</span>'}</div><div class="bb-hps">${ppl}</div></div>`;
+  }).join('');
+  const done = ts.every(([, t]) => !t.turn);
+  return `<div class="card"><h2>大富豪${g.sep ? '（別進行）' : ''}${done ? '（全テーブル終了）' : ''}</h2><p class="hint">全員の手札が見える（司会だけ）。</p>${rows}
+    ${done ? `<div class="row wrap gap"><button class="btn primary" data-act="dfg-award">身分で点を配る（大富豪+100・富豪+50・平民+20）</button></div>` : ''}
+    <div class="row wrap gap"><button class="btn sm ghost" data-act="dfg-end">大富豪を片付ける（みんな元の画面へ）</button></div>
+    ${inSide ? '' : `<hr>${opts}`}</div>`;
+}
+document.addEventListener('change', (e) => { if (e.target.id === 'dfgAuto') db.set('game/dfgOpt/auto', e.target.checked); });
+// 1テーブル分を配る。prev があれば前の回の身分でカードを交換する
+function dfgDealTable(key, seats, u, prev) {
+  const d = shuffle(deck(seats.length > 7 ? 2 : 1)); const hands = seats.map(() => []);
+  d.forEach((c, i) => hands[i % seats.length].push(c));
+  const H = Object.fromEntries(seats.map((p, i) => [p, sortHand(hands[i])]));
+  const ex = {};
+  let first = seats.find((p) => H[p].includes('D3')) || seats[0];
+  if (prev?.out) {
+    const rk = (r) => seats.find((p) => prev.out[p] === r); const n = seats.length;
+    const swap = (poor, rich, k) => {
+      if (!poor || !rich || poor === rich) return;
+      const give = H[poor].slice(-k); H[poor] = H[poor].slice(0, -k); // 強い k 枚
+      const back = H[rich].slice(0, k); H[rich] = H[rich].slice(k); // 弱い k 枚
+      H[rich] = sortHand([...H[rich], ...give]); H[poor] = sortHand([...H[poor], ...back]);
+      ex[poor] = { gave: give, got: back }; ex[rich] = { gave: back, got: give };
+    };
+    swap(rk(n), rk(1), 2); if (n >= 4) swap(rk(n - 1), rk(2), 1);
+    first = rk(n) || first;
+  }
+  const counts = {};
+  for (const p of seats) { u[`dfgHands/${key}/${p}`] = { c: H[p], n: 0, ...(ex[p] ? { ex: ex[p] } : {}) }; counts[p] = H[p].length; }
+  return { seats, counts, turn: first, n: 0, round: (prev?.round || 0) + 1, turnAt: db.now(), ...(Object.keys(ex).length ? { exAt: db.now() } : {}) };
+}
+const dfgDeal = busyWrap(async (sep) => {
+  const ps = sep ? dfgPicked() : babaPids(); if (ps.length < 2) return toast('2人以上選んでね');
+  const g = S.game?.dfg; if (g?.tables && Object.values(g.tables).some((t) => t.turn) && !confirm('今の大富豪をやめて配り直しますか？')) return;
+  const key = db.key(); const u = {}; const tables = {}; const turns = {};
+  const so = seatOrder(ps, arr(S.game?.seatOrder));
+  splitTables(so.list, dfgSize(), so.ordered).forEach((seats, ti) => { const t = dfgDealTable(key, seats, u); tables[`t${ti}`] = t; turns[t.turn] = true; });
+  Object.assign(u, { 'game/driver': db.uid, 'game/dfg': { key, at: db.now(), tables, turns, ...(sep ? { sep: true } : {}) } });
+  if (!sep) u['game/mode'] = 'dfg';
+  await db.update('', u);
+});
+const dfgNext = busyWrap(async (tk) => {
+  const g = S.game?.dfg; const t = g?.tables?.[tk]; if (!t || t.turn) return;
+  const u = {}; const nt = dfgDealTable(g.key, arr(t.seats), u, t);
+  u[`game/dfg/tables/${tk}`] = nt; u[`game/dfg/turns/${nt.turn}`] = true;
+  for (const p of arr(t.seats)) u[`dfgAct/${g.key}/${p}`] = null;
+  await db.update('', u);
+});
+// 出す（cs）かパス（cs = null）
+const dfgMove = busyWrap(async (tk, pid, cs) => {
+  const g = S.game?.dfg; const t = g?.tables?.[tk]; if (!t || t.turn !== pid) return;
+  const seats = arr(t.seats); const out = { ...(t.out || {}) }; let rank = Object.keys(out).length;
+  const hand = arr(DF.hands[pid]?.c); const n = (t.n || 0) + 1; const now = db.now();
+  const u = { [`dfgAct/${g.key}/${pid}`]: null, [`game/dfg/turns/${pid}`]: null };
+  const nt = { ...t, n, turnAt: now };
+  delete nt.exAt;
+  if (cs) {
+    if (!cs.every((c) => hand.includes(c)) || new Set(cs).size !== cs.length || check(cs, arr(t.field), !!t.rev)) { await db.update('', { [`dfgAct/${g.key}/${pid}`]: null }); return; }
+    const left = hand.filter((c) => !cs.includes(c)); const p = parse(cs);
+    const eight = has8(cs, p); const revo = p.kind === 'set' && p.n >= 4;
+    if (revo) nt.rev = !t.rev;
+    nt.counts = { ...t.counts, [pid]: left.length };
+    u[`dfgHands/${g.key}/${pid}`] = { c: left, n };
+    if (!left.length) out[pid] = ++rank;
+    nt.last = { by: pid, t: 'play', cs, n, at: now, ...(eight ? { eight: true } : {}), ...(revo ? { rev: true } : {}) };
+    if (eight) { nt.field = null; nt.by = null; nt.passes = null; nt.turn = out[pid] ? nextActive(seats, out, pid) : pid; }
+    else { nt.field = cs; nt.by = pid; nt.passes = null; nt.turn = nextActive(seats, out, pid); }
+  } else {
+    const passes = { ...(t.passes || {}), [pid]: true }; nt.passes = passes;
+    nt.last = { by: pid, t: 'pass', n, at: now };
+    const act = seats.filter((p) => !out[p]);
+    if (!t.field || act.filter((p) => p !== t.by).every((p) => passes[p])) {
+      // 全員パス → 場を流して、最後に出した人から
+      nt.field = null; nt.passes = null; nt.last.clear = true;
+      nt.turn = t.by && !out[t.by] ? t.by : nextActive(seats, out, t.by || pid); nt.by = null;
+    } else nt.turn = nextActive(seats, out, pid);
+  }
+  const act = seats.filter((p) => !out[p]);
+  if (act.length <= 1) { if (act[0]) out[act[0]] = ++rank; nt.turn = null; nt.field = null; nt.endAt = now; }
+  nt.out = Object.keys(out).length ? out : null;
+  if (nt.turn) u[`game/dfg/turns/${nt.turn}`] = true;
+  u[`game/dfg/tables/${tk}`] = nt;
+  await db.update('', u);
+});
+function driveDfg() {
+  const g = S.game?.dfg; if (!g?.tables || DF.key !== g.key) return;
+  for (const [tk, t] of Object.entries(g.tables)) {
+    if (!t.turn) continue;
+    const a = DF.acts[t.turn];
+    if (a?.t === 'play') return dfgMove(tk, t.turn, arr(a.cs));
+    if (a?.t === 'pass') return dfgMove(tk, t.turn, null);
+    if (S.game?.dfgOpt?.auto !== false && t.turnAt && db.now() - t.turnAt > DFG_WAIT + (t.exAt ? 8000 : 0)) return dfgMove(tk, t.turn, null);
+  }
+}
+const dfgAward = busyWrap(async () => {
+  const g = S.game?.dfg; if (!g?.tables) return;
+  const u = {}; let k = 0;
+  for (const t of Object.values(g.tables)) for (const p of arr(t.seats)) { const v = DFG_PTS[dfgTitleOf(t, p)] || 0; if (v) { u[`scores/${p}`] = (S.scores?.[p] || 0) + v; k++; } }
+  if (!k || !confirm(`身分で点を配りますか？（${k}人）`)) return;
+  u['game/award'] = { key: db.key(), at: db.TS, pts: 0, note: '大富豪の身分で点を配りました', pids: {} };
+  await db.update('', u); toast('点を配りました');
 });

@@ -1,8 +1,9 @@
 // 大画面（プロジェクター用）。読むだけで、何も書き込まない。
-import { initDB } from './db.js?v=mxl74w2y';
-import { $, esc, arr, bingoLetter, keepAwake, normalizeAnswer } from './common.js?v=mxl74w2y';
-import { SHAPES, TYPE_SHORT, connBanner, minhayaShown, startTicker, view, ranking, rosterList, visibleDrawn, pageURL, choiceHTML, dispName, stateKey, drawTimer, drawEnd, teamScores, TEAM_COLORS, qimgLoader } from './ui.js?v=mxl74w2y';
-import { cardHTML } from './baba.js?v=mxl74w2y';
+import { initDB } from './db.js?v=mxl7m7z8';
+import { $, esc, arr, bingoLetter, keepAwake, normalizeAnswer } from './common.js?v=mxl7m7z8';
+import { SHAPES, TYPE_SHORT, connBanner, minhayaShown, startTicker, view, ranking, rosterList, visibleDrawn, pageURL, choiceHTML, dispName, stateKey, drawTimer, drawEnd, teamScores, TEAM_COLORS, qimgLoader } from './ui.js?v=mxl7m7z8';
+import { TITLES } from './dfg.js?v=mxl7m7z8';
+import { cardHTML } from './baba.js?v=mxl7m7z8';
 
 const S = { roster: undefined, claims: undefined, game: undefined, settings: undefined, scores: undefined, bingo: undefined };
 const stage = $('#stage');
@@ -60,6 +61,7 @@ function render() {
   if (g.mode === 'vote') return renderVote(g.vote || {});
   if (g.mode === 'bingo') return renderBingo();
   if (g.mode === 'baba') return renderBaba(g.baba || {});
+  if (g.mode === 'dfg') return renderDfg(g.dfg || {});
   if (g.mode === 'ranking') return renderRanking(g);
   if (g.mode === 'photos') return renderPhotos(g.photo);
   return renderLobby();
@@ -77,16 +79,17 @@ function renderBaba(b) {
     babaSeen[`${b.key}:${tk}`] = t.last?.n ?? 0;
   }
   const sig = `baba:${b.key}:${ts.map(([, t]) => `${t.n}.${t.turn}`).join('|')}`;
-  show(sig, () => `<div class="s-baba n${ts.length}">${ts.map(([tk, t], ti) => {
+  const big = ts.some(([, t]) => arr(t.seats).length > 10);
+  show(sig, () => `<div class="s-baba n${ts.length} ${big ? 'big' : ''}">${ts.map(([tk, t], ti) => {
     const seats = arr(t.seats); const n = seats.length;
-    const discard = 53 - Object.values(t.counts || {}).reduce((a, x) => a + x, 0);
+    const discard = (t.total || 53) - Object.values(t.counts || {}).reduce((a, x) => a + x, 0);
     const seatHTML = seats.map((p, k) => {
       const a = Math.PI / 2 + (2 * Math.PI * k) / n; // 下から時計回り
-      const x = 50 + Math.cos(a) * 41; const y = 50 + Math.sin(a) * 37;
+      const x = 50 + Math.cos(a) * (n > 10 ? 45 : 41); const y = 50 + Math.sin(a) * (n > 10 ? 42 : 37);
       const c = t.counts?.[p] || 0;
       const cls = [t.turn === p ? 'turn' : '', t.from === p ? 'from' : '', t.out?.[p] ? 'out' : '', t.loser === p ? 'lose' : ''].join(' ');
       const tag = t.loser === p ? '<em class="ng">ババ</em>' : t.out?.[p] ? `<em class="ok">${t.out[p]}位</em>` : t.turn === p ? '<em class="acc">引く番</em>' : t.from === p ? '<em>引かれる</em>' : `<em class="dim">${c}枚</em>`;
-      return `<div class="sb-seat ${cls}" data-seat="${tk}:${p}" style="left:${x}%;top:${y}%"><div class="sb-fan">${Array.from({ length: Math.min(c, 9) }, (_, i) => `<i style="--r:${(i - (Math.min(c, 9) - 1) / 2) * 7}deg"></i>`).join('')}</div><b>${esc(nameOf(p))}</b>${tag}</div>`;
+      return `<div class="sb-seat ${cls}" data-seat="${tk}:${p}" style="left:${x}%;top:${y}%"><div class="sb-fan">${Array.from({ length: Math.min(c, n > 10 ? 5 : 9) }, (_, i) => `<i style="--r:${(i - (Math.min(c, n > 10 ? 5 : 9) - 1) / 2) * 7}deg"></i>`).join('')}</div><b>${esc(nameOf(p))}</b>${tag}</div>`;
     }).join('');
     const done = !t.turn;
     return `<div class="sb-table ${done ? 'done' : ''}"><div class="sb-felt"></div>${ts.length > 1 ? `<span class="sb-no">テーブル${ti + 1}</span>` : ''}
@@ -97,6 +100,39 @@ function renderBaba(b) {
     const at = (p) => stage.querySelector(`[data-seat="${m.tk}:${p}"]`)?.getBoundingClientRect();
     sFly(at(m.from), at(m.by), null);
     if (m.pair) setTimeout(() => m.pair.forEach((c, k) => sFly(at(m.by), stage.querySelector(`[data-pile="${m.tk}"]`)?.getBoundingClientRect(), c, k * 140)), 800);
+  }));
+}
+// ---- 大富豪 ----
+const dfgSeen = {};
+function renderDfg(g) {
+  if (!g.tables) return show('dfg-wait', '<div class="s-center"><p class="s-big">大富豪</p><p class="s-sub">まもなく配ります</p></div>');
+  const ts = Object.entries(g.tables).sort((x, y) => x[0].localeCompare(y[0], 'en', { numeric: true }));
+  const moves = [];
+  for (const [tk, t] of ts) {
+    const k = `${g.key}:${tk}`; const seen = dfgSeen[k];
+    if (seen !== undefined && t.last && t.last.n > seen) moves.push({ tk, ...t.last });
+    dfgSeen[k] = t.last?.n ?? 0;
+  }
+  const big = ts.some(([, t]) => arr(t.seats).length > 10);
+  show(`dfg:${g.key}:${ts.map(([, t]) => `${t.n}.${t.round}.${t.turn}`).join('|')}`, () => `<div class="s-baba n${ts.length} ${big ? 'big' : ''}">${ts.map(([tk, t], ti) => {
+    const seats = arr(t.seats); const n = seats.length; const titles = TITLES(n); const field = arr(t.field);
+    const seatHTML = seats.map((p, k) => {
+      const a = Math.PI / 2 + (2 * Math.PI * k) / n;
+      const x = 50 + Math.cos(a) * (n > 10 ? 45 : 41); const y = 50 + Math.sin(a) * (n > 10 ? 42 : 37);
+      const c = t.counts?.[p] || 0; const r = t.out?.[p];
+      const tag = r ? `<em class="${r === 1 ? 'ok' : r === n ? 'ng' : ''}">${titles[r - 1]}</em>` : t.turn === p ? '<em class="acc">番</em>' : t.passes?.[p] ? '<em>パス</em>' : `<em class="dim">${c}枚</em>`;
+      return `<div class="sb-seat ${t.turn === p ? 'turn' : ''} ${r ? 'out' : ''}" data-seat="${tk}:${p}" style="left:${x}%;top:${y}%"><div class="sb-fan">${Array.from({ length: Math.min(c, n > 10 ? 5 : 9) }, (_, i) => `<i style="--r:${(i - (Math.min(c, n > 10 ? 5 : 9) - 1) / 2) * 7}deg"></i>`).join('')}</div><b>${esc(nameOf(p))}</b>${tag}</div>`;
+    }).join('');
+    return `<div class="sb-table ${t.turn ? '' : 'done'}" data-table="${tk}"><div class="sb-felt"></div><span class="sb-no">${ts.length > 1 ? `テーブル${ti + 1}　` : ''}${t.round || 1}回目${t.rev ? '　<span class="sb-rev">革命中</span>' : ''}</span>
+      <div class="sb-center" data-pile="${tk}">${t.turn ? `<div class="sb-field">${field.map((c) => cardHTML(c)).join('')}</div><small>${field.length ? esc(nameOf(t.by)) : '場は空'}</small>` : '<p class="sb-end">おしまい</p>'}</div>${seatHTML}</div>`;
+  }).join('')}</div>`);
+  if (moves.length) requestAnimationFrame(() => moves.forEach((m) => {
+    const tb = stage.querySelector(`[data-table="${m.tk}"]`);
+    const at = (p) => stage.querySelector(`[data-seat="${m.tk}:${p}"]`)?.getBoundingClientRect();
+    const pile = stage.querySelector(`[data-pile="${m.tk}"]`)?.getBoundingClientRect();
+    if (m.t === 'play') arr(m.cs).forEach((c, k) => sFly(at(m.by), pile, c, k * 100));
+    const fl = m.eight ? '8切り！' : m.rev ? '革命！' : m.clear ? '流れた' : '';
+    if (fl && tb) { const s = document.createElement('div'); s.className = 'dfg-flash'; s.textContent = fl; tb.append(s); setTimeout(() => s.remove(), 1600); }
   }));
 }
 function sFly(from, to, face, delay = 0) {
@@ -214,7 +250,8 @@ function renderQuiz(q) {
     return show(`ready:${q.key}:${arr(q.order).join()}`, () => `<div class="s-center pop"><p class="s-qbig">第${q.index + 1}問</p><p class="s-sub"><span class="tag t-${q.type}">${TYPE_SHORT[q.type]}</span></p>${lineup}</div>`);
   }
   const timer = q.deadline && q.phase === 'open' ? `<div class="s-timer"><b data-deadline="${q.deadline}"></b><div class="bar"><i data-bar-start="${q.openedAt}" data-bar-end="${q.deadline}"></i></div></div>` : '';
-  const nClaim = Object.keys(S.claims || {}).filter((p) => S.roster?.[p] && !S.roster[p].noQuiz).length;
+  const sb = {}; if (S.game?.baba?.sep) for (const t of Object.values(S.game.baba.tables || {})) if (t.turn) for (const p of arr(t.seats)) sb[p] = 1;
+  const nClaim = Object.keys(S.claims || {}).filter((p) => S.roster?.[p] && !S.roster[p].noQuiz && !sb[p]).length;
   if (q.phase === 'reveal') return renderReveal(q, head);
   const status = q.phase === 'closed' ? '<div class="s-status">締め切り！</div>' : q.phase === 'judging' ? '<div class="s-status">判定中…</div>' : '';
   switch (q.type) {
