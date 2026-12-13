@@ -811,3 +811,4 @@ body.screen.withimg #stage { inset: 0 auto auto 0; width: calc(50vw / .6); heigh
 .st-out:hover { opacity: 1; color: #ff453a; background: var(--fill); }
 .st-nick { position: absolute; right: 70px; bottom: 5px; border: 0; background: transparent; color: var(--text-2); font: inherit; font-size: .68rem; padding: 2px 4px; border-radius: 6px; cursor: pointer; opacity: .7; }
 .st-nick:hover { opacity: 1; color: var(--accent); background: var(--fill); }
+.st .rn { font-size: .7rem; color: var(--text-2); line-height: 1.2; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-top: -1px; }
