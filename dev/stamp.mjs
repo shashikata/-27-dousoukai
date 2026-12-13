@@ -8,4 +8,5 @@ for (const f of files) {
   const s = readFileSync(f, 'utf8'); const t = s.replace(re, `$1?v=${v}`);
   if (t !== s) { writeFileSync(f, t); console.log('stamped', f); }
 }
+writeFileSync('version.json', JSON.stringify({ v }) + '\n'); // 開いている画面が新しい版に気づくため
 console.log('version', v);

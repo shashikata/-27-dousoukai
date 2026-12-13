@@ -1113,3 +1113,8 @@ body.screen.child { background: #000; }
 .modebar button:disabled { opacity: .35; cursor: default; }
 #runPanel2 { margin-top: 0; }
 .dlv-l { margin: 10px 0 2px; font-size: .8rem; }
+/* ---- 新しい版のお知らせ ---- */
+.upd { position: fixed; z-index: 200; left: 50%; top: max(10px, env(safe-area-inset-top)); transform: translateX(-50%); display: flex; align-items: center; gap: 12px; padding: 8px 8px 8px 16px; border-radius: 999px;
+  background: var(--material-thick, rgba(40,40,44,.85)); -webkit-backdrop-filter: blur(24px) saturate(1.6); backdrop-filter: blur(24px) saturate(1.6); border: .5px solid var(--sep, rgba(255,255,255,.15)); box-shadow: 0 8px 24px rgba(0,0,0,.2); font-size: .9rem; white-space: nowrap; }
+.upd button { border: 0; border-radius: 999px; padding: 6px 14px; background: var(--accent, #0a84ff); color: #fff; font: inherit; font-weight: 600; cursor: pointer; }
+body.screen .upd { font-size: 1.1vw; }
