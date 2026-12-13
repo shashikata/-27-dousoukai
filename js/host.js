@@ -1,10 +1,10 @@
 // 司会画面。判定・集計・得点計算はすべてここで行う。
-import { initDB } from './db.js?v=mxl7m7z8';
-import { parse, check, has8, sortHand, TITLES } from './dfg.js?v=mxl7m7z8';
-import { SAMPLE_QS } from './samples.js?v=mxl7m7z8';
-import { cardHTML, deck, deckCount, shuffle, dropPairs, splitTables, seatOrder, nextActive, isJoker, rankOf } from './baba.js?v=mxl7m7z8';
-import { $, esc, arr, QTYPES, loginKey, normPass, idOf, passOf, pad2, normalizeAnswer, isCorrectText, speedScore, bingoCard, bingoStatus, bingoLetter, keepAwake } from './common.js?v=mxl7m7z8';
-import { SHAPES, TYPE_SHORT, connBanner, toast, minhayaShown, startTicker, pageURL, withParams, rosterList, ranking, choiceHTML, dispName as pubDispName, stateKey, drawTimer, drawEnd, teamScores, teamName, TEAM_COLORS, shrinkImage, qimgLoader } from './ui.js?v=mxl7m7z8';
+import { initDB } from './db.js?v=mxl7ua0a';
+import { parse, check, has8, sortHand, TITLES } from './dfg.js?v=mxl7ua0a';
+import { SAMPLE_QS } from './samples.js?v=mxl7ua0a';
+import { cardHTML, deck, deckCount, shuffle, dropPairs, splitTables, seatOrder, nextActive, isJoker, rankOf } from './baba.js?v=mxl7ua0a';
+import { $, esc, arr, QTYPES, loginKey, normPass, idOf, passOf, pad2, normalizeAnswer, isCorrectText, speedScore, bingoCard, bingoStatus, bingoLetter, keepAwake } from './common.js?v=mxl7ua0a';
+import { SHAPES, TYPE_SHORT, connBanner, toast, minhayaShown, startTicker, pageURL, withParams, rosterList, ranking, choiceHTML, dispName as pubDispName, stateKey, drawTimer, drawEnd, teamScores, teamName, TEAM_COLORS, shrinkImage, qimgLoader } from './ui.js?v=mxl7ua0a';
 
 const S = { admins: undefined, settings: null, roster: null, claims: null, qbank: null, game: null, scores: null, bingo: null, invites: null, secrets: null, results: null, answers: {}, buzz: {} };
 let db;
@@ -166,6 +166,7 @@ function renderRun() {
   dx.hidden = !dOn; if (dOn) $('#dfgSide').innerHTML = dfgPanel(true).replace(/^<div class="card">|<\/div>$/g, '');
   bx.hidden = !sideOn; if (sideOn) $('#babaSide').innerHTML = babaPanel(true).replace(/^<div class="card">|<\/div>$/g, '');
   if (jumpOpen) { const j = el.querySelector('.qjump'); if (j) j.open = true; }
+  $('#screenPanel').innerHTML = screenPanel();
   renderStatus();
 }
 
@@ -1219,6 +1220,9 @@ document.addEventListener('click', async (e) => {
     case 'dfg-award': return dfgAward();
     case 'dfg-end': if (confirm('大富豪を片付けますか？（遊んでいた人は元の画面に戻る）')) { await db.update('', { 'game/dfg': null, ...(S.game?.mode === 'dfg' ? { 'game/mode': 'lobby' } : {}) }); } return;
     case 'seat-tap': return seatTap(d.pid);
+    case 'scr-view': return openScreen(d.focus || '');
+    case 'scr-focus': return db.set('game/screen/focus', d.f === 'main' ? null : d.f);
+    case 'scr-pos': return db.set('game/screen/pos', d.p === 'br' ? null : d.p);
     case 'seat-rand': return db.set('game/seatOrder', shuffle(rosterList(S.roster).filter((r) => S.claims?.[r.pid]).map((r) => r.pid)));
     case 'seat-clear': return db.set('game/seatOrder', null);
     case 'baba-pick-clear': return db.set('game/babaOpt/pick', null);
@@ -1293,6 +1297,7 @@ $('#awardPanel').addEventListener('input', (e) => { if (e.target.id === 'awardPt
 
 // PC用キーボード操作：→/スペース＝次へ、←＝前の問題
 document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && !$('#scrModal').hidden && !document.fullscreenElement) return $('#scrClose').click();
   if (!started || e.target.closest('input, textarea, select, dialog') || e.metaKey || e.ctrlKey || e.altKey) return;
   if ($('#tab-run').hidden) return;
   const g = G();
@@ -1405,6 +1410,29 @@ function watchBaba() {
 const babaPids = () => rosterList(S.roster).filter((r) => S.claims?.[r.pid] && !r.noBaba).map((r) => r.pid);
 // 別進行：選んだ人だけで遊ぶ（ほかの人は今のモードのまま）。sep のテーブルに座っている人のスマホはババ抜きを優先して出す
 const babaPicked = () => babaPids().filter((p) => S.game?.babaOpt?.pick?.[p]);
+// ---- 大画面：何を大きく映すか・隅の小さい表示の位置・司会の端末で大きく見る ----
+function screenPanel() {
+  const g = S.game || {}; const sc = g.screen || {};
+  const focus = (sc.focus === 'baba' && g.baba?.tables) || (sc.focus === 'dfg' && g.dfg?.tables) ? sc.focus : 'main';
+  const pos = sc.pos || 'br';
+  const fs = [['main', 'いつもの進行'], ...(g.baba?.tables && g.mode !== 'baba' ? [['baba', 'ババ抜き']] : []), ...(g.dfg?.tables && g.mode !== 'dfg' ? [['dfg', '大富豪']] : [])];
+  const ps = [['br', '右下'], ['bl', '左下'], ['tr', '右上'], ['tl', '左上'], ['off', '出さない']];
+  return `<div class="row wrap gap"><button class="btn sm primary" data-act="scr-view">大画面をこの端末で見る</button></div>
+    ${fs.length > 1 ? `<p class="muted">大きく映すもの</p><div class="seg">${fs.map(([k, l]) => `<button class="btn sm ${focus === k ? 'on' : ''}" data-act="scr-focus" data-f="${k}">${l}</button>`).join('')}</div>` : ''}
+    <p class="muted">別進行のゲームの小さい表示（どこで誰が何してるか）</p><div class="seg">${ps.map(([k, l]) => `<button class="btn sm ${pos === k ? 'on' : ''}" data-act="scr-pos" data-p="${k}">${l}</button>`).join('')}</div>
+    <p class="hint">クイズなどを大きく映している間、別進行のババ抜き・大富豪は隅に小さく出る。カードゲームを大きく映すと、隅にはみんなの進行が出る。</p>`;
+}
+function openScreen(focus) {
+  const q = new URLSearchParams(location.search); const f = q.get('fake');
+  const ps = new URLSearchParams(); if (f) ps.set('fake', f); if (focus) { ps.set('focus', focus); ps.set('solo', '1'); }
+  const src = `screen.html${ps.size ? `?${ps}` : ''}`;
+  $('#scrTitle').textContent = focus === 'baba' ? 'ババ抜きのテーブル' : focus === 'dfg' ? '大富豪のテーブル' : '大画面（いま映っているもの）';
+  const fr = $('#scrFrame'); if (fr.getAttribute('src') !== src) fr.src = src;
+  $('#scrModal').hidden = false;
+}
+$('#scrClose').addEventListener('click', () => { $('#scrModal').hidden = true; $('#scrFrame').removeAttribute('src'); if (document.fullscreenElement) document.exitFullscreen(); });
+$('#scrFs').addEventListener('click', () => { const m = $('#scrModal'); if (document.fullscreenElement) document.exitFullscreen(); else m.requestFullscreen?.(); });
+
 function babaPanel(inSide) {
   const b = S.game?.baba; const size = babaSize(); const all = babaPids(); const pick = babaPicked();
   const opts = `<div class="row wrap gap"><span>1テーブル</span>${[0, 3, 4, 5, 6, 8].map((s) => `<button class="btn sm ${size === s ? 'on' : ''}" data-act="baba-size" data-s="${s}">${s ? `${s}人` : '全員で1つ'}</button>`).join('')}</div>
@@ -1428,7 +1456,7 @@ function babaPanel(inSide) {
   }).join('');
   const done = ts.every(([, t]) => !t.turn);
   const winners = ts.flatMap(([, t]) => arr(t.seats).filter((p) => t.out?.[p] && t.loser !== p));
-  return `<div class="card"><h2>ババ抜き${b.sep ? '（別進行）' : ''}${done ? '（全テーブル終了）' : ''}</h2><p class="hint">全員の手札が見える（司会だけ）。オレンジ枠は今狙われてるカード。</p>${rows}
+  return `<div class="card"><h2>ババ抜き${b.sep ? '（別進行）' : ''}${done ? '（全テーブル終了）' : ''}</h2><p class="hint">全員の手札が見える（司会だけ）。オレンジ枠は今狙われてるカード。</p><div class="row wrap gap"><button class="btn sm" data-act="scr-view" data-focus="baba">テーブルを大きく見る</button></div>${rows}
     ${done ? `<div class="row wrap gap"><button class="btn primary" data-act="baba-award" data-p="50">ババ以外の${winners.length}人に +50点</button><button class="btn" data-act="baba-award" data-p="100">+100点</button></div>` : ''}
     <div class="row wrap gap"><button class="btn sm ghost" data-act="baba-end">ババ抜きを片付ける（みんな元の画面へ）</button></div>
     ${inSide ? '' : `<hr>${opts}`}</div>`;
@@ -1558,7 +1586,7 @@ function dfgPanel(inSide) {
       <div class="dfg-hfield">場: ${field.length ? field.map((c) => cardHTML(c, 'sm')).join('') + `<small>${esc(nameOf(t.by))}</small>` : '<span class="muted">なし</span>'}</div><div class="bb-hps">${ppl}</div></div>`;
   }).join('');
   const done = ts.every(([, t]) => !t.turn);
-  return `<div class="card"><h2>大富豪${g.sep ? '（別進行）' : ''}${done ? '（全テーブル終了）' : ''}</h2><p class="hint">全員の手札が見える（司会だけ）。</p>${rows}
+  return `<div class="card"><h2>大富豪${g.sep ? '（別進行）' : ''}${done ? '（全テーブル終了）' : ''}</h2><p class="hint">全員の手札が見える（司会だけ）。</p><div class="row wrap gap"><button class="btn sm" data-act="scr-view" data-focus="dfg">テーブルを大きく見る</button></div>${rows}
     ${done ? `<div class="row wrap gap"><button class="btn primary" data-act="dfg-award">身分で点を配る（大富豪+100・富豪+50・平民+20）</button></div>` : ''}
     <div class="row wrap gap"><button class="btn sm ghost" data-act="dfg-end">大富豪を片付ける（みんな元の画面へ）</button></div>
     ${inSide ? '' : `<hr>${opts}`}</div>`;

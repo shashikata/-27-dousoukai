@@ -81,6 +81,7 @@ game/baba: { key, tables/{tk}: { seats[], counts/{pid}, turn: 引く人, from: �
 dfgHands/{dk}/{pid}: { c: [カード（弱い順）], n, ex: {gave, got} }   大富豪の手札。本人と司会だけ読める
 dfgAct/{dk}/{pid}: { t: 'play'|'pass', cs[], at }   本人が自分の番（game/dfg/turns/{pid}）のときだけ書ける。司会だけ読める。司会が判定して消す
 game/dfg: { key, sep, tables/{tk}: { seats[], counts, turn, field[], by, passes/{pid}, out/{pid}: 順位, rev, round, n, turnAt, last: {by, t, cs, eight, rev, clear} }, turns/{pid} }   game/dfgOpt: { size, auto, pick/{pid} }
+game/screen: { focus: 'main'|'baba'|'dfg', pos: 'br'|'bl'|'tr'|'tl'|'off' }   大画面に大きく映すもの（既定 main）と、別進行のゲームを出す隅（既定 右下）。screen.html?focus=baba&solo=1 で上書き
 game/seatOrder: [pid…]   ババ抜き・大富豪の席順（司会が決める。空ならランダム）
 game/baba.sep / game/dfg.sep: true   別進行（選んだ人だけ。モードと大画面は変えない。座っている人のスマホはカードゲームを優先して出し、終わって20秒で元に戻る。クイズの人数から外す）
 hintWord/{rk}: "お題"                     ヒント当てのお題。司会と、game/q/key が一致・ready 以外・game/q/guesserUids/{uid} に入っていない人が読める
@@ -131,6 +132,7 @@ bingo: { seed, drawn{0..n}: 番号, winners/{pid}: 何番目の抽選で揃っ�
 - 大富豪: モード「大富豪」（`js/dfg.js` が判定）。8切り・革命（4枚以上）・階段（同じマーク3枚以上）・ジョーカー（1枚ならスペ3返し）。2回目から身分で自動交換。45秒で自動パス。身分で点（大富豪+100・富豪+50・平民+20）
 - ババ抜き・大富豪は「全員で」か「選んだ人だけ別進行」。人数が多いとババ抜きはトランプを複数組混ぜる（1人8枚くらい）。30秒で自動で引く。司会画面には全員の手札が見える
 - 例題: 問題タブの「例題を追加」で全形式1問ずつ（`js/samples.js`。一般常識なのでリポジトリに置いてよい）
+- 大画面の隅の小さい表示: クイズなどを大きく映している間、別進行のババ抜き・大富豪はテーブルごとに「誰の番・何枚・順位」を隅に小さく出す。カードゲームを大きく映すと隅には「みんなの進行」（第N問・回答中など）。司会の進行タブ右「大画面」で、映すもの・隅の位置（右下/左下/右上/左上/出さない）を切り替え、「大画面をこの端末で見る」「テーブルを大きく見る」で司会端末に16:9で開ける
 - 参加者の画面を見る: 司会の進行タブ右（スマホでは状況の下）。`index.html?as=pid` を iframe で開く見るだけモード（クリック・送信は無効）
 
 ## デザイン
