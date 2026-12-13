@@ -17,17 +17,18 @@ setTimeout(() => {
   el.innerHTML = '<p>つながりません</p><p style="font-size:.6em;opacity:.7">電波を確認して、読み込み直してね。' + (window.__loadErr ? '<br><small>' + window.__loadErr.replace(/[<>&]/g, '') + '</small>' : '') + '</p><button class="btn primary" onclick="location.reload()">読み込み直す</button>';
 }, 12000);
 </script>
-<link rel="stylesheet" href="css/style.css?v=mxl61tog">
+<link rel="stylesheet" href="css/style.css?v=mxl63myc">
 </head>
 <body class="player">
 <header class="topbar">
   <div class="brand" id="brand">同窓会ゲーム</div>
   <span class="endc" id="endc" hidden></span>
   <button class="who" id="me" hidden></button>
+  <button class="reload" type="button" title="読み込み直す" aria-label="読み込み直す" onclick="location.reload()"><svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.34-5.66" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M20 4v4.5h-4.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
 </header>
 <div id="tmr" class="tmr" hidden></div>
 <img id="qimg" class="qimg" alt="" hidden>
 <main id="main"><div class="card center">接続中…</div></main>
-<script type="module" src="js/player.js?v=mxl61tog"></script>
+<script type="module" src="js/player.js?v=mxl63myc"></script>
 </body>
 </html>
