@@ -1112,3 +1112,4 @@ body.screen.child { background: #000; }
 .mb2 .mb2-h { grid-column: 1 / -1; font-size: .75rem; color: var(--text-2); padding: 4px 8px 2px; }
 .modebar button:disabled { opacity: .35; cursor: default; }
 #runPanel2 { margin-top: 0; }
+.dlv-l { margin: 10px 0 2px; font-size: .8rem; }
