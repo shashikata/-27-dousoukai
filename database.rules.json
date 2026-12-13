@@ -135,6 +135,24 @@
         }
       }
     },
+    "dfgHands": {
+      ".write": "auth != null && root.child('admins/' + auth.uid).exists()",
+      "$dk": {
+        "$pid": {
+          ".read": "auth != null && (root.child('admins/' + auth.uid).exists() || root.child('claims/' + $pid).val() === auth.uid)"
+        }
+      }
+    },
+    "dfgAct": {
+      ".write": "auth != null && root.child('admins/' + auth.uid).exists()",
+      "$dk": {
+        ".read": "auth != null && root.child('admins/' + auth.uid).exists()",
+        "$pid": {
+          ".write": "auth != null && root.child('claims/' + $pid).val() === auth.uid && root.child('game/dfg/key').val() === $dk && root.child('game/dfg/turns/' + $pid).val() === true",
+          ".validate": "newData.hasChildren(['t', 'at']) && newData.child('at').val() === now && (newData.child('t').val() === 'pass' || (newData.child('t').val() === 'play' && newData.hasChild('cs')))"
+        }
+      }
+    },
     "ballots": {
       ".read": "auth != null && root.child('admins/' + auth.uid).exists()",
       ".write": "auth != null && root.child('admins/' + auth.uid).exists()",

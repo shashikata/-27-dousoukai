@@ -1,8 +1,9 @@
 // 参加者画面（スマホ）。answers / buzz に書くだけで、判定は司会画面が行う。
-import { initDB } from './db.js?v=mxl74w2y';
-import { $, esc, arr, loginKey, normPass, bingoCard, bingoStatus, bingoLetter, keepAwake } from './common.js?v=mxl74w2y';
-import { SHAPES, TYPE_SHORT, connBanner, toast, minhayaShown, startTicker, view, ranking, rosterList, visibleDrawn, choiceHTML, dispName, stateKey, drawTimer, drawEnd, teamScores, teamName, TEAM_COLORS, shrinkImage, qimgLoader } from './ui.js?v=mxl74w2y';
-import { cardHTML, SUITS, rankLabel } from './baba.js?v=mxl74w2y';
+import { initDB } from './db.js?v=mxl7m7z8';
+import { $, esc, arr, loginKey, normPass, bingoCard, bingoStatus, bingoLetter, keepAwake } from './common.js?v=mxl7m7z8';
+import { SHAPES, TYPE_SHORT, connBanner, toast, minhayaShown, startTicker, view, ranking, rosterList, visibleDrawn, choiceHTML, dispName, stateKey, drawTimer, drawEnd, teamScores, teamName, TEAM_COLORS, shrinkImage, qimgLoader } from './ui.js?v=mxl7m7z8';
+import { cardHTML, SUITS, rankLabel } from './baba.js?v=mxl7m7z8';
+import { check, canPlay, TITLES } from './dfg.js?v=mxl7m7z8';
 
 const S = { roster: undefined, claims: undefined, game: undefined, settings: undefined, scores: undefined, bingo: undefined };
 const main = $('#main');
@@ -89,9 +90,13 @@ function render() {
   if (pid) drawMe(pid);
   watchMine(pid);
   watchBaba(pid);
+  watchDfg(pid);
   if (!pid) { menu = false; return renderLogin(); }
   if (!PEEK && (menu || (!S.roster[pid].nick && !localStorage.getItem(`nickAsked:${pid}`)))) return renderNick(pid);
   const g = S.game || {};
+  // 別進行のババ抜きに座っている人は、テーブルが終わって20秒たつまでババ抜きを出す
+  if (g.mode !== 'baba' && sepSeat(pid)) { main.dataset.state = 'baba'; drawQimg({}); return renderBaba(pid); }
+  if (g.mode !== 'dfg' && dfgSepSeat(pid)) { main.dataset.state = 'dfg'; drawQimg({}); return renderDfg(pid); }
   drawQimg(g);
   if (g.mode === 'quiz' && g.q && S.roster[pid].noQuiz) {
     return show(`watch:${g.q.key}:${g.q.phase}:${showQ()}`, () => `<div class="card center"><div class="qhead"><span class="qno">第${g.q.index + 1}問</span><span class="tag t-${g.q.type}">${TYPE_SHORT[g.q.type]}</span></div>
@@ -101,6 +106,7 @@ function render() {
   if (g.mode === 'vote') return renderVote(pid, g.vote || {});
   if (g.mode === 'bingo') return renderBingo(pid);
   if (g.mode === 'baba') return renderBaba(pid);
+  if (g.mode === 'dfg') return renderDfg(pid);
   if (g.mode === 'ranking') return renderRanking(pid);
   if (g.mode === 'photos') return show(`photos:${photoSig(pid)}`, () => `<div class="card center"><p class="big">写真を上映中</p><p class="muted">大画面を見てね</p></div>${photoCard(pid)}`);
   return show(`lobby:${pid}:${nameOf(pid)}:${photoSig(pid)}`, () => `<div class="card center hello">
@@ -360,8 +366,12 @@ function renderBingo(pid) {
 
 // ---------- ババ抜き ----------
 const BP = { id: null, handObj: undefined, acts: {}, unsubs: [], sel: null, seenN: {}, seenH: undefined, fromRect: null };
+function sepSeat(pid) {
+  const b = S.game?.baba; if (!b?.sep) return null;
+  return Object.values(b.tables || {}).find((t) => arr(t.seats).includes(pid) && (t.turn || db.now() - (t.endAt || 0) < 20000)) || null;
+}
 function watchBaba(pid) {
-  const k = S.game?.mode === 'baba' ? S.game?.baba?.key : null;
+  const k = S.game?.mode === 'baba' || S.game?.baba?.sep ? S.game?.baba?.key : null;
   const id = k && pid ? `${k}:${pid}` : null;
   if (id === BP.id) return;
   BP.unsubs.forEach((u) => u()); BP.unsubs = []; BP.id = id; BP.handObj = undefined; BP.acts = {}; BP.sel = null; BP.seenN = {}; BP.seenH = undefined;
@@ -404,18 +414,27 @@ function renderBaba(pid) {
   if (lose) msg = '<b class="ngc">ババが残った…</b>';
   else if (out) msg = `<b class="okc">あがり！ ${out}位</b>${ended ? '' : '<small>ほかの人を応援してね</small>'}`;
   else if (ended) msg = 'おしまい';
-  else if (myTurn) msg = `<b>あなたの番</b><small>${esc(nameOf(t.from))} さんから1枚引いてね</small>`;
+  else if (myTurn) msg = `<b>あなたの番</b><small>${esc(nameOf(t.from))} さんから1枚引いてね${S.game?.babaOpt?.auto !== false && t.turnAt ? `（あと<b data-deadline="${t.turnAt + 30000}">${Math.max(0, Math.ceil((t.turnAt + 30000 - db.now()) / 1000))}</b>秒で自動）` : ''}</small>`;
   else if (victim) msg = `<b>${esc(nameOf(t.turn))} さんが選んでる…</b><small>ジョーカーを引かせよう</small>`;
   else msg = `${esc(nameOf(t.turn))} さん → ${esc(nameOf(t.from))} さん`;
   const sig = `baba:${b.key}:${tk}:${t.n}:${hand.join()}:${aim}:${BP.sel}:${t.turn}:${lose}:${out}`;
   show(sig, () => {
-    const seatHTML = others.map((p, k) => {
-      const pos = babaSeatPos(k, others.length); const c = t.counts?.[p] || 0;
+    // 大人数のときは、残っている人のうち自分の近く（引く相手側4人・引かれる側4人）だけ席に出す
+    let ring = others;
+    if (others.length > 8) {
+      const act = others.filter((p) => !t.out?.[p]);
+      ring = act.length > 8 ? [...act.slice(0, 4), '…', ...act.slice(-4)] : act;
+    }
+    const restN = others.length - ring.filter((p) => p !== '…').length;
+    const seatHTML = ring.map((p, k) => {
+      const pos = babaSeatPos(k, ring.length);
+      if (p === '…') return `<div class="bb-seat more" style="left:${pos.x}%;top:${pos.y}%"><span class="bb-av">…</span><span class="bb-ct">ほか${restN}人</span></div>`;
+      const c = t.counts?.[p] || 0;
       const cls = [t.turn === p ? 'turn' : '', t.from === p ? 'from' : '', t.out?.[p] ? 'out' : '', t.loser === p ? 'lose' : ''].join(' ');
       const tag = t.loser === p ? '<em class="ng">ババ</em>' : t.out?.[p] ? `<em class="ok">${t.out[p]}位</em>` : t.turn === p ? '<em class="acc">引く番</em>' : t.from === p ? '<em>引かれる</em>' : '';
       return `<div class="bb-seat ${cls}" data-seat="${p}" style="left:${pos.x}%;top:${pos.y}%"><span class="bb-av">${esc(initial(p))}</span><span class="bb-nm">${esc(nameOf(p))}</span>${miniBacks(c)}<span class="bb-ct">${c}枚</span>${tag}</div>`;
     }).join('');
-    const discard = 53 - Object.values(t.counts || {}).reduce((a, x) => a + x, 0);
+    const discard = (t.total || 53) - Object.values(t.counts || {}).reduce((a, x) => a + x, 0);
     const pick = myTurn ? `<div class="bb-pick"><div class="bb-pick-fan" style="--n:${vCount}">${Array.from({ length: vCount }, (_, i) => {
       const r = (i - (vCount - 1) / 2); return `<button class="bb-pc ${BP.sel === i ? 'on' : ''}" data-act="baba-sel" data-i="${i}" style="--r:${r * Math.min(7, 50 / vCount)}deg;--dy:${Math.abs(r) * Math.abs(r) * Math.min(2.2, 20 / vCount)}px">${cardHTML(null)}</button>`;
     }).join('')}</div>
@@ -426,7 +445,7 @@ function renderBaba(pid) {
     }).join('')}</div>` : '<p class="bb-empty">手札なし</p>';
     return `<div class="bb ${myTurn ? 'myturn' : ''} ${victim ? 'victim' : ''}">
       <div class="bb-msg">${msg}</div>
-      <div class="bb-round"><div class="bb-oval"></div>${seatHTML}
+      <div class="bb-round ${ring.length > 5 ? 'crowd' : ''}"><div class="bb-oval"></div>${seatHTML}
         <div class="bb-center"><div class="bb-pile" data-pile>${discard > 0 ? '<span class="pc back"></span><span class="pc back"></span>' : ''}</div><small>捨て札 ${discard}枚</small></div></div>
       ${pick}
       <div class="bb-me" data-seat="${pid}"><div class="bb-mehead"><span class="bb-av">${esc(initial(pid))}</span>${esc(nameOf(pid))}<small>${hand.length}枚</small>${hand.length > 1 && !myTurn ? '<button class="btn sm ghost" data-act="baba-shuf">シャッフル</button>' : ''}</div>${mine}</div>
@@ -481,6 +500,95 @@ function babaMotion(mv, pid, { lostCard, lostRect, gotCard }) {
       const p = main.querySelector('.bb-center'); if (p) { const s = document.createElement('div'); s.className = 'bb-pairmsg'; s.textContent = `${nameOf(mv.by)} さん ペア！`; p.append(s); setTimeout(() => s.remove(), 1600); }
     }, 700);
   }
+}
+
+// ---------- 大富豪 ----------
+const DP = { id: null, handObj: undefined, unsubs: [], sel: new Set(), seenN: {}, myRects: null, flashN: null };
+function watchDfg(pid) {
+  const k = S.game?.mode === 'dfg' || S.game?.dfg?.sep ? S.game?.dfg?.key : null;
+  const id = k && pid ? `${k}:${pid}` : null;
+  if (id === DP.id) return;
+  DP.unsubs.forEach((u) => u()); DP.unsubs = []; DP.id = id; DP.handObj = undefined; DP.sel = new Set(); DP.seenN = {};
+  if (!id) return;
+  DP.unsubs.push(db.sub(`dfgHands/${k}/${pid}`, (v) => { DP.handObj = v; render(); }));
+}
+function dfgSepSeat(pid) {
+  const g = S.game?.dfg; if (!g?.sep) return null;
+  return Object.values(g.tables || {}).find((t) => arr(t.seats).includes(pid) && (t.turn || db.now() - (t.endAt || 0) < 20000)) || null;
+}
+function renderDfg(pid) {
+  const g = S.game?.dfg || {};
+  if (!g.tables) return show('dfg-wait', '<div class="card center"><p class="big">大富豪 準備中…</p></div>');
+  const tk = Object.keys(g.tables).find((k) => arr(g.tables[k].seats).includes(pid));
+  if (!tk) return show(`dfg-none:${g.key}`, '<div class="card center"><p class="big">大富豪</p><p class="muted">今回はお休み。大画面を見てね</p></div>');
+  const t = g.tables[tk]; const seats = arr(t.seats);
+  if (DP.handObj === undefined) return show('dfg-load', '<div class="card center"><p class="muted">カードを配っています…</p></div>');
+  const hand = arr(DP.handObj?.c); const field = arr(t.field);
+  for (const c of [...DP.sel]) if (!hand.includes(c)) DP.sel.delete(c);
+  const myTurn = t.turn === pid; if (!myTurn) DP.sel.clear();
+  const sel = hand.filter((c) => DP.sel.has(c));
+  const err = myTurn && sel.length ? check(sel, field, !!t.rev) : null;
+  const can = myTurn ? canPlay(hand, field, !!t.rev) : false;
+  const me = seats.indexOf(pid); const others = [...seats.slice(me + 1), ...seats.slice(0, me)];
+  const titles = TITLES(seats.length); const myTitle = t.out?.[pid] ? titles[t.out[pid] - 1] : '';
+  // 動き
+  const lastN = DP.seenN[tk]; DP.seenN[tk] = t.last?.n ?? 0;
+  const mv = lastN !== undefined && t.last && t.last.n > lastN ? t.last : null;
+  const myRects = mv && mv.by === pid && mv.t === 'play' ? DP.myRects : null; if (mv) DP.myRects = null;
+  let msg;
+  if (!t.turn) msg = `<b>${myTitle ? `あなたは${myTitle}` : 'おしまい'}</b><small>${t.round || 1}回目 終了</small>`;
+  else if (myTitle) msg = `<b class="okc">あがり！ ${myTitle}</b><small>ほかの人を応援してね</small>`;
+  else if (myTurn) msg = `<b>あなたの番</b><small>${field.length ? (can ? '場より強いカードを出すか、パス' : '出せるカードがない… パスしよう') : '好きなカードを出してね（親）'}${S.game?.dfgOpt?.auto !== false && t.turnAt ? `（あと<b data-deadline="${t.turnAt + 45000 + (t.exAt ? 8000 : 0)}">${Math.max(0, Math.ceil((t.turnAt + 45000 + (t.exAt ? 8000 : 0) - db.now()) / 1000))}</b>秒）` : ''}</small>`;
+  else msg = `${esc(nameOf(t.turn))} さんの番`;
+  const ex = DP.handObj?.ex && t.exAt && db.now() - t.exAt < 15000 ? DP.handObj.ex : null;
+  const sig = `dfg:${g.key}:${tk}:${t.n}:${t.round}:${hand.join()}:${sel.join()}:${t.turn}:${!!ex}`;
+  show(sig, () => {
+    const ring = others.length > 8 ? [...others.slice(0, 4), '…', ...others.slice(-4)] : others;
+    const seatHTML = ring.map((p, k) => {
+      const pos = babaSeatPos(k, ring.length);
+      if (p === '…') return `<div class="bb-seat more" style="left:${pos.x}%;top:${pos.y}%"><span class="bb-av">…</span><span class="bb-ct">ほか${others.length - 8}人</span></div>`;
+      const c = t.counts?.[p] || 0; const r = t.out?.[p];
+      const cls = [t.turn === p ? 'turn' : '', r ? 'out' : '', t.passes?.[p] ? 'passed' : ''].join(' ');
+      const tag = r ? `<em class="${r === 1 ? 'ok' : r === seats.length ? 'ng' : ''}">${titles[r - 1]}</em>` : t.turn === p ? '<em class="acc">番</em>' : t.passes?.[p] ? '<em>パス</em>' : '';
+      return `<div class="bb-seat ${cls}" data-seat="${p}" style="left:${pos.x}%;top:${pos.y}%"><span class="bb-av">${esc(initial(p))}</span><span class="bb-nm">${esc(nameOf(p))}</span>${miniBacks(c)}<span class="bb-ct">${c}枚</span>${tag}</div>`;
+    }).join('');
+    const fieldHTML = field.length ? `<div class="dfg-field-fan">${field.map((c) => cardHTML(c, 'lg')).join('')}</div><small>${esc(nameOf(t.by))}</small>` : '<div class="dfg-field-blank"></div><small>場は空</small>';
+    // 10枚以上は2段に分ける（重なりすぎてタップしにくいので）
+    const rows = hand.length > 9 ? [hand.slice(0, Math.ceil(hand.length / 2)), hand.slice(Math.ceil(hand.length / 2))] : [hand];
+    const mine = hand.length ? `<div class="dfg-hand ${rows.length > 1 ? 'two' : ''}">${rows.map((row) => `<div class="bb-hand" style="--n:${row.length}">${row.map((c, i) => {
+      const r = (i - (row.length - 1) / 2);
+      return `<button class="bb-hc ${DP.sel.has(c) ? 'on' : ''}" data-act="dfg-sel" data-c="${c}" ${myTurn ? '' : 'tabindex="-1"'} style="--r:${r * Math.min(5, 40 / row.length)}deg;--dy:${Math.abs(r) * Math.abs(r) * Math.min(1.2, 12 / row.length)}px">${cardHTML(c)}</button>`;
+    }).join('')}</div>`).join('')}</div>` : '<p class="bb-empty">手札なし</p>';
+    const btns = myTurn ? `<div class="dfg-btns"><button class="btn primary big" data-act="dfg-play" ${sel.length && !err ? '' : 'disabled'}>${sel.length ? (err ? esc(err) : `${sel.length}枚 出す`) : 'カードを選んでね'}</button>${field.length ? '<button class="btn big" data-act="dfg-pass">パス</button>' : ''}</div>` : '';
+    const exHTML = ex ? `<div class="dfg-ex">カード交換：<span>渡した ${arr(ex.gave).map((c) => cardHTML(c, 'sm')).join('')}</span><span>もらった ${arr(ex.got).map((c) => cardHTML(c, 'sm')).join('')}</span></div>` : '';
+    return `<div class="bb dfg ${myTurn ? 'myturn' : ''}">
+      <div class="bb-msg">${msg}</div>
+      <div class="dfg-flags">${t.rev ? '<span class="hot">革命中</span>' : ''}<span>${t.round || 1}回目</span></div>
+      <div class="bb-round ${ring.length > 5 ? 'crowd' : ''}"><div class="bb-oval"></div>${seatHTML}
+        <div class="bb-center dfg-center" data-pile>${fieldHTML}</div></div>
+      ${exHTML}
+      <div class="bb-me" data-seat="${pid}"><div class="bb-mehead"><span class="bb-av">${esc(initial(pid))}</span>${esc(nameOf(pid))}<small>${hand.length}枚</small>${myTitle ? `<em class="dfg-title">${myTitle}</em>` : ''}</div>${btns}${mine}</div>
+    </div>`;
+  });
+  if (mv) requestAnimationFrame(() => dfgMotion(mv, pid, myRects));
+}
+function dfgMotion(mv, pid, myRects) {
+  const seat = (p) => (p === pid ? rectOf('.bb-me .bb-mehead') : rectOf(`.bb-seat[data-seat="${p}"]`));
+  const pile = rectOf('[data-pile]');
+  if (mv.t === 'play') {
+    arr(mv.cs).forEach((c, k) => flyCard(myRects?.[k] || seat(mv.by), pile, { face: c, flip: mv.by !== pid, delay: k * 90, dur: 600 }));
+    if (mv.eight) dfgFlash('8切り！');
+    else if (mv.rev) dfgFlash('革命！');
+    if (mv.by === pid) vib(20);
+  } else {
+    const el = main.querySelector(`.bb-seat[data-seat="${mv.by}"]`);
+    if (el) { const s = document.createElement('div'); s.className = 'dfg-bubble'; s.textContent = 'パス'; el.append(s); setTimeout(() => s.remove(), 1400); }
+    if (mv.clear) dfgFlash('流れた');
+  }
+}
+function dfgFlash(text) {
+  const c = main.querySelector('.bb-round'); if (!c) return;
+  const s = document.createElement('div'); s.className = 'dfg-flash'; s.textContent = text; c.append(s); setTimeout(() => s.remove(), 1600);
 }
 
 function renderRanking(pid) {
@@ -540,6 +648,14 @@ main.addEventListener('click', async (e) => {
     b.disabled = true; b.textContent = '引いています…';
     main.querySelector(`.bb-pc[data-i="${BP.sel}"]`)?.classList.add('pulling');
     db.set(`babaAct/${k}/${pid}`, { t: 'draw', i: BP.sel, at: db.TS }).catch(() => { toast('引けませんでした'); b.disabled = false; });
+  } else if (d.act === 'dfg-sel' && pid) {
+    if (S.game?.dfg?.tables && Object.values(S.game.dfg.tables).some((t) => t.turn === pid)) { if (DP.sel.has(d.c)) DP.sel.delete(d.c); else DP.sel.add(d.c); render(); }
+  } else if ((d.act === 'dfg-play' || d.act === 'dfg-pass') && pid) {
+    const k = S.game?.dfg?.key; if (!k) return;
+    const cs = d.act === 'dfg-play' ? [...main.querySelectorAll('.dfg-hand .bb-hc.on')].map((e) => e.dataset.c) : null;
+    if (cs) DP.myRects = cs.map((c) => main.querySelector(`.dfg-hand [data-c="${c}"]`)?.getBoundingClientRect());
+    b.disabled = true;
+    db.set(`dfgAct/${k}/${pid}`, cs ? { t: 'play', cs, at: db.TS } : { t: 'pass', at: db.TS }).catch(() => { toast('送れませんでした'); b.disabled = false; });
   } else if (d.act === 'baba-shuf' && pid) {
     const k = S.game?.baba?.key; if (k) db.set(`babaAct/${k}/${pid}`, { t: 'shuffle', at: db.TS }).then(() => toast('シャッフルしました')).catch(() => {});
   }

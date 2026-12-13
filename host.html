@@ -16,7 +16,7 @@ setTimeout(() => {
   el.innerHTML = '<p>つながりません</p><p style="font-size:.6em;opacity:.7">電波を確認して、読み込み直してね。' + (window.__loadErr ? '<br><small>' + window.__loadErr.replace(/[<>&]/g, '') + '</small>' : '') + '</p><button class="btn primary" onclick="location.reload()">読み込み直す</button>';
 }, 12000);
 </script>
-<link rel="stylesheet" href="css/style.css?v=mxl74w2y">
+<link rel="stylesheet" href="css/style.css?v=mxl7m7z8">
 </head>
 <body class="host">
 <header class="topbar">
@@ -46,6 +46,14 @@ setTimeout(() => {
      <div class="row gap peek-bar"><select id="peekPid" aria-label="誰の画面を見るか"></select><button class="btn sm" type="button" id="peekReload">更新</button></div>
      <div class="peek-wrap"><iframe id="peekFrame" title="参加者の画面" loading="lazy"></iframe></div>
      <p class="hint">その人のスマホと同じ表示（見るだけ。ビンゴのマークや入力中の文字はその人のスマホにしかない）</p>
+   </details>
+   <details class="card wide-open" id="dfgBox" open hidden>
+     <summary>別進行の大富豪</summary>
+     <div id="dfgSide"></div>
+   </details>
+   <details class="card wide-open" id="babaBox" open hidden>
+     <summary>別進行のババ抜き</summary>
+     <div id="babaSide"></div>
    </details>
    <details class="card wide-open" id="awardBox">
      <summary>ポイント付与（いつでも）</summary>
@@ -171,6 +179,6 @@ setTimeout(() => {
   </form>
 </dialog>
 
-<script type="module" src="js/host.js?v=mxl74w2y"></script>
+<script type="module" src="js/host.js?v=mxl7m7z8"></script>
 </body>
 </html>

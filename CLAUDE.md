@@ -78,6 +78,11 @@ photoMine/{pid}/{id}: true               本人と司会が読める（送った
 babaHands/{bk}/{pid}: { c: [カード], n, got|lost, from|by, pair }   ババ抜きの手札。本人と司会だけ読める。n/got/lost はスマホの動き用
 babaAct/{bk}/{pid}: { t: 'aim'|'draw'|'shuffle', i, at }   本人が書く（aim/draw は game/baba/turns/{pid} のときだけ）。全員読める（狙われてるカードの表示に使う）。司会が処理して消す
 game/baba: { key, tables/{tk}: { seats[], counts/{pid}, turn: 引く人, from: 引かれる人, out/{pid}: 上がり順, loser, n, last: {by, from, i, n, at, pair} }, turns/{pid}: true }   game/babaOpt: { size: 1テーブルの人数 }
+dfgHands/{dk}/{pid}: { c: [カード（弱い順）], n, ex: {gave, got} }   大富豪の手札。本人と司会だけ読める
+dfgAct/{dk}/{pid}: { t: 'play'|'pass', cs[], at }   本人が自分の番（game/dfg/turns/{pid}）のときだけ書ける。司会だけ読める。司会が判定して消す
+game/dfg: { key, sep, tables/{tk}: { seats[], counts, turn, field[], by, passes/{pid}, out/{pid}: 順位, rev, round, n, turnAt, last: {by, t, cs, eight, rev, clear} }, turns/{pid} }   game/dfgOpt: { size, auto, pick/{pid} }
+game/seatOrder: [pid…]   ババ抜き・大富豪の席順（司会が決める。空ならランダム）
+game/baba.sep / game/dfg.sep: true   別進行（選んだ人だけ。モードと大画面は変えない。座っている人のスマホはカードゲームを優先して出し、終わって20秒で元に戻る。クイズの人数から外す）
 hintWord/{rk}: "お題"                     ヒント当てのお題。司会と、game/q/key が一致・ready 以外・game/q/guesserUids/{uid} に入っていない人が読める
 game/q（hint）: guessers/{pid}: グループ番号, guesserUids/{uid}: true, hg: [{n: グループ名, g: 当てる人pid, m: [メンバーpid]}], done/{k}: 正解時刻
 game/photo: { id, at, cap, by, i, n }    大画面に映す写真。game/photoOpt: { by: 名前を出すか, auto: 自動送り秒 }
@@ -123,6 +128,8 @@ bingo: { seed, drawn{0..n}: 番号, winners/{pid}: 何番目の抽選で揃っ�
 - 終わりの時刻までの残り: 3画面の隅に「21:00まで あと1時間23分」（設定タブで時刻とオン/オフ。既定は21:00でオン。当日以外は出さない）
 - 全員のスマホ上部に持ち点（増減で +N が出る）とチーム
 - ババ抜き: モード「ババ抜き」。ログイン中の人を1テーブル size 人前後に分けて配る（カード=`js/baba.js`）。引く人のスマホに相手の手札が立体の扇で出て、タップで選ぶ（相手のスマホに「狙われてる」）→「このカードを引く」。司会（driver）が処理してペアを自動で捨てる。カードが席から席へ3Dで飛ぶ。大画面はテーブルごとの丸テーブル。終わったら「ババ以外に+50点」
+- 大富豪: モード「大富豪」（`js/dfg.js` が判定）。8切り・革命（4枚以上）・階段（同じマーク3枚以上）・ジョーカー（1枚ならスペ3返し）。2回目から身分で自動交換。45秒で自動パス。身分で点（大富豪+100・富豪+50・平民+20）
+- ババ抜き・大富豪は「全員で」か「選んだ人だけ別進行」。人数が多いとババ抜きはトランプを複数組混ぜる（1人8枚くらい）。30秒で自動で引く。司会画面には全員の手札が見える
 - 例題: 問題タブの「例題を追加」で全形式1問ずつ（`js/samples.js`。一般常識なのでリポジトリに置いてよい）
 - 参加者の画面を見る: 司会の進行タブ右（スマホでは状況の下）。`index.html?as=pid` を iframe で開く見るだけモード（クリック・送信は無効）
 
