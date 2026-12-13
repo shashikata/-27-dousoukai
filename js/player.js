@@ -1,10 +1,10 @@
 // 参加者画面（スマホ）。answers / buzz に書くだけで、判定は司会画面が行う。
-import { initDB } from './db.js?v=mxldc83d';
-import { $, esc, arr, loginKey, normPass, bingoCard, bingoStatus, bingoLetter, keepAwake } from './common.js?v=mxldc83d';
-import { SHAPES, TYPE_SHORT, connBanner, toast, minhayaShown, startTicker, view, ranking, rosterList, visibleDrawn, choiceHTML, dispName, stateKey, phoneMode, drawTimer, drawEnd, teamScores, teamName, TEAM_COLORS, shrinkImage, qimgLoader , barAttrs, secAttrs, qTimerSource } from './ui.js?v=mxldc83d';
+import { initDB } from './db.js?v=mxldh313';
+import { $, esc, arr, loginKey, normPass, bingoCard, bingoStatus, bingoLetter, keepAwake } from './common.js?v=mxldh313';
+import { SHAPES, TYPE_SHORT, connBanner, toast, minhayaShown, startTicker, view, ranking, rosterList, visibleDrawn, choiceHTML, dispName, stateKey, phoneMode, drawTimer, drawEnd, teamScores, teamName, TEAM_COLORS, shrinkImage, qimgLoader , barAttrs, secAttrs, qTimerSource } from './ui.js?v=mxldh313';
 qTimerSource(() => S.game?.q);
-import { cardHTML, SUITS, rankLabel } from './baba.js?v=mxldc83d';
-import { check, canPlay, TITLES } from './dfg.js?v=mxldc83d';
+import { cardHTML, SUITS, rankLabel } from './baba.js?v=mxldh313';
+import { check, canPlay, TITLES } from './dfg.js?v=mxldh313';
 
 const S = { roster: undefined, claims: undefined, game: undefined, settings: undefined, scores: undefined, bingo: undefined };
 const main = $('#main');

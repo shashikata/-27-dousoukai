@@ -175,7 +175,7 @@ Playwright で参加者30人（コンテキストを分ける）＋司会＋ス�
 
 ## 公開・ルール変更のときの決まり（はしの指示）
 
-- main に push する前に `npm run stamp` を実行する（js/css の参照に `?v=` を付けて、ブラウザに残った古いファイルと新しいファイルが混ざって「接続中…」で止まるのを防ぐ）。
+- main に push する前に `npm run stamp` を実行する（js/css の参照に `?v=` を付けて、ブラウザに残った古いファイルと新しいファイルが混ざって「接続中…」で止まるのを防ぐ）。stamp は `version.json` も書き、開いている画面は1分ごとにそれを見て、版が変わっていたら上に「新しいバージョンがあります［更新する］」を出す（`?r=版` を付けて開き直すので HTML のキャッシュも避けられる）。
 - `database.rules.json` を変えたら、はしに**必ず両方のリンク**を送る:
   - 張り替える内容: https://raw.githubusercontent.com/shashikata/-27-dousoukai/main/database.rules.json （全部コピーして貼る）
   - 張り替える場所: https://console.firebase.google.com/project/dousoukai-d748e/database/dousoukai-d748e-default-rtdb/rules （貼って「公開」）

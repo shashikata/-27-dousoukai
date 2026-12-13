@@ -1,5 +1,5 @@
 // 3画面で共通の表示まわり
-import { esc, arr } from './common.js?v=mxldc83d';
+import { esc, arr } from './common.js?v=mxldh313';
 
 // その人のスマホに出す画面。司会が「始める」で配信した画面（game/assign/{pid}）。phoneFollow なら司会のモードに合わせる
 export function phoneMode(game, pid) {
@@ -188,3 +188,24 @@ export function visibleDrawn(bingo, now) {
 }
 
 export const choiceHTML = (i, text, extra = '') => `<span class="mark">${SHAPES[i].mark}</span>${text != null ? `<span class="ctext">${esc(text)}</span>` : ''}${extra}`;
+
+// ---- 新しい版の公開に気づいたら「更新」バーを出す（GitHub Pages は HTML を10分ほどキャッシュするため） ----
+(() => {
+  const mine = new URL(import.meta.url).searchParams.get('v');
+  if (!mine || window.top !== window) return;
+  let shown = false;
+  const check = async () => {
+    if (shown) return;
+    try {
+      const r = await fetch(`version.json?t=${Date.now()}`, { cache: 'no-store' }); if (!r.ok) return;
+      const { v } = await r.json(); if (!v || v === mine) return;
+      shown = true;
+      const bar = document.createElement('div'); bar.className = 'upd';
+      bar.innerHTML = '<span>新しいバージョンがあります</span><button type="button">更新する</button>';
+      bar.querySelector('button').onclick = () => { const u = new URL(location.href); u.searchParams.set('r', v); location.replace(u.href); };
+      document.body.append(bar);
+    } catch { /* オフライン */ }
+  };
+  setTimeout(check, 3000); setInterval(check, 60000);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) check(); });
+})();
