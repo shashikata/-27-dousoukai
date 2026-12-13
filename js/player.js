@@ -1,8 +1,8 @@
 // 参加者画面（スマホ）。answers / buzz に書くだけで、判定は司会画面が行う。
-import { initDB } from './db.js?v=mxl71vha';
-import { $, esc, arr, loginKey, normPass, bingoCard, bingoStatus, bingoLetter, keepAwake } from './common.js?v=mxl71vha';
-import { SHAPES, TYPE_SHORT, connBanner, toast, minhayaShown, startTicker, view, ranking, rosterList, visibleDrawn, choiceHTML, dispName, stateKey, drawTimer, drawEnd, teamScores, teamName, TEAM_COLORS, shrinkImage, qimgLoader } from './ui.js?v=mxl71vha';
-import { cardHTML, SUITS, rankLabel } from './baba.js?v=mxl71vha';
+import { initDB } from './db.js?v=mxl74w2y';
+import { $, esc, arr, loginKey, normPass, bingoCard, bingoStatus, bingoLetter, keepAwake } from './common.js?v=mxl74w2y';
+import { SHAPES, TYPE_SHORT, connBanner, toast, minhayaShown, startTicker, view, ranking, rosterList, visibleDrawn, choiceHTML, dispName, stateKey, drawTimer, drawEnd, teamScores, teamName, TEAM_COLORS, shrinkImage, qimgLoader } from './ui.js?v=mxl74w2y';
+import { cardHTML, SUITS, rankLabel } from './baba.js?v=mxl74w2y';
 
 const S = { roster: undefined, claims: undefined, game: undefined, settings: undefined, scores: undefined, bingo: undefined };
 const main = $('#main');
@@ -330,7 +330,7 @@ const marksKey = (seed, pid) => `bingoMarks:${seed}:${pid}`;
 function getMarks(seed, pid) { try { return new Set(JSON.parse(localStorage.getItem(marksKey(seed, pid)) || '[]')); } catch { return new Set(); } }
 function setMarks(seed, pid, m) { try { localStorage.setItem(marksKey(seed, pid), JSON.stringify([...m])); } catch { /* 保存できなくても続ける */ } }
 
-let bingoAnimated = '';
+let bingoAnimated = ''; let justMarked = null; // いまタップしたマス（ぐるっと回す）
 function renderBingo(pid) {
   const b = S.bingo || {};
   if (!b.seed) return show('bingo-wait', '<div class="card center"><p class="big">ビンゴ準備中…</p></div>');
@@ -348,7 +348,7 @@ function renderBingo(pid) {
     const anim = pending ? null : `${b.seed}:${last}`; const fresh = anim && anim !== bingoAnimated; if (anim) bingoAnimated = anim;
     const cells = card.map((row) => row.map((n) => {
       const hit = ok.has(n); const drawn = n === 0 || set.has(n);
-      return `<button class="cell ${hit ? 'hit' : drawn ? 'lit' : ''} ${fresh && n === last ? 'new' : ''}" data-act="mark" data-n="${n}">${n === 0 ? 'FREE' : n}</button>`;
+      return `<button class="cell ${hit ? 'hit' : drawn ? 'lit' : ''} ${fresh && n === last ? 'new' : ''} ${n === justMarked ? 'spin' : ''}" data-act="mark" data-n="${n}">${n === 0 ? 'FREE' : n}</button>`;
     }).join('')).join('');
     return `<div class="bingo-top">
         <div class="lastnum">${pending ? '<span class="spin">抽選中…</span>' : last ? `<small>${bingoLetter(last)}</small>${last}` : ''}</div>
@@ -548,7 +548,7 @@ main.addEventListener('click', async (e) => {
     const { list } = visibleDrawn(S.bingo, db.now());
     if (n !== 0 && !list.includes(n)) { b.classList.remove('nope'); void b.offsetWidth; b.classList.add('nope'); return; }
     const m = getMarks(seed, pid); if (m.has(n)) m.delete(n); else { m.add(n); navigator.vibrate?.(15); }
-    setMarks(seed, pid, m); render();
+    justMarked = n; setMarks(seed, pid, m); render(); setTimeout(() => { if (justMarked === n) justMarked = null; }, 700);
   }
 });
 main.addEventListener('input', (e) => {
