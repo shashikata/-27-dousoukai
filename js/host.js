@@ -1,7 +1,7 @@
 // 司会画面。判定・集計・得点計算はすべてここで行う。
-import { initDB } from './db.js?v=mxl68i6i';
-import { $, esc, arr, QTYPES, loginKey, normPass, idOf, passOf, pad2, normalizeAnswer, isCorrectText, speedScore, bingoCard, bingoStatus, bingoLetter, keepAwake } from './common.js?v=mxl68i6i';
-import { SHAPES, TYPE_SHORT, connBanner, toast, minhayaShown, startTicker, pageURL, rosterList, ranking, choiceHTML, dispName, stateKey, drawTimer, drawEnd, teamScores, teamName, TEAM_COLORS, shrinkImage, qimgLoader } from './ui.js?v=mxl68i6i';
+import { initDB } from './db.js?v=mxl69j9u';
+import { $, esc, arr, QTYPES, loginKey, normPass, idOf, passOf, pad2, normalizeAnswer, isCorrectText, speedScore, bingoCard, bingoStatus, bingoLetter, keepAwake } from './common.js?v=mxl69j9u';
+import { SHAPES, TYPE_SHORT, connBanner, toast, minhayaShown, startTicker, pageURL, rosterList, ranking, choiceHTML, dispName as pubDispName, stateKey, drawTimer, drawEnd, teamScores, teamName, TEAM_COLORS, shrinkImage, qimgLoader } from './ui.js?v=mxl69j9u';
 
 const S = { admins: undefined, settings: null, roster: null, claims: null, qbank: null, game: null, scores: null, bingo: null, invites: null, secrets: null, results: null, answers: {}, buzz: {} };
 let db;
@@ -114,7 +114,10 @@ const claimedPids = () => Object.keys(S.claims || {}).filter((p) => S.roster?.[p
 // クイズに参加する人（名簿で「見学」にした人を除く）
 const quizPids = () => claimedPids().filter((p) => !S.roster[p].noQuiz);
 const voteCands = () => rosterList(S.roster).filter((r) => !r.noVote);
+// 司会画面ではニックネームと本名を両方出す（例: はなこ（山田 花子））。大画面やスマホに出す名前は pubName
+const dispName = (r) => (r?.nick && r.nick !== r.name ? `${r.nick}（${r.name}）` : r?.name || '');
 const nameOf = (pid) => (S.roster?.[pid] ? dispName(S.roster[pid]) : '（不明）');
+const pubName = (pid) => (S.roster?.[pid] ? pubDispName(S.roster[pid]) : '');
 const G = () => S.game?.q;
 const curQ = () => (G() ? S.qbank?.[G().qid] || {} : {});
 const acceptOf = (q) => arr(q.accept);
@@ -233,7 +236,7 @@ function renderStatus() {
   const sorted = m === 'ranking' ? [...inn].sort((a, b) => (S.scores?.[b.pid] || 0) - (S.scores?.[a.pid] || 0)) : inn;
   const revealTap = m === 'quiz' && g?.phase === 'reveal';
   const card = (r, c0) => { const c = revealTap && !r.noQuiz ? { ...c0, act: 'gain-toggle' } : c0; return `<div class="st ${c.cls || ''}" data-pid="${r.pid}" ${c.act ? `data-act="${c.act}" data-def="${G()?.points ?? 100}" role="button"` : ''}>
-      <span class="nm">${S.game?.teams?.on && S.game.teams.members?.[r.pid] != null ? `<span class="tdot" style="--tc:${TEAM_COLORS[S.game.teams.members[r.pid] % 6]}"></span>` : ''}${esc(dispName(r))}</span><span class="v">${c.raw ? c.v : esc(c.v)}</span><span class="sc">${S.scores?.[r.pid] || 0}</span>${m === 'lobby' ? `<button class="st-nick" data-act="nick-edit" data-pid="${r.pid}" title="ニックネームを変える">名前</button>` : ''}${m === 'lobby' && S.claims?.[r.pid] ? `<button class="st-out" data-act="unclaim" data-pid="${r.pid}" title="ログアウトさせる" aria-label="ログアウトさせる">ログアウト</button>` : ''}</div>`; };
+      <span class="nm">${S.game?.teams?.on && S.game.teams.members?.[r.pid] != null ? `<span class="tdot" style="--tc:${TEAM_COLORS[S.game.teams.members[r.pid] % 6]}"></span>` : ''}${esc(pubDispName(r))}</span>${r.nick && r.nick !== r.name ? `<span class="rn">${esc(r.name)}</span>` : ''}<span class="v">${c.raw ? c.v : esc(c.v)}</span><span class="sc">${S.scores?.[r.pid] || 0}</span>${m === 'lobby' ? `<button class="st-nick" data-act="nick-edit" data-pid="${r.pid}" title="ニックネームを変える">名前</button>` : ''}${m === 'lobby' && S.claims?.[r.pid] ? `<button class="st-out" data-act="unclaim" data-pid="${r.pid}" title="ログアウトさせる" aria-label="ログアウトさせる">ログアウト</button>` : ''}</div>`; };
   el.innerHTML = `<div class="st-head"><h2>${title}</h2><span class="st-sum">${sum}</span></div>
     <div class="st-grid">${sorted.map((r) => card(r, cell(r))).join('')}${out.map((r) => card(r, { cls: 'off', v: '未ログイン' })).join('')}</div>
     ${all.length ? '' : '<p class="muted">名簿がまだありません</p>'}`;
@@ -340,7 +343,7 @@ function photosPanel() {
 const showPhoto = busyWrap(async (id) => {
   const L = photoList(); const i = L.findIndex((x) => x.id === id); const m = L[i];
   if (!m) return db.update('game', { photo: null, driver: db.uid });
-  const by = S.game?.photoOpt?.by !== false ? nameOf(m.pid) : null;
+  const by = S.game?.photoOpt?.by !== false ? pubName(m.pid) : null;
   await db.update('game', { photo: { id, at: db.now(), cap: m.cap || null, by, i, n: L.length }, driver: db.uid });
 });
 function stepPhoto(d) {
@@ -782,7 +785,7 @@ function rankingPanel() {
   const list = ranking(S.roster, S.claims, S.scores);
   return `<div class="card"><h2>ランキング</h2><p class="hint">大画面に上位10人が下から順に出ます。</p>
     <button class="btn" data-act="mode" data-mode="ranking">もう一度アニメを流す</button>
-    <ol class="rank-host">${list.map((r) => `<li><span class="rk">${r.rank}位</span>${esc(r.name)}<b>${r.score}点</b></li>`).join('')}</ol></div>`;
+    <ol class="rank-host">${list.map((r) => `<li><span class="rk">${r.rank}位</span>${esc(nameOf(r.pid))}<b>${r.score}点</b></li>`).join('')}</ol></div>`;
 }
 
 function renderScores() {
