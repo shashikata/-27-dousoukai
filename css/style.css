@@ -291,8 +291,8 @@ button.chip { cursor: pointer; min-height: 34px; }
 }
 .tabs button.on { background: var(--material-thick); color: var(--text); font-weight: 600; box-shadow: 0 1px 4px rgba(0,0,0,.12); }
 /* セグメントコントロール */
-.modebar { display: grid; grid-template-columns: repeat(auto-fit, minmax(64px, 1fr)); gap: 2px; padding: 2px; margin-bottom: 14px; background: var(--fill); border-radius: 11px; }
-.modebar button { min-height: 34px; border-radius: 9px; border: 0; background: transparent; color: var(--text); font: inherit; font-size: .88rem; font-weight: 500; cursor: pointer; white-space: nowrap; padding: 0 4px; }
+.modebar { display: grid; grid-template-columns: repeat(auto-fit, minmax(52px, 1fr)); gap: 2px; padding: 2px; margin-bottom: 14px; background: var(--fill); border-radius: 11px; }
+.modebar button { min-height: 34px; border-radius: 9px; border: 0; background: transparent; color: var(--text); font: inherit; font-size: .88rem; font-weight: 500; cursor: pointer; white-space: nowrap; padding: 0 2px; letter-spacing: -.02em; }
 .modebar button.on { background: var(--material-thick); font-weight: 600; box-shadow: 0 1px 4px rgba(0,0,0,.14); }
 .ans { color: var(--ok); font-weight: 500; font-size: .92rem; }
 .big-num { font-size: 1.05rem; color: var(--text-2); }
@@ -806,3 +806,6 @@ body.screen.withimg #stage { inset: 0 auto auto 0; width: calc(50vw / .6); heigh
 .s-btns #fs { position: static; }
 .s-reload { width: 2.2vw; height: 2.2vw; min-width: 30px; min-height: 30px; background: rgba(255,255,255,.08); color: rgba(255,255,255,.55); opacity: .5; }
 .s-reload:hover { opacity: 1; }
+.st { position: relative; }
+.st-out { position: absolute; right: 6px; bottom: 5px; border: 0; background: transparent; color: var(--text-3, var(--text-2)); font: inherit; font-size: .68rem; padding: 2px 4px; border-radius: 6px; cursor: pointer; opacity: .7; }
+.st-out:hover { opacity: 1; color: #ff453a; background: var(--fill); }
