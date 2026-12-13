@@ -1,7 +1,7 @@
 // 参加者画面（スマホ）。answers / buzz に書くだけで、判定は司会画面が行う。
-import { initDB } from './db.js?v=mxl63myc';
-import { $, esc, arr, loginKey, normPass, bingoCard, bingoStatus, bingoLetter, keepAwake } from './common.js?v=mxl63myc';
-import { SHAPES, TYPE_SHORT, connBanner, toast, minhayaShown, startTicker, view, ranking, rosterList, visibleDrawn, choiceHTML, dispName, stateKey, drawTimer, drawEnd, teamScores, teamName, TEAM_COLORS, shrinkImage, qimgLoader } from './ui.js?v=mxl63myc';
+import { initDB } from './db.js?v=mxl66t5k';
+import { $, esc, arr, loginKey, normPass, bingoCard, bingoStatus, bingoLetter, keepAwake } from './common.js?v=mxl66t5k';
+import { SHAPES, TYPE_SHORT, connBanner, toast, minhayaShown, startTicker, view, ranking, rosterList, visibleDrawn, choiceHTML, dispName, stateKey, drawTimer, drawEnd, teamScores, teamName, TEAM_COLORS, shrinkImage, qimgLoader } from './ui.js?v=mxl66t5k';
 
 const S = { roster: undefined, claims: undefined, game: undefined, settings: undefined, scores: undefined, bingo: undefined };
 const main = $('#main');
@@ -99,7 +99,8 @@ function render() {
   if (g.mode === 'photos') return show(`photos:${photoSig(pid)}`, () => `<div class="card center"><p class="big">写真を上映中</p><p class="muted">大画面を見てね</p></div>${photoCard(pid)}`);
   return show(`lobby:${pid}:${nameOf(pid)}:${photoSig(pid)}`, () => `<div class="card center hello">
     <p class="big">${esc(nameOf(pid))} さん</p><p>ようこそ。<br>始まるまで少し待っててね。</p>
-    <p class="hint">この画面を開いたままにしておいてね。</p></div>${photoCard(pid)}`);
+    <p class="hint">この画面を開いたままにしておいてね。</p>
+    <button class="btn ghost sm" data-act="logout">${esc(S.roster[pid].name)} さんじゃない？ ログアウト</button></div>${photoCard(pid)}`);
 }
 
 // ---------- 懐かしの写真（送るだけ。見るのは大画面） ----------
@@ -197,7 +198,7 @@ function renderNick(pid) {
     <input name="nick" maxlength="12" value="${esc(r.nick || '')}" placeholder="${esc(r.name)}" autocomplete="off">
     <button class="btn primary big">決定</button>
     <button class="btn" type="button" data-act="nick-skip">${r.nick ? 'やめる' : '本名のままでいい'}</button>
-    ${menu ? `<hr><button class="btn ghost" type="button" data-act="logout">ログアウト</button>` : ''}
+    <hr><p class="hint center">${menu ? '' : '自分の名前じゃない？ IDを打ち間違えたときは↓'}</p><button class="btn ghost" type="button" data-act="logout">ログアウト（入り直す）</button>
   </form>`);
 }
 
@@ -359,7 +360,7 @@ main.addEventListener('click', async (e) => {
   const d = b.dataset; const pid = myPid();
   if (d.act === 'nick-skip') { if (pid) localStorage.setItem(`nickAsked:${pid}`, '1'); menu = false; render(); }
   else if (d.act === 'logout') {
-    if (pid && confirm('ログアウトしますか？')) { await db.remove(`claims/${pid}`).catch(() => toast('ログアウトできませんでした')); menu = false; }
+    if (pid && confirm(`${S.roster[pid].name} さんの画面からログアウトしますか？\n（IDとパスワードを入れ直せば、また入れます）`)) { await db.remove(`claims/${pid}`).catch(() => toast('ログアウトできませんでした')); menu = false; }
   } else if (d.act === 'answer') { for (const x of main.querySelectorAll('.choice')) x.disabled = true; b.classList.add('chosen'); sendAnswer(+d.v); }
   else if (d.act === 'buzz') { b.disabled = true; buzz(); }
   else if (d.act === 'vote' && pid) sendVote(pid, d.pid);
