@@ -549,7 +549,7 @@ body.screen {
 .run-grid { display: grid; gap: 14px; }
 @media (min-width: 900px) {
   .run-grid { grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); align-items: start; }
-  .run-grid .status { position: sticky; top: 112px; max-height: calc(100dvh - 128px); overflow: auto; }
+  .run-mid { position: sticky; top: 112px; max-height: calc(100dvh - 128px); overflow: auto; }
 }
 .st .v small { color: var(--text-3); margin-left: .3em; }
 .st[role=button] { cursor: pointer; }
@@ -643,7 +643,7 @@ body.screen:has(#flash.on) #stage { filter: blur(8px) brightness(.6); transition
   body.host { font-size: 13.5px; }
   body.host .tab { max-width: none; padding: 14px 18px 40px; }
   .run-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr) minmax(0, .95fr); gap: 14px; }
-  .run-grid .status, .run-side { position: sticky; top: 104px; max-height: calc(100dvh - 118px); overflow: auto; }
+  .run-mid, .run-side { position: sticky; top: 104px; max-height: calc(100dvh - 118px); overflow: auto; }
   .run-side .card { padding: 14px; }
   body.host .card { padding: 14px 16px; }
   body.host .btn { min-height: 36px; padding: 7px 14px; font-size: .9rem; }
@@ -664,7 +664,7 @@ body.screen:has(#flash.on) #stage { filter: blur(8px) brightness(.6); transition
   .run-grid { grid-template-rows: auto 1fr; }
   .run-main { grid-column: 1; grid-row: 1; }
   .run-side { grid-column: 1; grid-row: 2; }
-  .run-grid .status { grid-column: 2; grid-row: 1 / span 2; }
+  .run-mid { grid-column: 2; grid-row: 1 / span 2; }
 }
 .hist td[data-act] { cursor: pointer; } .hist td[data-act]:hover { background: var(--fill); }
 
@@ -815,17 +815,18 @@ body.screen.withimg #stage { inset: 0 auto auto 0; width: calc(50vw / .6); heigh
 .s-reload { width: 2.2vw; height: 2.2vw; min-width: 30px; min-height: 30px; background: rgba(255,255,255,.08); color: rgba(255,255,255,.55); opacity: .5; }
 .s-reload:hover { opacity: 1; }
 .st { position: relative; }
-.st-out { position: absolute; right: 6px; bottom: 5px; border: 0; background: transparent; color: var(--text-3, var(--text-2)); font: inherit; font-size: .68rem; padding: 2px 4px; border-radius: 6px; cursor: pointer; opacity: .7; }
+.st-btns { display: flex; justify-content: flex-end; gap: 2px; margin: 2px -6px -4px 0; }
+.st-out { border: 0; background: transparent; color: var(--text-3, var(--text-2)); font: inherit; font-size: .68rem; padding: 2px 4px; border-radius: 6px; cursor: pointer; opacity: .7; }
 .st-out:hover { opacity: 1; color: #ff453a; background: var(--fill); }
-.st-nick { position: absolute; right: 70px; bottom: 5px; border: 0; background: transparent; color: var(--text-2); font: inherit; font-size: .68rem; padding: 2px 4px; border-radius: 6px; cursor: pointer; opacity: .7; }
+.st-nick { border: 0; background: transparent; color: var(--text-2); font: inherit; font-size: .68rem; padding: 2px 4px; border-radius: 6px; cursor: pointer; opacity: .7; }
 .st-nick:hover { opacity: 1; color: var(--accent); background: var(--fill); }
 .st .rn { font-size: .7rem; color: var(--text-2); line-height: 1.2; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-top: -1px; }
 
 /* 参加者の画面を見る */
 .peek-bar { margin: 8px 0; }
 .peek-bar select { flex: 1; min-width: 0; font: inherit; padding: 6px 8px; border-radius: 8px; border: 1px solid var(--sep); background: var(--fill); color: var(--text); }
-.peek-wrap { width: 100%; max-width: 360px; margin: 0 auto; aspect-ratio: 9 / 17; border: 1px solid var(--sep); border-radius: 22px; overflow: hidden; background: var(--bg); }
-.peek-wrap iframe { width: 100%; height: 100%; border: 0; display: block; }
+.peek-wrap { --k: .5; width: 100%; margin: 0 auto; aspect-ratio: 390 / 760; border: 1px solid var(--sep); border-radius: 18px; overflow: hidden; background: var(--bg); position: relative; }
+.peek-wrap iframe { position: absolute; left: 0; top: 0; width: 390px; height: 760px; border: 0; display: block; transform: scale(var(--k)); transform-origin: 0 0; }
 body.peek #me { pointer-events: none; }
 /* ヒント当て */
 .hgroup h4 { margin: 10px 0 6px; font-size: .9rem; color: var(--text-2); }
@@ -1065,3 +1066,29 @@ body.peek .bb { min-height: 0; }
 .scr-fit { flex: 1; display: grid; place-items: center; min-height: 0; container-type: size; }
 .scr-fit iframe { width: min(100cqw, 100cqh * 16 / 9); aspect-ratio: 16 / 9; border: 0; background: #000; }
 .scr-ctl .seg { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 10px; }
+
+/* ---- 司会：状況の下に「いまの画面」（大画面と参加者のスマホ） ---- */
+.run-mid > .card + .card { margin-top: 14px; }
+.live-h { gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
+.live-h select { font: inherit; font-size: .85rem; padding: 5px 8px; border-radius: 8px; border: 1px solid var(--sep); background: var(--fill); color: var(--text); max-width: 11em; }
+.live-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(120px, 30%); gap: 12px; align-items: start; }
+.live-row figure { margin: 0; } .live-row figcaption { font-size: .75rem; color: var(--text-2); margin-top: 6px; text-align: center; }
+.live-scr-in { aspect-ratio: 16 / 9; border-radius: 10px; overflow: hidden; background: #000; border: 1px solid var(--sep); }
+.live-scr-in iframe { width: 100%; height: 100%; border: 0; display: block; }
+@media (max-width: 520px) { .live-row { grid-template-columns: 1fr; } .live-phone { max-width: 260px; margin: 0 auto !important; } }
+.scr-miss { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 10px; margin-bottom: 10px; border-radius: 10px; background: color-mix(in srgb, #ff9f0a 14%, transparent); }
+.scr-miss span { font-size: .85rem; margin-right: auto; }
+.scr-map { display: grid; gap: 3px; aspect-ratio: 16 / 9; max-width: 220px; margin: 4px 0 10px; padding: 3px; border-radius: 6px; background: #000; }
+.scr-map span { display: grid; place-items: center; border-radius: 3px; background: #2c2c30; color: #fff; font-size: .7rem; text-align: center; }
+.scr-map.n2 { grid-template-columns: 1fr 1fr; }
+.scr-map.n3 { grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr; } .scr-map.n3 .c2 { grid-column: 1 / -1; }
+.scr-map.n4 { grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr; }
+
+/* ---- 大画面の分割（各マスは 16:9 のまま、はみ出さずに収める） ---- */
+.s-multi { position: absolute; inset: 0; display: grid; gap: .8vw; padding: .8vw; box-sizing: border-box; }
+.s-multi.n2 { grid-template-columns: 1fr 1fr; }
+.s-multi.n3, .s-multi.n4 { grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr; }
+.s-multi.n3 .c2 { grid-column: 1 / -1; }
+.s-cell { min-width: 0; min-height: 0; display: grid; place-items: center; container-type: size; }
+.s-cell iframe { width: min(100cqw, 100cqh * 16 / 9); aspect-ratio: 16 / 9; border: 0; border-radius: .6vw; background: #000; box-shadow: inset 0 0 0 1px rgba(255,255,255,.08); }
+body.screen.child { background: #000; }

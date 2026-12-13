@@ -1,10 +1,10 @@
 // 司会画面。判定・集計・得点計算はすべてここで行う。
-import { initDB } from './db.js?v=mxlc5blz';
-import { parse, check, has8, sortHand, TITLES } from './dfg.js?v=mxlc5blz';
-import { SAMPLE_QS } from './samples.js?v=mxlc5blz';
-import { cardHTML, deck, deckCount, shuffle, dropPairs, splitTables, seatOrder, nextActive, isJoker, rankOf } from './baba.js?v=mxlc5blz';
-import { $, esc, arr, QTYPES, loginKey, normPass, idOf, passOf, pad2, normalizeAnswer, isCorrectText, speedScore, bingoCard, bingoStatus, bingoLetter, keepAwake } from './common.js?v=mxlc5blz';
-import { SHAPES, TYPE_SHORT, connBanner, toast, minhayaShown, startTicker, pageURL, withParams, rosterList, ranking, choiceHTML, dispName as pubDispName, stateKey, drawTimer, drawEnd, teamScores, teamName, TEAM_COLORS, shrinkImage, qimgLoader } from './ui.js?v=mxlc5blz';
+import { initDB } from './db.js?v=mxlci28z';
+import { parse, check, has8, sortHand, TITLES } from './dfg.js?v=mxlci28z';
+import { SAMPLE_QS } from './samples.js?v=mxlci28z';
+import { cardHTML, deck, deckCount, shuffle, dropPairs, splitTables, seatOrder, nextActive, isJoker, rankOf } from './baba.js?v=mxlci28z';
+import { $, esc, arr, QTYPES, loginKey, normPass, idOf, passOf, pad2, normalizeAnswer, isCorrectText, speedScore, bingoCard, bingoStatus, bingoLetter, keepAwake } from './common.js?v=mxlci28z';
+import { SHAPES, TYPE_SHORT, connBanner, toast, minhayaShown, startTicker, pageURL, withParams, rosterList, ranking, choiceHTML, dispName as pubDispName, stateKey, drawTimer, drawEnd, teamScores, teamName, TEAM_COLORS, shrinkImage, qimgLoader } from './ui.js?v=mxlci28z';
 
 const S = { admins: undefined, settings: null, roster: null, claims: null, qbank: null, game: null, scores: null, bingo: null, invites: null, secrets: null, results: null, answers: {}, buzz: {} };
 let db;
@@ -166,7 +166,8 @@ function renderRun() {
   dx.hidden = !dOn; if (dOn) $('#dfgSide').innerHTML = dfgPanel(true).replace(/^<div class="card">|<\/div>$/g, '');
   bx.hidden = !sideOn; if (sideOn) $('#babaSide').innerHTML = babaPanel(true).replace(/^<div class="card">|<\/div>$/g, '');
   if (jumpOpen) { const j = el.querySelector('.qjump'); if (j) j.open = true; }
-  $('#screenPanel').innerHTML = screenPanel();
+  const sp = screenPanel(); if ($('#screenPanel').dataset.h !== sp) { $('#screenPanel').dataset.h = sp; $('#screenPanel').innerHTML = sp; }
+  drawPeekSel(); loadPeek(); loadLive();
   renderStatus();
 }
 
@@ -286,7 +287,7 @@ function renderStatus() {
   const sorted = m === 'ranking' ? [...inn].sort((a, b) => (S.scores?.[b.pid] || 0) - (S.scores?.[a.pid] || 0)) : inn;
   const revealTap = m === 'quiz' && g?.phase === 'reveal';
   const card = (r, c0) => { const c = revealTap && !r.noQuiz ? { ...c0, act: 'gain-toggle' } : c0; return `<div class="st ${c.cls || ''}" data-pid="${r.pid}" ${c.act ? `data-act="${c.act}" data-def="${G()?.points ?? 100}" role="button"` : ''}>
-      <span class="nm">${S.game?.teams?.on && S.game.teams.members?.[r.pid] != null ? `<span class="tdot" style="--tc:${TEAM_COLORS[S.game.teams.members[r.pid] % 6]}"></span>` : ''}${esc(pubDispName(r))}</span>${r.nick && r.nick !== r.name ? `<span class="rn">${esc(r.name)}</span>` : ''}<span class="v">${c.raw ? c.v : esc(c.v)}</span><span class="sc">${S.scores?.[r.pid] || 0}</span>${m === 'lobby' ? `<button class="st-nick" data-act="nick-edit" data-pid="${r.pid}" title="ニックネームを変える">名前</button>` : ''}${m === 'lobby' && S.claims?.[r.pid] ? `<button class="st-out" data-act="unclaim" data-pid="${r.pid}" title="ログアウトさせる" aria-label="ログアウトさせる">ログアウト</button>` : ''}</div>`; };
+      <span class="nm">${S.game?.teams?.on && S.game.teams.members?.[r.pid] != null ? `<span class="tdot" style="--tc:${TEAM_COLORS[S.game.teams.members[r.pid] % 6]}"></span>` : ''}${esc(pubDispName(r))}</span>${r.nick && r.nick !== r.name ? `<span class="rn">${esc(r.name)}</span>` : ''}<span class="v">${c.raw ? c.v : esc(c.v)}</span><span class="sc">${S.scores?.[r.pid] || 0}</span>${m === 'lobby' ? `<span class="st-btns"><button class="st-nick" data-act="nick-edit" data-pid="${r.pid}" title="ニックネームを変える">名前</button>${S.claims?.[r.pid] ? `<button class="st-out" data-act="unclaim" data-pid="${r.pid}" title="ログアウトさせる" aria-label="ログアウトさせる">ログアウト</button>` : ''}</span>` : ''}</div>`; };
   el.innerHTML = `<div class="st-head"><h2>${title}</h2><span class="st-sum">${sum}</span></div>
     <div class="st-grid">${sorted.map((r) => card(r, sb[r.pid] && m !== 'baba' && m !== 'dfg' ? { cls: 'now', v: 'カードゲーム中' } : cell(r))).join('')}${out.map((r) => card(r, { cls: 'off', v: '未ログイン' })).join('')}</div>
     ${all.length ? '' : '<p class="muted">名簿がまだありません</p>'}`;
@@ -1221,7 +1222,9 @@ document.addEventListener('click', async (e) => {
     case 'dfg-end': if (confirm('大富豪を片付けますか？（遊んでいた人は元の画面に戻る）')) { await db.update('', { 'game/dfg': null, ...(S.game?.mode === 'dfg' ? { 'game/mode': 'lobby' } : {}) }); } return;
     case 'seat-tap': return seatTap(d.pid);
     case 'scr-view': return openScreen(d.focus || '');
-    case 'scr-focus': return db.set('game/screen/focus', d.f === 'main' ? null : d.f);
+    case 'scr-toggle': { const L = scrShow().filter((x) => S.game?.screen?.show || x !== 'lobby'); const i = L.indexOf(d.p); if (i >= 0) L.splice(i, 1); else { if (L.length >= 4) { toast('大画面に出せるのは4つまで'); return; } L.push(d.p); } return db.set('game/screen/show', L.length ? L : null); }
+    case 'scr-only': return db.set('game/screen/show', [d.p]);
+    case 'scr-add': { const L = scrShow(); if (!L.includes(d.p) && L.length < 4) L.push(d.p); return db.set('game/screen/show', L); }
     case 'scr-pos': return db.set('game/screen/pos', d.p === 'br' ? null : d.p);
     case 'seat-rand': return db.set('game/seatOrder', shuffle(rosterList(S.roster).filter((r) => S.claims?.[r.pid]).map((r) => r.pid)));
     case 'seat-clear': return db.set('game/seatOrder', null);
@@ -1388,11 +1391,18 @@ function drawPeekSel() {
   if (cur && sel.value !== cur) sel.value = cur;
 }
 function loadPeek() {
-  const pid = $('#peekPid').value; if (!pid || !$('#peekBox').open) return;
+  const pid = $('#peekPid').value; if (!pid) return;
   const w = withParams('index.html'); const url = w + (w.includes('?') ? '&' : '?') + `as=${encodeURIComponent(pid)}`;
   const fr = $('#peekFrame'); if (fr.dataset.src !== url) { fr.dataset.src = url; fr.src = url; }
 }
-$('#peekBox').addEventListener('toggle', () => { drawPeekSel(); loadPeek(); });
+// 大画面のプレビュー（screen.html をそのまま小さく）
+function loadLive() {
+  const fr = $('#liveFrame'); const src = withParams('screen.html');
+  if (fr.dataset.src !== src) { fr.dataset.src = src; fr.src = src; }
+}
+// スマホの画面は 390px 幅で描いて、枠に合わせて縮める
+const peekFit = () => { const w = $('#peekWrap'); if (w) w.style.setProperty('--k', String(w.clientWidth / 390)); };
+new ResizeObserver(peekFit).observe($('#peekWrap'));
 $('#peekPid').addEventListener('change', (e) => { localStorage.setItem('peekPid', e.target.value); loadPeek(); });
 $('#peekReload').addEventListener('click', () => { const fr = $('#peekFrame'); fr.dataset.src = ''; loadPeek(); });
 db.sub('roster', () => setTimeout(drawPeekSel, 0));
@@ -1410,21 +1420,26 @@ function watchBaba() {
 const babaPids = () => rosterList(S.roster).filter((r) => S.claims?.[r.pid] && !r.noBaba).map((r) => r.pid);
 // 別進行：選んだ人だけで遊ぶ（ほかの人は今のモードのまま）。sep のテーブルに座っている人のスマホはババ抜きを優先して出す
 const babaPicked = () => babaPids().filter((p) => S.game?.babaOpt?.pick?.[p]);
-// ---- 大画面：何を大きく映すか・隅の小さい表示の位置・司会の端末で大きく見る ----
+// ---- 大画面：出すものを司会が選ぶ（モードには連動しない）。2〜4個は分割 ----
+const PANEL_NAMES = { lobby: 'ロビー（QR）', quiz: 'クイズ', bingo: 'ビンゴ', photos: '写真', vote: '投票', ranking: 'ランキング', baba: 'ババ抜き', dfg: '大富豪' };
+const scrShow = () => { const L = arr(S.game?.screen?.show).filter((x) => PANEL_NAMES[x]); return L.length ? L : ['lobby']; };
 function screenPanel() {
-  const g = S.game || {}; const sc = g.screen || {};
-  const focus = (sc.focus === 'baba' && g.baba?.tables) || (sc.focus === 'dfg' && g.dfg?.tables) ? sc.focus : 'main';
-  const pos = sc.pos || 'br';
-  const fs = [['main', 'いつもの進行'], ...(g.baba?.tables && g.mode !== 'baba' ? [['baba', 'ババ抜き']] : []), ...(g.dfg?.tables && g.mode !== 'dfg' ? [['dfg', '大富豪']] : [])];
+  const g = S.game || {}; const sc = g.screen || {}; const follow = !!sc.follow;
+  const L = follow ? [g.mode || 'lobby'] : scrShow(); const pos = sc.pos || 'br';
   const ps = [['br', '右下'], ['bl', '左下'], ['tr', '右上'], ['tl', '左上'], ['off', '出さない']];
-  return `<div class="row wrap gap"><button class="btn sm primary" data-act="scr-view">大画面をこの端末で見る</button></div>
-    ${fs.length > 1 ? `<p class="muted">大きく映すもの</p><div class="seg">${fs.map(([k, l]) => `<button class="btn sm ${focus === k ? 'on' : ''}" data-act="scr-focus" data-f="${k}">${l}</button>`).join('')}</div>` : ''}
-    <p class="muted">別進行のゲームの小さい表示（どこで誰が何してるか）</p><div class="seg">${ps.map(([k, l]) => `<button class="btn sm ${pos === k ? 'on' : ''}" data-act="scr-pos" data-p="${k}">${l}</button>`).join('')}</div>
-    <p class="hint">クイズなどを大きく映している間、別進行のババ抜き・大富豪は隅に小さく出る。カードゲームを大きく映すと、隅にはみんなの進行が出る。</p>`;
+  const m = g.mode || 'lobby';
+  const miss = !follow && !L.includes(m) ? `<div class="scr-miss"><span>いまのモード「${PANEL_NAMES[m]}」は大画面に出てへん</span><button class="btn sm primary" data-act="scr-only" data-p="${m}">これだけ出す</button><button class="btn sm" data-act="scr-add" data-p="${m}" ${L.length >= 4 ? 'disabled' : ''}>追加して分割</button></div>` : '';
+  return `${miss}<p class="muted">大画面に出すもの（タップした順に並ぶ・4つまで）</p>
+    <div class="seg">${Object.entries(PANEL_NAMES).map(([k, l]) => { const i = L.indexOf(k); return `<button class="btn sm ${i >= 0 ? 'on' : ''}" data-act="scr-toggle" data-p="${k}" ${follow ? 'disabled' : ''}>${i >= 0 && L.length > 1 ? `${i + 1}. ` : ''}${l}</button>`; }).join('')}</div>
+    <div class="scr-map n${L.length}">${L.map((k, i) => `<span class="c${i}">${PANEL_NAMES[k]}</span>`).join('')}</div>
+    <label class="chk"><input type="checkbox" id="scrFollow" ${follow ? 'checked' : ''}> 司会のモードに合わせて自動で切り替える</label>
+    <p class="muted">大画面に出していない別進行のババ抜き・大富豪の小さい表示</p><div class="seg">${ps.map(([k, l]) => `<button class="btn sm ${pos === k ? 'on' : ''}" data-act="scr-pos" data-p="${k}">${l}</button>`).join('')}</div>
+    <p class="hint">2つなら左右、3つなら上に2つ・下に1つ、4つなら4分割。モードを切り替えても大画面はそのまま（スマホだけ切り替わる）。</p>`;
 }
+document.addEventListener('change', (e) => { if (e.target.id === 'scrFollow') db.set('game/screen/follow', e.target.checked || null); });
 function openScreen(focus) {
   const q = new URLSearchParams(location.search); const f = q.get('fake');
-  const ps = new URLSearchParams(); if (f) ps.set('fake', f); if (focus) { ps.set('focus', focus); ps.set('solo', '1'); }
+  const ps = new URLSearchParams(); if (f) ps.set('fake', f); if (focus) ps.set('panel', focus);
   const src = `screen.html${ps.size ? `?${ps}` : ''}`;
   $('#scrTitle').textContent = focus === 'baba' ? 'ババ抜きのテーブル' : focus === 'dfg' ? '大富豪のテーブル' : '大画面（いま映っているもの）';
   const fr = $('#scrFrame'); if (fr.getAttribute('src') !== src) fr.src = src;
@@ -1437,12 +1452,12 @@ function babaPanel(inSide) {
   const b = S.game?.baba; const size = babaSize(); const all = babaPids(); const pick = babaPicked();
   const opts = `<div class="row wrap gap"><span>1テーブル</span>${[0, 3, 4, 5, 6, 8].map((s) => `<button class="btn sm ${size === s ? 'on' : ''}" data-act="baba-size" data-s="${s}">${s ? `${s}人` : '全員で1つ'}</button>`).join('')}</div>
     <label class="chk"><input type="checkbox" id="babaAuto" ${S.game?.babaOpt?.auto === false ? '' : 'checked'}> 30秒たっても引かない人は自動で引く</label>
-    <details class="bb-pickppl" ${pick.length ? 'open' : ''}><summary>別進行で遊ぶ人を選ぶ（${pick.length}人）</summary>
+    <details class="bb-pickppl" ${pick.length ? 'open' : ''}><summary>一部の人だけで遊ぶ（別進行）— 選んだ人 ${pick.length}人</summary><p class="hint">ここで選んだ人のスマホだけがカードゲームになる。選ばれてない人のスマホは、そのままクイズやビンゴを続けられる（2つのゲームを同時に進められる）。全員で遊ぶなら選ばずに「全員で始める」。</p>
       <div class="chips">${all.map((p) => `<button class="chip ${S.game?.babaOpt?.pick?.[p] ? 'on' : ''}" data-act="baba-pick" data-pid="${p}">${esc(nameOf(p))}</button>`).join('')}</div>
-      <div class="row wrap gap"><button class="btn sm ghost" data-act="baba-pick-clear">選び直す</button></div></details>
+      <div class="row wrap gap"><button class="btn sm ghost" data-act="baba-pick-clear">選んだ人を全部外す</button></div></details>
     ${seatPanel(all)}
     <div class="row wrap gap"><button class="btn primary" data-act="baba-deal" ${all.length >= 2 ? '' : 'disabled'}>全員（${all.length}人）で始める</button><button class="btn" data-act="baba-deal" data-sep="1" ${pick.length >= 2 ? '' : 'disabled'}>選んだ${pick.length}人だけ別進行で始める</button></div>
-    <p class="hint">「全員で」は全員の画面と大画面がババ抜きに切り替わる。「別進行」は選んだ人のスマホだけがババ抜きになって、ほかの人はクイズなどをそのまま続けられる（大画面と司会のモードは変わらない）。</p>`;
+    <p class="hint">「全員で」はログイン中の全員のスマホがババ抜きになる。「別進行」は選んだ人のスマホだけ。大画面に映すかどうかは右の「大画面」で選ぶ。</p>`;
   if (!b?.tables) return `<div class="card"><h2>ババ抜き</h2><p class="hint">テーブルに分けて配る。各自のスマホに手札が出て、自分の番に隣の人のカードをタップして引く。同じ数字の2枚は自動で捨てる。人数が多いとトランプを何組か混ぜる。</p>${opts}</div>`;
   const ts = Object.entries(b.tables).sort((x, y) => x[0].localeCompare(y[0], 'en', { numeric: true }));
   const rows = ts.map(([tk, t], ti) => {
@@ -1567,9 +1582,9 @@ function dfgPanel(inSide) {
   const g = S.game?.dfg; const size = dfgSize(); const all = babaPids(); const pick = dfgPicked();
   const opts = `<div class="row wrap gap"><span>1テーブル</span>${[3, 4, 5, 6].map((s) => `<button class="btn sm ${size === s ? 'on' : ''}" data-act="dfg-size" data-s="${s}">${s}人</button>`).join('')}<span class="muted">${all.length}人 → ${splitCount(all.length, size)}テーブル</span></div>
     <label class="chk"><input type="checkbox" id="dfgAuto" ${S.game?.dfgOpt?.auto === false ? '' : 'checked'}> 45秒たっても出さない人は自動でパス</label>
-    <details class="bb-pickppl" ${pick.length ? 'open' : ''}><summary>別進行で遊ぶ人を選ぶ（${pick.length}人）</summary>
+    <details class="bb-pickppl" ${pick.length ? 'open' : ''}><summary>一部の人だけで遊ぶ（別進行）— 選んだ人 ${pick.length}人</summary><p class="hint">ここで選んだ人のスマホだけがカードゲームになる。選ばれてない人のスマホは、そのままクイズやビンゴを続けられる（2つのゲームを同時に進められる）。全員で遊ぶなら選ばずに「全員で始める」。</p>
       <div class="chips">${all.map((p) => `<button class="chip ${S.game?.dfgOpt?.pick?.[p] ? 'on' : ''}" data-act="dfg-pick" data-pid="${p}">${esc(nameOf(p))}</button>`).join('')}</div>
-      <div class="row wrap gap"><button class="btn sm ghost" data-act="dfg-pick-clear">選び直す</button></div></details>
+      <div class="row wrap gap"><button class="btn sm ghost" data-act="dfg-pick-clear">選んだ人を全部外す</button></div></details>
     ${seatPanel(all)}
     <div class="row wrap gap"><button class="btn primary" data-act="dfg-deal" ${all.length >= 2 ? '' : 'disabled'}>全員（${all.length}人）で始める</button><button class="btn" data-act="dfg-deal" data-sep="1" ${pick.length >= 2 ? '' : 'disabled'}>選んだ${pick.length}人だけ別進行で始める</button></div>
     <p class="hint">ルール：3が一番弱く2が一番強い、ジョーカーは何にでもなる（1枚ならスペードの3で返せる）。8切り・革命（4枚以上）・階段（同じマーク3枚以上の連番）あり。2回目からは前の順位でカードを交換（大貧民→大富豪に強い2枚、大富豪→大貧民に弱い2枚、貧民と富豪は1枚）。</p>`;

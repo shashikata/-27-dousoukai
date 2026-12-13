@@ -1,9 +1,9 @@
 // 大画面（プロジェクター用）。読むだけで、何も書き込まない。
-import { initDB } from './db.js?v=mxlc5blz';
-import { $, esc, arr, bingoLetter, keepAwake, normalizeAnswer } from './common.js?v=mxlc5blz';
-import { SHAPES, TYPE_SHORT, connBanner, minhayaShown, startTicker, view, ranking, rosterList, visibleDrawn, pageURL, choiceHTML, dispName, stateKey, drawTimer, drawEnd, teamScores, TEAM_COLORS, qimgLoader } from './ui.js?v=mxlc5blz';
-import { TITLES } from './dfg.js?v=mxlc5blz';
-import { cardHTML } from './baba.js?v=mxlc5blz';
+import { initDB } from './db.js?v=mxlci28z';
+import { $, esc, arr, bingoLetter, keepAwake, normalizeAnswer } from './common.js?v=mxlci28z';
+import { SHAPES, TYPE_SHORT, connBanner, minhayaShown, startTicker, view, ranking, rosterList, visibleDrawn, pageURL, choiceHTML, dispName, stateKey, drawTimer, drawEnd, teamScores, TEAM_COLORS, qimgLoader } from './ui.js?v=mxlci28z';
+import { TITLES } from './dfg.js?v=mxlci28z';
+import { cardHTML } from './baba.js?v=mxlci28z';
 
 const S = { roster: undefined, claims: undefined, game: undefined, settings: undefined, scores: undefined, bingo: undefined };
 const stage = $('#stage');
@@ -18,14 +18,15 @@ try {
 connBanner(db);
 keepAwake();
 for (const k of Object.keys(S)) db.sub(k, (v) => { S[k] = v; if (k === 'game') { onAward(); onFlash(); } render(); });
-startTicker(db, (now) => { tick(now); drawTimer($('#tmr'), S.game?.timer, now); drawEnd($('#endc'), S.settings, now); timerSound(now); render(); });
+startTicker(db, (now) => { tick(now); if (!CHILD) { drawTimer($('#tmr'), S.game?.timer, now); drawEnd($('#endc'), S.settings, now); timerSound(now); } render(); });
 
-$('#fs').onclick = () => { document.documentElement.requestFullscreen?.(); };
+if ($('#fs')) $('#fs').onclick = () => { document.documentElement.requestFullscreen?.(); };
 
 // ---- 効果音（WebAudioで合成。最初にどこかをクリックすると鳴るようになる） ----
 let ac = null;
 document.addEventListener('pointerdown', () => { try { ac ??= new AudioContext(); ac.resume(); } catch { /* 非対応 */ } });
 function tone(freq, dur, { type = 'sine', vol = 0.18, at = 0, slide } = {}) {
+  if (CHILD) { try { window.parent.__tone?.(freq, dur, { type, vol, at, slide }); } catch { /* 別オリジン */ } return; }
   if (!ac || ac.state !== 'running') return;
   const t0 = ac.currentTime + at; const o = ac.createOscillator(); const g = ac.createGain();
   o.type = type; o.frequency.setValueAtTime(freq, t0); if (slide) o.frequency.exponentialRampToValueAtTime(slide, t0 + dur);
@@ -44,43 +45,56 @@ function timerSound(now) {
   const t = S.game?.timer;
   if (t?.end && now >= t.end && now < t.end + 1500 && timerRang !== t.end) { timerRang = t.end; SFX.end(); }
 }
-document.addEventListener('fullscreenchange', () => { $('#fs').hidden = !!document.fullscreenElement; });
+document.addEventListener('fullscreenchange', () => { if ($('#fs')) $('#fs').hidden = !!document.fullscreenElement; });
 
 const nameOf = (pid) => dispName(S.roster?.[pid]);
 let qr = null;
 const joinURL = pageURL('index.html');
 import('../vendor/lib.js').then((L) => L.qrToDataURL(joinURL, { margin: 1, width: 600, errorCorrectionLevel: 'M' })).then((u) => { qr = u; show.reset(); render(); });
 
+// ---- 大画面に出すもの：司会が game/screen/show で選んだもの（モードには連動しない）。2〜4個は分割 ----
+const QS = new URLSearchParams(location.search);
+const CHILD = QS.get('panel'); // 分割の1マス（iframe）として開かれた
+const SOLO = QS.get('solo') === '1' || !!CHILD;
+const FOLLOW = QS.get('follow') === '1'; // テスト用：モードに合わせる
+export const PANELS = ['lobby', 'quiz', 'bingo', 'photos', 'vote', 'ranking', 'baba', 'dfg'];
+function panelsOf(g) {
+  if (CHILD) return [CHILD];
+  if (FOLLOW || g.screen?.follow) return [g.mode || 'lobby'];
+  const L = arr(g.screen?.show).filter((x) => PANELS.includes(x)).slice(0, 4);
+  return L.length ? L : ['lobby'];
+}
+let curPanel = 'lobby';
+if (CHILD) { document.body.classList.add('child'); for (const id of ['#tmr', '#endc', '#mini']) $(id).remove(); document.querySelector('.s-btns').remove(); }
+// 分割のときは各マスの音を親の AudioContext で鳴らす（iframe はクリックを受けないので）
+window.__tone = (...a) => tone(...a);
+
 function render() {
   if (Object.values(S).some((v) => v === undefined)) return;
   document.title = `大画面 | ${S.settings?.title || '同窓会ゲーム'}`;
-  stage.dataset.state = stateKey(S.game);
   const g = S.game || {};
-  const focus = focusOf(g);
-  drawQimg(focus === 'main' ? g : {}); drawTeamBar(g); drawMini(g, focus);
-  if (focus === 'baba') return renderBaba(g.baba);
-  if (focus === 'dfg') return renderDfg(g.dfg);
-  if (g.mode === 'quiz' && g.q) return renderQuiz(g.q);
-  if (g.mode === 'vote') return renderVote(g.vote || {});
-  if (g.mode === 'bingo') return renderBingo();
-  if (g.mode === 'baba') return renderBaba(g.baba || {});
-  if (g.mode === 'dfg') return renderDfg(g.dfg || {});
-  if (g.mode === 'ranking') return renderRanking(g);
-  if (g.mode === 'photos') return renderPhotos(g.photo);
+  const ps = panelsOf(g);
+  stage.dataset.state = ps.length === 1 && ps[0] === (g.mode || 'lobby') ? stateKey(g) : `show:${ps.join('+')}`;
+  if (!CHILD) drawMini(g, ps);
+  if (ps.length > 1) {
+    curPanel = null; drawQimg({}); $('#teamBar').hidden = true;
+    const f = QS.get('fake');
+    return show(`multi:${ps.join('+')}`, () => `<div class="s-multi n${ps.length}">${ps.map((p, i) => `<div class="s-cell c${i}"><iframe title="${p}" src="screen.html?panel=${p}${f ? `&fake=${encodeURIComponent(f)}` : ''}"></iframe></div>`).join('')}</div>`);
+  }
+  const p = ps[0]; curPanel = p;
+  drawQimg(p === 'quiz' ? g : {}); drawTeamBar(g, p);
+  if (p === 'quiz') return g.q ? renderQuiz(g.q) : show('quiz-idle', '<div class="s-center"><p class="s-big">クイズ</p><p class="s-sub">まもなく始まります</p></div>');
+  if (p === 'vote') return renderVote(g.vote || {});
+  if (p === 'bingo') return renderBingo();
+  if (p === 'baba') return renderBaba(g.baba || {});
+  if (p === 'dfg') return renderDfg(g.dfg || {});
+  if (p === 'ranking') return renderRanking(g);
+  if (p === 'photos') return renderPhotos(g.photo);
   return renderLobby();
 }
 
-// ---- 大きく映すもの（司会が game/screen/focus で選ぶ。?focus= で上書き）と、隅の小さい表示 ----
-const QS = new URLSearchParams(location.search);
-const SOLO = QS.get('solo') === '1';
-function focusOf(g) {
-  const f = QS.get('focus') || g.screen?.focus || 'main';
-  if (f === 'baba' && g.baba?.tables) return 'baba';
-  if (f === 'dfg' && g.dfg?.tables) return 'dfg';
-  return 'main';
-}
-const mini = $('#mini'); const showMini = view(mini);
-const MODE_NAME = { lobby: 'ロビー', quiz: 'クイズ', bingo: 'ビンゴ', photos: '写真', vote: '投票', ranking: 'ランキング', baba: 'ババ抜き', dfg: '大富豪' };
+// ---- 隅の小さい表示：大画面に出していない別進行のババ抜き・大富豪 ----
+const mini = $('#mini'); const showMini = mini ? view(mini) : null;
 function miniTables(kind, x) {
   const ts = Object.entries(x.tables).sort((a, b) => a[0].localeCompare(b[0], 'en', { numeric: true }));
   return ts.map(([, t], ti) => {
@@ -99,20 +113,13 @@ function miniTables(kind, x) {
     return `<div class="mn-t ${t.turn ? '' : 'done'}"><div class="mn-th"><b>${ts.length > 1 ? `テーブル${ti + 1}` : 'テーブル'}</b><span>${sub}</span></div><div class="mn-ps">${ppl}</div></div>`;
   }).join('');
 }
-function mainSummary(g) {
-  const m = g.mode || 'lobby'; let sub = '';
-  if (m === 'quiz' && g.q) { const ph = { ready: 'まもなく出題', open: '回答中', closed: '締め切り', judging: '判定中', reveal: '正解発表' }[g.q.phase] || ''; sub = `第${g.q.index + 1}問・${TYPE_SHORT[g.q.type] || ''}・${ph}`; }
-  else if (m === 'bingo') { const { list } = visibleDrawn(S.bingo || {}, db.now()); const last = list[list.length - 1]; sub = `${list.length}個目${last ? `　最新 ${bingoLetter(last)}-${last}` : ''}`; }
-  else if (m === 'vote') sub = esc(g.vote?.title || '');
-  return `<div class="mn-g"><div class="mn-h"><b>${MODE_NAME[m] || ''}</b><span>みんなの進行</span></div>${sub ? `<p class="mn-sub">${sub}</p>` : ''}</div>`;
-}
-function drawMini(g, focus) {
+function drawMini(g, ps) {
+  if (!mini) return;
   const pos = g.screen?.pos || 'br';
   const items = [];
-  if (focus !== 'main') items.push(mainSummary(g));
   for (const kind of ['baba', 'dfg']) {
     const x = g[kind];
-    if (!x?.tables || focus === kind || (focus === 'main' && g.mode === kind)) continue;
+    if (!x?.tables || ps.includes(kind)) continue;
     const first = Object.values(x.tables)[0];
     items.push(`<div class="mn-g"><div class="mn-h"><b>${kind === 'baba' ? 'ババ抜き' : '大富豪'}</b><span>${x.sep ? '別進行' : ''}${kind === 'dfg' && first?.round > 1 ? `　${first.round}回目` : ''}</span></div>${miniTables(kind, x)}</div>`);
   }
@@ -211,7 +218,7 @@ function sFly(from, to, face, delay = 0) {
 const qimg = qimgLoader(db, () => render());
 function drawQimg(g) {
   const el = $('#qimg'); const q = g.q;
-  const src = g.mode === 'quiz' && q?.img && q.phase !== 'ready' ? qimg(q.qid) : null;
+  const src = q?.img && q.phase !== 'ready' ? qimg(q.qid) : null;
   document.body.classList.toggle('withimg', !!src);
   if (!src) { if (!el.hidden) el.hidden = true; return; }
   if (el.getAttribute('src') !== src) el.src = src;
@@ -264,9 +271,9 @@ function renderPhotos(ph) {
 }
 
 // チーム戦のとき：上にチームの点数（クイズ・ビンゴ中）
-function drawTeamBar(g) {
+function drawTeamBar(g, p) {
   const el = $('#teamBar'); const ts = teamScores(g.teams, S.scores);
-  const on = ts.length && ['quiz', 'bingo', 'vote'].includes(g.mode);
+  const on = ts.length && ['quiz', 'bingo', 'vote'].includes(p);
   if (!on) { if (!el.hidden) el.hidden = true; return; }
   const html = [...ts].sort((a, b) => a.i - b.i).map((t) => `<span class="tb" style="--tc:${t.color}"><span class="tdot"></span>${esc(t.name)}<b>${t.score}</b></span>`).join('');
   if (el.dataset.h !== html) { el.dataset.h = html; el.innerHTML = html; }
@@ -427,6 +434,7 @@ function onFlash() {
   if (lastFlash === undefined) { lastFlash = f?.at ?? null; return; }
   if (!f?.at || f.at === lastFlash) return;
   lastFlash = f.at;
+  if (curPanel !== 'quiz') return;
   if (db.now() - f.at > 3000) return;
   const el = $('#flash');
   el.className = ''; void el.offsetWidth;
@@ -443,6 +451,7 @@ function onAward() {
   if (lastAward === undefined) { lastAward = a?.key ?? null; return; }
   if (!a?.key || a.key === lastAward) return;
   lastAward = a.key;
+  if (CHILD) return;
   const el = $('#overlay');
   el.innerHTML = `<div class="s-award pop"><p class="pts">${a.pts > 0 ? '+' : ''}${a.pts}点</p>${a.note ? `<p class="note">${esc(a.note)}</p>` : ''}
     <div class="names">${Object.keys(a.pids || {}).map((p) => `<span>${esc(nameOf(p))}</span>`).join('')}</div></div>`;
@@ -452,7 +461,7 @@ function onAward() {
 
 function tick(now) {
   const q = S.game?.q;
-  if (S.game?.mode === 'quiz' && q?.type === 'minhaya') {
+  if (curPanel === 'quiz' && q?.type === 'minhaya') {
     const t = (q.text || '').slice(0, minhayaShown(q, now));
     for (const el of document.querySelectorAll('[data-minhaya]')) if (el.textContent !== t) el.textContent = t;
     const ci = document.querySelector('[data-countin]');

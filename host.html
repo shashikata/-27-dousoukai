@@ -16,7 +16,7 @@ setTimeout(() => {
   el.innerHTML = '<p>つながりません</p><p style="font-size:.6em;opacity:.7">電波を確認して、読み込み直してね。' + (window.__loadErr ? '<br><small>' + window.__loadErr.replace(/[<>&]/g, '') + '</small>' : '') + '</p><button class="btn primary" onclick="location.reload()">読み込み直す</button>';
 }, 12000);
 </script>
-<link rel="stylesheet" href="css/style.css?v=mxlc5blz">
+<link rel="stylesheet" href="css/style.css?v=mxlci28z">
 </head>
 <body class="host">
 <header class="topbar">
@@ -39,17 +39,20 @@ setTimeout(() => {
    <div class="modebar" id="modebar"></div>
    <div id="runPanel"></div>
   </div>
-  <div class="card status" id="statusPanel"></div>
+  <div class="run-mid">
+   <div class="card status" id="statusPanel"></div>
+   <div class="card live-box">
+     <div class="row between live-h"><b>いまの画面</b><span class="row gap"><select id="peekPid" aria-label="誰の画面を見るか"></select><button class="btn sm" type="button" id="peekReload">更新</button><button class="btn sm" type="button" data-act="scr-view">大画面を大きく</button></span></div>
+     <div class="live-row">
+       <figure class="live-scr"><div class="live-scr-in"><iframe id="liveFrame" title="大画面"></iframe></div><figcaption>大画面</figcaption></figure>
+       <figure class="live-phone"><div class="peek-wrap" id="peekWrap"><iframe id="peekFrame" title="参加者の画面"></iframe></div><figcaption>参加者のスマホ（見るだけ）</figcaption></figure>
+     </div>
+   </div>
+  </div>
   <div class="run-side">
    <details class="card scr-ctl" id="screenBox" open>
      <summary>大画面</summary>
      <div id="screenPanel"></div>
-   </details>
-   <details class="card" id="peekBox">
-     <summary>参加者の画面を見る</summary>
-     <div class="row gap peek-bar"><select id="peekPid" aria-label="誰の画面を見るか"></select><button class="btn sm" type="button" id="peekReload">更新</button></div>
-     <div class="peek-wrap"><iframe id="peekFrame" title="参加者の画面" loading="lazy"></iframe></div>
-     <p class="hint">その人のスマホと同じ表示（見るだけ。ビンゴのマークや入力中の文字はその人のスマホにしかない）</p>
    </details>
    <details class="card wide-open" id="dfgBox" open hidden>
      <summary>別進行の大富豪</summary>
@@ -183,7 +186,7 @@ setTimeout(() => {
   </form>
 </dialog>
 
-<script type="module" src="js/host.js?v=mxlc5blz"></script>
+<script type="module" src="js/host.js?v=mxlci28z"></script>
 <div id="scrModal" class="scr-modal" hidden><div class="scr-bar"><b id="scrTitle">大画面</b><button class="btn sm" type="button" id="scrFs">全画面</button><button class="btn sm" type="button" id="scrClose">閉じる</button></div><div class="scr-fit"><iframe id="scrFrame" title="大画面"></iframe></div></div>
 </body>
 </html>
