@@ -1407,7 +1407,7 @@ const babaPids = () => rosterList(S.roster).filter((r) => S.claims?.[r.pid] && !
 const babaPicked = () => babaPids().filter((p) => S.game?.babaOpt?.pick?.[p]);
 function babaPanel(inSide) {
   const b = S.game?.baba; const size = babaSize(); const all = babaPids(); const pick = babaPicked();
-  const opts = `<div class="row wrap gap"><span>1テーブル</span>${[0, 4, 5, 6, 8].map((s) => `<button class="btn sm ${size === s ? 'on' : ''}" data-act="baba-size" data-s="${s}">${s ? `${s}人` : '全員で1つ'}</button>`).join('')}</div>
+  const opts = `<div class="row wrap gap"><span>1テーブル</span>${[0, 3, 4, 5, 6, 8].map((s) => `<button class="btn sm ${size === s ? 'on' : ''}" data-act="baba-size" data-s="${s}">${s ? `${s}人` : '全員で1つ'}</button>`).join('')}</div>
     <label class="chk"><input type="checkbox" id="babaAuto" ${S.game?.babaOpt?.auto === false ? '' : 'checked'}> 30秒たっても引かない人は自動で引く</label>
     <details class="bb-pickppl" ${pick.length ? 'open' : ''}><summary>別進行で遊ぶ人を選ぶ（${pick.length}人）</summary>
       <div class="chips">${all.map((p) => `<button class="chip ${S.game?.babaOpt?.pick?.[p] ? 'on' : ''}" data-act="baba-pick" data-pid="${p}">${esc(nameOf(p))}</button>`).join('')}</div>
