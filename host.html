@@ -16,7 +16,7 @@ setTimeout(() => {
   el.innerHTML = '<p>つながりません</p><p style="font-size:.6em;opacity:.7">電波を確認して、読み込み直してね。' + (window.__loadErr ? '<br><small>' + window.__loadErr.replace(/[<>&]/g, '') + '</small>' : '') + '</p><button class="btn primary" onclick="location.reload()">読み込み直す</button>';
 }, 12000);
 </script>
-<link rel="stylesheet" href="css/style.css?v=mxl69j9u">
+<link rel="stylesheet" href="css/style.css?v=mxl6ww4z">
 </head>
 <body class="host">
 <header class="topbar">
@@ -41,6 +41,12 @@ setTimeout(() => {
   </div>
   <div class="card status" id="statusPanel"></div>
   <div class="run-side">
+   <details class="card" id="peekBox">
+     <summary>参加者の画面を見る</summary>
+     <div class="row gap peek-bar"><select id="peekPid" aria-label="誰の画面を見るか"></select><button class="btn sm" type="button" id="peekReload">更新</button></div>
+     <div class="peek-wrap"><iframe id="peekFrame" title="参加者の画面" loading="lazy"></iframe></div>
+     <p class="hint">その人のスマホと同じ表示（見るだけ。ビンゴのマークや入力中の文字はその人のスマホにしかない）</p>
+   </details>
    <details class="card wide-open" id="awardBox">
      <summary>ポイント付与（いつでも）</summary>
      <div id="awardPanel"></div>
@@ -67,14 +73,14 @@ setTimeout(() => {
 
 <section id="tab-qbank" class="tab" hidden>
   <div class="card">
-    <div class="row between"><h2>問題一覧</h2><button class="btn primary" data-act="q-new">＋ 問題を追加</button></div>
+    <div class="row between"><h2>問題一覧</h2><div class="row gap"><button class="btn" data-act="q-samples">例題を追加</button><button class="btn primary" data-act="q-new">＋ 問題を追加</button></div></div>
     <div id="qList"></div>
   </div>
   <details class="card">
     <summary>スプレッドシートから一括登録（TSV）</summary>
     <p class="hint">スプレッドシートで下の列順に作って、範囲をコピーしてそのまま貼り付け。1行目が「形式」なら見出しとして飛ばす。<br>
     <code>形式 / 問題文 / 選択肢1 / 選択肢2 / 選択肢3 / 選択肢4 / 正解 / 制限秒 / 配点</code><br>
-    形式は「4択・早押し・自由記述・多数派・みんはや・リレー・ポイント」。正解は4択なら番号(1〜4)か選択肢の文字、ほかは「／」区切りで複数OK（例: <code>富士山／ふじさん</code>）。</p>
+    形式は「4択・早押し・自由記述・多数派・みんはや・リレー・ヒント当て・ポイント」。正解は4択なら番号(1〜4)か選択肢の文字、ほかは「／」区切りで複数OK（例: <code>富士山／ふじさん</code>）。</p>
     <textarea id="tsvIn" rows="6" placeholder="ここに貼り付け"></textarea>
     <label class="chk"><input type="checkbox" id="tsvReplace"> 今の問題を全部消して置き換える</label>
     <button class="btn" data-act="tsv-import">取り込む</button>
@@ -149,9 +155,9 @@ setTimeout(() => {
       <div class="field">選択肢<span class="hint">（2〜4個。空欄は使わない）</span></div>
       <div class="choiceEdit" id="choiceEdit"></div>
     </div>
-    <label class="field" data-for="buzzer free minhaya relay">正解（「／」区切り。リレーは答えの候補を全部。例: 富士山／ふじさん）<input name="accept" autocomplete="off"></label>
+    <label class="field" data-for="buzzer free minhaya relay hint">正解（「／」区切り。リレーは答えの候補を全部。ヒント当てはお題を1つ。例: 富士山／ふじさん）<input name="accept" autocomplete="off"></label>
     <div class="row wrap">
-      <label class="field small" data-for="choice majority free relay">制限時間(秒)<input name="limit" type="number" min="5" max="300"></label>
+      <label class="field small" data-for="choice majority free relay hint">制限時間(秒)<input name="limit" type="number" min="5" max="300"></label>
       <label class="field small">配点<input name="points" type="number" min="0" max="10000"></label>
       <label class="field small" data-for="buzzer minhaya">誤答の減点<input name="penalty" type="number" min="0" max="10000"></label>
       <label class="field small" data-for="minhaya">表示速度(文字/秒)<input name="cps" type="number" min="1" max="30"></label>
@@ -165,6 +171,6 @@ setTimeout(() => {
   </form>
 </dialog>
 
-<script type="module" src="js/host.js?v=mxl69j9u"></script>
+<script type="module" src="js/host.js?v=mxl6ww4z"></script>
 </body>
 </html>
