@@ -1,7 +1,7 @@
 // 大画面（プロジェクター用）。読むだけで、何も書き込まない。
 import { initDB } from './db.js?v=mxlpz23x';
 import { $, esc, arr, bingoLetter, keepAwake, normalizeAnswer } from './common.js?v=mxlpz23x';
-import { SHAPES, TYPE_SHORT, connBanner, minhayaShown, startTicker, view, ranking, rosterList, visibleDrawn, pageURL, choiceHTML, dispName, stateKey, drawTimer, drawEnd, teamScores, TEAM_COLORS, qimgLoader , barAttrs, secAttrs, qTimerSource } from './ui.js?v=mxlpz23x';
+import { SCR_LAYOUTS, scrLayout, SCR_AREAS, SHAPES, TYPE_SHORT, connBanner, minhayaShown, startTicker, view, ranking, rosterList, visibleDrawn, pageURL, choiceHTML, dispName, stateKey, drawTimer, drawEnd, teamScores, TEAM_COLORS, qimgLoader , barAttrs, secAttrs, qTimerSource } from './ui.js?v=mxlpz23x';
 qTimerSource(() => S.game?.q);
 import { TITLES } from './dfg.js?v=mxlpz23x';
 import { cardHTML } from './baba.js?v=mxlpz23x';
@@ -80,7 +80,10 @@ function render() {
   if (ps.length > 1) {
     curPanel = null; drawQimg({}); $('#teamBar').hidden = true;
     const f = QS.get('fake');
-    return show(`multi:${ps.join('+')}`, () => `<div class="s-multi n${ps.length}">${ps.map((p, i) => `<div class="s-cell c${i}"><iframe title="${p}" src="screen.html?panel=${p}${f ? `&fake=${encodeURIComponent(f)}` : ''}"></iframe></div>`).join('')}</div>`);
+    show(`multi:${ps.join('+')}`, () => `<div class="s-multi n${ps.length}">${ps.map((p, i) => `<div class="s-cell c${i}" style="grid-area:${SCR_AREAS[i]}"><iframe title="${p}" src="screen.html?panel=${p}${f ? `&fake=${encodeURIComponent(f)}` : ''}"></iframe></div>`).join('')}</div>`);
+    const mx = stage.querySelector('.s-multi'); const lay = scrLayout(ps.length, g.screen?.layout?.[ps.length], g.screen?.ratio?.[ps.length]);
+    if (mx && mx.getAttribute('style') !== lay.style) mx.setAttribute('style', lay.style); // 形を変えても iframe は読み込み直さない
+    return;
   }
   const p = ps[0]; curPanel = p;
   drawQimg(p === 'quiz' ? g : {}); drawTeamBar(g, p);
@@ -306,10 +309,10 @@ function renderLobby() {
 }
 
 function renderQuiz(q) {
-  const head = `<div class="s-qhead"><span class="s-qno">第${q.index + 1}問<small> / ${q.total}</small></span><span class="tag t-${q.type}">${TYPE_SHORT[q.type]}</span></div>`;
+  const head = `<div class="s-qhead"><span class="s-qno">${q.set ? `<small>${esc(q.set)}　</small>` : ''}第${q.index + 1}問<small> / ${q.total}</small></span><span class="tag t-${q.type}">${TYPE_SHORT[q.type]}</span></div>`;
   if (q.phase === 'ready') {
     const lineup = q.type === 'relay' && arr(q.order).length ? `<div class="s-relay ready">${arr(q.order).map((p, i) => `<div><span class="n">${i + 1}</span><b>${esc(nameOf(p))}</b></div>`).join('')}</div>` : '';
-    return show(`ready:${q.key}:${arr(q.order).join()}`, () => `<div class="s-center pop"><p class="s-qbig">第${q.index + 1}問</p><p class="s-sub"><span class="tag t-${q.type}">${TYPE_SHORT[q.type]}</span></p>${lineup}</div>`);
+    return show(`ready:${q.key}:${arr(q.order).join()}`, () => `<div class="s-center pop">${q.set ? `<p class="s-sub">${esc(q.set)}</p>` : ''}<p class="s-qbig">第${q.index + 1}問</p><p class="s-sub"><span class="tag t-${q.type}">${TYPE_SHORT[q.type]}</span></p>${lineup}</div>`);
   }
   const timer = q.deadline && q.phase === 'open' ? `<div class="s-timer"><b ${secAttrs(q)}></b><div class="bar"><i ${barAttrs(q)}></i></div></div>` : '';
   const sb = {}; if (S.game?.baba?.sep) for (const t of Object.values(S.game.baba.tables || {})) if (t.turn) for (const p of arr(t.seats)) sb[p] = 1;

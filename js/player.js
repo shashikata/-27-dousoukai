@@ -217,7 +217,7 @@ function renderNick(pid) {
 }
 
 function renderQuiz(pid, q) {
-  const head = `<div class="qhead"><span class="qno">第${q.index + 1}問</span><span class="tag t-${q.type}">${TYPE_SHORT[q.type]}</span></div>`;
+  const head = `<div class="qhead"><span class="qno">${q.set ? `${esc(q.set)}　` : ''}第${q.index + 1}問</span><span class="tag t-${q.type}">${TYPE_SHORT[q.type]}</span></div>`;
   const qtext = (cls = '') => (showQ() && q.text ? (q.type === 'buzzer' && q.readStart && q.phase === 'open' ? `<p class="qtext mh ${cls}"><span data-minhaya></span>${q.paused ? '' : '<i class="caret"></i>'}</p>` : `<p class="qtext ${cls}">${esc(q.text)}</p>`) : '');
   const mine = myAns(q.key);
   if (q.phase === 'ready') {

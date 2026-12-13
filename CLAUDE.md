@@ -53,7 +53,9 @@ secrets/{pid}: "0303"                パスワード（normPass 済み）。司�
 proofs/{uid}: "0303"                 ログイン時に本人が書く。司会のみ読める
 claims/{pid}: uid                    ログイン＝ update('', {proofs/uid: pw, claims/pid: uid}) を1回で書く。ルールが proofs と secrets の一致を確認。
                                      パスワードが合えば上書きできる（スマホを替えた人は再ログインで引き継ぎ）。本人は解除可、司会はいつでも変更可
-qbank/{qid}: { order, type, text, choices[], answer(番号), accept[](正解表記の候補), limit(秒), points, penalty }   司会のみ（ネタバレ防止）
+qbank/{qid}: { order, type, text, choices[], answer(番号), accept[](正解表記の候補), limit(秒), points, penalty, set: セット名 }   司会のみ（ネタバレ防止）
+memos/{id}: { title, body, at, files/{fid}: { name, type, size, at } }   運営メモ。司会のみ（js/memo.js）
+memoFiles/{fid}: dataURL（画像は長辺2400pxに縮小、ほかは7MBまでそのまま）   memoThumbs/{fid}: 画像の360pxサムネ。どちらも司会のみ
 game: 全員読み・司会書き
   mode: 'lobby' | 'quiz' | 'bingo' | 'photos' | 'vote' | 'ranking'
   driver: uid       自動進行（締切・みんはや）をする司会端末＝最後に操作した司会端末
@@ -83,7 +85,7 @@ dfgAct/{dk}/{pid}: { t: 'play'|'pass', cs[], at }   本人が自分の番（game
 game/dfg: { key, sep, tables/{tk}: { seats[], counts, turn, field[], by, passes/{pid}, out/{pid}: 順位, rev, round, n, turnAt, last: {by, t, cs, eight, rev, clear} }, turns/{pid} }   game/dfgOpt: { size, auto, pick/{pid} }
 game/assign/{pid}: 'quiz'|'bingo'|… その人のスマホに出す画面（司会が人を選んで「始める」で配信。未設定はロビー）。game/phoneFollow: true なら全員が game/mode に合わせる（テストはこれをオン）。スマホの画面は ui.js の phoneMode()。全員でババ抜き/大富豪を配ると座った人の assign も切り替わる
 game/q の tPause / tFull / barStart: クイズのタイマー一時停止（止めている間は deadline を6時間先にして残りを tPause に。再開で deadline = now + tPause、バーは barStart から）。残り表示は data-qt の要素を ticker が game/q から計算
-game/screen: { show: ['quiz','bingo',…], follow: bool, pos: 'br'|'bl'|'tr'|'tl'|'off' }   大画面に出すもの（司会が選ぶ。モードには連動しない。既定 lobby。1〜4個、2=左右・3=上2つ下1つ・4=4分割で、各マスは screen.html?panel=xx の iframe を16:9のまま収める）。follow=true ならモードに合わせる（テストは screen.html?follow=1）。pos は大画面に出していない別進行のゲームを出す隅（既定 右下）
+game/screen: { show: ['quiz','bingo',…], follow: bool, pos: 'br'|'bl'|'tr'|'tl'|'off', layout/{個数}: 分け方, ratio/{個数}: 0.25〜0.75 }   大画面に出すもの（司会が選ぶ。モードには連動しない。既定 lobby。1〜4個、2=左右・3=上2つ下1つ・4=4分割で、各マスは screen.html?panel=xx の iframe を16:9のまま収める）。follow=true ならモードに合わせる（テストは screen.html?follow=1）。pos は大画面に出していない別進行のゲームを出す隅（既定 右下）
 game/seatOrder: [pid…]   ババ抜き・大富豪の席順（司会が決める。空ならランダム）
 game/baba.sep / game/dfg.sep: true   別進行（選んだ人だけ。モードと大画面は変えない。座っている人のスマホはカードゲームを優先して出し、終わって20秒で元に戻る。クイズの人数から外す）
 hintWord/{rk}: "お題"                     ヒント当てのお題。司会と、game/q/key が一致・ready 以外・game/q/guesserUids/{uid} に入っていない人が読める
@@ -139,6 +141,10 @@ bingo: { seed, drawn{0..n}: 番号, winners/{pid}: 何番目の抽選で揃っ�
 - 司会の2つ目の進行パネル: モードの下に「もう1つ」のモード選択（この端末の localStorage `hostMode2`）。クイズとビンゴなどを同時に操作できる。自動進行（締切・みんはや・カードゲーム・投票）はモードに関係なく driver が回す
 - クイズのタイマーを止める/再開（4択・多数派・自由記述・リレー・ヒント当て）
 - 大画面は司会が選んだものを出す（モードとは連動しない）: 進行タブ右「大画面」で出すものをタップした順に最大4つ。2つは左右、3つは上2つ＋下1つ、4つは4分割。いまのモードが出ていなければ「これだけ出す／追加して分割」。出していない別進行のババ抜き・大富豪は隅に小さく（位置は右下/左下/右上/左上/出さない）
+- 大画面の配置: 分け方を選べる（2つ=左右/上下、3つ=上2下1/上1下2/左1右2/左2右1/横3、4つ=4分割/左1右3/上1下3/横4。ui.js の `SCR_LAYOUTS`/`scrLayout()`）。左の幅・上の高さはスライダーで25〜75%。司会画面の配置図で名前をドラッグすると場所を入れ替え
+- クイズのセット（分野）: `qbank/{qid}/set`。問題タブはセットごとに見出し（名前を変える）、チェックで選んで「このセットに」。進行で「出題するセット」を選ぶと `game/qset` に入り、第N問/全M問・次の問題はそのセットの中だけ（切り替えると game/q を消して第1問から）。game/q/set に名前が入り、大画面とスマホに「セットA 第1問」
+- 運営メモ: 司会のタブ「メモ」。文字は自動保存、画像・PDF・Excel などを添付（ボタン・ドロップ・貼り付け）。画像はその場で大きく、PDF は画面内で表示＋新しいタブ／保存
+- 司会の右列: 「大画面・ポイント付与・チーム戦・タイマー・回答履歴・点数調整」（別進行中はババ抜き・大富豪も）を上のボタンで切り替え、下だけ書き換わる（この端末の localStorage `hostSide`）
 - いまの画面: 参加者の状況の下に、大画面のプレビューと参加者のスマホ（`index.html?as=pid` の見るだけモード、390px幅で描いて縮小）を並べる。「大画面を大きく」「テーブルを大きく見る」で司会端末に16:9で開ける
 
 ## デザイン

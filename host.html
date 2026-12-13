@@ -29,6 +29,7 @@ setTimeout(() => {
   <button data-tab="run" class="on">進行</button>
   <button data-tab="qbank">問題</button>
   <button data-tab="roster">名簿</button>
+  <button data-tab="memo">メモ</button>
   <button data-tab="settings">設定</button>
 </nav>
 <main id="main"><div class="card center">接続中…</div></main>
@@ -53,38 +54,26 @@ setTimeout(() => {
    </div>
   </div>
   <div class="run-side">
-   <details class="card scr-ctl" id="screenBox" open>
-     <summary>大画面</summary>
-     <div id="screenPanel"></div>
-   </details>
-   <details class="card wide-open" id="dfgBox" open hidden>
-     <summary>別進行の大富豪</summary>
-     <div id="dfgSide"></div>
-   </details>
-   <details class="card wide-open" id="babaBox" open hidden>
-     <summary>別進行のババ抜き</summary>
-     <div id="babaSide"></div>
-   </details>
-   <details class="card wide-open" id="awardBox">
-     <summary>ポイント付与（いつでも）</summary>
-     <div id="awardPanel"></div>
-   </details>
-   <details class="card wide-open" id="teamBox">
-     <summary>チーム戦</summary>
-     <div id="teamPanel"></div>
-   </details>
-   <details class="card wide-open" id="timerBox">
-     <summary>タイマー</summary>
-     <div id="timerPanel"></div>
-   </details>
-   <details class="card wide-open" id="historyBox">
-     <summary>回答履歴（全員×全問）</summary>
-     <div id="historyPanel"></div>
-   </details>
-   <details class="card wide-open">
-     <summary>点数の手動調整</summary>
-     <div id="scorePanel"></div>
-   </details>
+   <div class="card side-card">
+     <div class="side-tabs" id="sideTabs" role="tablist">
+       <button data-side="screen">大画面</button>
+       <button data-side="dfg" id="dfgTab" hidden>別進行の大富豪</button>
+       <button data-side="baba" id="babaTab" hidden>別進行のババ抜き</button>
+       <button data-side="award">ポイント付与</button>
+       <button data-side="team">チーム戦</button>
+       <button data-side="timer">タイマー</button>
+       <button data-side="history">回答履歴</button>
+       <button data-side="score">点数調整</button>
+     </div>
+     <div class="side-pane scr-ctl" data-pane="screen" id="screenBox"><div id="screenPanel"></div></div>
+     <div class="side-pane" data-pane="dfg" id="dfgBox" hidden><div id="dfgSide"></div></div>
+     <div class="side-pane" data-pane="baba" id="babaBox" hidden><div id="babaSide"></div></div>
+     <div class="side-pane" data-pane="award" id="awardBox" hidden><div id="awardPanel"></div></div>
+     <div class="side-pane" data-pane="team" id="teamBox" hidden><div id="teamPanel"></div></div>
+     <div class="side-pane" data-pane="timer" id="timerBox" hidden><div id="timerPanel"></div></div>
+     <div class="side-pane" data-pane="history" id="historyBox" hidden><div id="historyPanel"></div></div>
+     <div class="side-pane" data-pane="score" id="scoreBox" hidden><div id="scorePanel"></div></div>
+   </div>
   </div>
  </div>
 </section>
@@ -128,6 +117,20 @@ setTimeout(() => {
   </div>
 </section>
 
+<section id="tab-memo" class="tab" hidden>
+  <div class="card">
+    <div class="row between"><h2>運営メモ</h2><span class="muted" id="memoCount"></span></div>
+    <p class="hint">司会だけが見られるメモ。文字のほかに画像・PDFなどを添付できる（Firebase に保存。参加者や大画面には出ない）。</p>
+    <button class="btn primary" data-memo-act="add">メモを追加</button>
+  </div>
+  <div id="memoList" class="memo-list"></div>
+</section>
+<div id="memoView" class="memo-view" hidden>
+  <div class="memo-view-in">
+    <div class="row between memo-view-h"><b id="memoViewTitle"></b><span class="row gap"><a class="btn sm" id="memoViewNew" target="_blank" rel="noopener">新しいタブで開く</a><a class="btn sm" id="memoViewDl">保存</a><button class="btn sm" id="memoViewClose">閉じる</button></span></div>
+    <div id="memoViewBody" class="memo-view-b"></div>
+  </div>
+</div>
 <section id="tab-settings" class="tab" hidden>
   <div class="card">
     <h2>表示</h2>
@@ -159,6 +162,7 @@ setTimeout(() => {
   <form id="qForm" method="dialog">
     <h2 id="qFormTitle">問題</h2>
     <label class="field">形式<select name="type" id="qType"></select></label>
+    <label class="field">セット（分野）<input name="qset" list="qsetList" maxlength="20" placeholder="例: セットA / 芸能の分野（空ならセットなし）"></label><datalist id="qsetList"></datalist>
     <label class="field">問題文<textarea name="text" rows="3" required></textarea></label>
     <div class="field">写真（任意・「これ誰？」などに）
       <img id="qImgPrev" class="qimg-prev" alt="" hidden>

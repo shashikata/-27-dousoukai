@@ -7,6 +7,24 @@ export function phoneMode(game, pid) {
   if (g.phoneFollow) return g.mode || 'lobby';
   return g.assign?.[pid] || 'lobby';
 }
+// 大画面の分割の形（game/screen/layout）と比率（game/screen/ratio: 1つ目の列/行の割合 0.25〜0.75）
+// areas の a,b,c,d が game/screen/show の 1〜4番目。dir は比率をかける向き（col=横幅 / row=高さ / ''=均等）
+export const SCR_LAYOUTS = {
+  2: { lr: { n: '左右', a: ['a b'], dir: 'col' }, tb: { n: '上下', a: ['a', 'b'], dir: 'row' } },
+  3: { t2b1: { n: '上2・下1', a: ['a b', 'c c'], dir: 'row' }, t1b2: { n: '上1・下2', a: ['a a', 'b c'], dir: 'row' }, l1r2: { n: '左1・右2', a: ['a b', 'a c'], dir: 'col' }, l2r1: { n: '左2・右1', a: ['a c', 'b c'], dir: 'col' }, row3: { n: '横に3つ', a: ['a b c'], dir: '' } },
+  4: { g4: { n: '4分割', a: ['a b', 'c d'], dir: 'col' }, l1r3: { n: '左1・右3', a: ['a b', 'a c', 'a d'], dir: 'col' }, t1b3: { n: '上1・下3', a: ['a a a', 'b c d'], dir: 'row' }, row4: { n: '横に4つ', a: ['a b c d'], dir: '' } },
+};
+export function scrLayout(n, key, ratio) {
+  const L = SCR_LAYOUTS[n]; if (!L) return { key: '', style: '' };
+  const k = L[key] ? key : Object.keys(L)[0]; const d = L[k];
+  const r = Math.min(0.75, Math.max(0.25, +ratio || 0.5));
+  const nc = d.a[0].split(' ').length; const nr = d.a.length;
+  const split = (cnt) => (cnt === 2 ? `${r.toFixed(2)}fr ${(1 - r).toFixed(2)}fr` : `repeat(${cnt}, 1fr)`);
+  const cols = d.dir === 'col' ? split(nc) : `repeat(${nc}, 1fr)`;
+  const rows = d.dir === 'row' ? split(nr) : `repeat(${nr}, 1fr)`;
+  return { key: k, dir: d.dir, style: `grid-template-areas:${d.a.map((x) => `'${x}'`).join(' ')};grid-template-columns:${cols};grid-template-rows:${rows}` };
+}
+export const SCR_AREAS = ['a', 'b', 'c', 'd'];
 export const SCREEN_NAMES = { lobby: 'ロビー', quiz: 'クイズ', bingo: 'ビンゴ', photos: '写真', vote: '投票', ranking: 'ランキング', baba: 'ババ抜き', dfg: '大富豪' };
 
 // 画面の「いまの状態」（司会・参加者・大画面で同じになっているかの確認用）
