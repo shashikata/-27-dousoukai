@@ -1,10 +1,10 @@
 // 司会画面。判定・集計・得点計算はすべてここで行う。
-import { initDB } from './db.js?v=mxld2skt';
-import { parse, check, has8, sortHand, TITLES } from './dfg.js?v=mxld2skt';
-import { SAMPLE_QS } from './samples.js?v=mxld2skt';
-import { cardHTML, deck, deckCount, shuffle, dropPairs, splitTables, seatOrder, nextActive, isJoker, rankOf } from './baba.js?v=mxld2skt';
-import { $, esc, arr, QTYPES, loginKey, normPass, idOf, passOf, pad2, normalizeAnswer, isCorrectText, speedScore, bingoCard, bingoStatus, bingoLetter, keepAwake } from './common.js?v=mxld2skt';
-import { SHAPES, TYPE_SHORT, connBanner, toast, minhayaShown, startTicker, pageURL, withParams, rosterList, ranking, choiceHTML, dispName as pubDispName, stateKey, phoneMode, SCREEN_NAMES, drawTimer, drawEnd, teamScores, teamName, TEAM_COLORS, shrinkImage, qimgLoader , barAttrs, secAttrs, qTimerSource } from './ui.js?v=mxld2skt';
+import { initDB } from './db.js?v=mxldc83d';
+import { parse, check, has8, sortHand, TITLES } from './dfg.js?v=mxldc83d';
+import { SAMPLE_QS } from './samples.js?v=mxldc83d';
+import { cardHTML, deck, deckCount, shuffle, dropPairs, splitTables, seatOrder, nextActive, isJoker, rankOf } from './baba.js?v=mxldc83d';
+import { $, esc, arr, QTYPES, loginKey, normPass, idOf, passOf, pad2, normalizeAnswer, isCorrectText, speedScore, bingoCard, bingoStatus, bingoLetter, keepAwake } from './common.js?v=mxldc83d';
+import { SHAPES, TYPE_SHORT, connBanner, toast, minhayaShown, startTicker, pageURL, withParams, rosterList, ranking, choiceHTML, dispName as pubDispName, stateKey, phoneMode, SCREEN_NAMES, drawTimer, drawEnd, teamScores, teamName, TEAM_COLORS, shrinkImage, qimgLoader , barAttrs, secAttrs, qTimerSource } from './ui.js?v=mxldc83d';
 qTimerSource(() => S.game?.q);
 
 const S = { admins: undefined, settings: null, roster: null, claims: null, qbank: null, game: null, scores: null, bingo: null, invites: null, secrets: null, results: null, answers: {}, buzz: {} };
@@ -157,6 +157,7 @@ function panelHTML(m) {
   return lobbyPanel();
 }
 const setMode = busyWrap(async (mode) => {
+  dTarget = '';
   const upd = { mode, driver: db.uid };
   if (mode === 'ranking') upd.rankAt = db.TS;
   if (mode === 'bingo' && !S.bingo?.seed) await newBingo();
@@ -1258,6 +1259,7 @@ document.addEventListener('click', async (e) => {
     case 'dlv-lobby': dsel.clear(); claimedPids().filter((p) => phoneMode(S.game, p) === 'lobby').forEach((p) => dsel.add(p)); return renderRun();
     case 'dlv-quiz': dsel.clear(); quizEligible().forEach((p) => dsel.add(p)); return renderRun();
     case 'dlv-none': dsel.clear(); return renderRun();
+    case 'dlv-target': dTarget = d.to; return renderRun();
     case 'dlv-go': return deliver(d.to || S.game?.mode || 'lobby');
     case 'dlv-back': return deliver('lobby');
     case 'scr-toggle': { const L = scrShow().filter((x) => S.game?.screen?.show || x !== 'lobby'); const i = L.indexOf(d.p); if (i >= 0) L.splice(i, 1); else { if (L.length >= 4) { toast('大画面に出せるのは4つまで'); return; } L.push(d.p); } return db.set('game/screen/show', L.length ? L : null); }
@@ -1460,21 +1462,26 @@ const babaPids = () => rosterList(S.roster).filter((r) => S.claims?.[r.pid] && !
 const babaPicked = () => babaPids().filter((p) => S.game?.babaOpt?.pick?.[p]);
 // ---- スマホに配信：司会が人を選んで「始める」と、その人のスマホがこの画面になる（game/assign/{pid}） ----
 const dsel = new Set();
+let dTarget = '';
 function deliverPanel() {
-  const g = S.game || {}; const m = g.mode || 'lobby'; const name = SCREEN_NAMES[m];
+  const g = S.game || {}; const m = g.mode || 'lobby';
+  const tgt = dTarget || (m !== 'lobby' ? m : 'quiz'); const name = SCREEN_NAMES[tgt];
   const follow = !!g.phoneFollow;
   const ppl = rosterList(S.roster).filter((r) => S.claims?.[r.pid]);
   for (const p of [...dsel]) if (!S.claims?.[p]) dsel.delete(p);
-  const here = ppl.filter((r) => phoneMode(g, r.pid) === m).length;
+  const here = ppl.filter((r) => phoneMode(g, r.pid) === tgt).length;
   const chk = `<label class="chk"><input type="checkbox" id="phoneFollow" ${follow ? 'checked' : ''}> 司会のモードに合わせて全員のスマホを切り替える</label>`;
   if (follow) return `<div class="card dlv"><div class="row between"><h3>スマホに配信</h3><span class="muted">全員が司会のモードに合わせて切り替わる</span></div>${chk}</div>`;
-  const chips = ppl.map((r) => { const pm = phoneMode(g, r.pid); return `<button class="chip dlv-c ${dsel.has(r.pid) ? 'on' : ''} ${pm === m ? 'here' : ''}" data-act="dlv-pick" data-pid="${r.pid}">${esc(nameOf(r.pid))}<small>${SCREEN_NAMES[pm]}</small></button>`; }).join('');
+  const chips = ppl.map((r) => { const pm = phoneMode(g, r.pid); return `<button class="chip dlv-c ${dsel.has(r.pid) ? 'on' : ''} ${pm === tgt ? 'here' : ''}" data-act="dlv-pick" data-pid="${r.pid}">${esc(nameOf(r.pid))}<small>${SCREEN_NAMES[pm]}</small></button>`; }).join('');
   const n = dsel.size;
-  return `<div class="card dlv"><div class="row between"><h3>スマホに配信：${name}</h3><span class="muted">いま <b>${here}</b> / ${ppl.length}人がこの画面</span></div>
-    <div class="row wrap gap dlv-q"><button class="btn sm" data-act="dlv-all">全員を選ぶ</button><button class="btn sm" data-act="dlv-lobby">ロビーの人を選ぶ</button>${m === 'quiz' ? '<button class="btn sm" data-act="dlv-quiz">見学以外を選ぶ</button>' : ''}<button class="btn sm ghost" data-act="dlv-none">選択を外す</button></div>
+  const tg = Object.entries(SCREEN_NAMES).filter(([k]) => k !== 'lobby').map(([k, l]) => `<button class="btn sm ${k === tgt ? 'on' : ''}" data-act="dlv-target" data-to="${k}">${l}</button>`).join('');
+  return `<div class="card dlv"><div class="row between"><h3>スマホに配信</h3><span class="muted">いま「${name}」は <b>${here}</b> / ${ppl.length}人</span></div>
+    <p class="muted dlv-l">① 配信する画面</p><div class="seg">${tg}</div>
+    <p class="muted dlv-l">② 配信する人</p>
+    <div class="row wrap gap dlv-q"><button class="btn sm" data-act="dlv-all">全員を選ぶ</button><button class="btn sm" data-act="dlv-lobby">ロビーの人を選ぶ</button>${tgt === 'quiz' ? '<button class="btn sm" data-act="dlv-quiz">見学以外を選ぶ</button>' : ''}<button class="btn sm ghost" data-act="dlv-none">選択を外す</button></div>
     ${ppl.length ? `<div class="chips dlv-chips">${chips}</div>` : '<p class="hint">ログインしている人がまだいません</p>'}
-    <div class="row wrap gap"><button class="btn primary" data-act="dlv-go" ${n ? '' : 'disabled'}>選んだ${n}人に「${name}」を始める</button>${mode2 && mode2 !== m ? `<button class="btn primary" data-act="dlv-go" data-to="${mode2}" ${n ? '' : 'disabled'}>「${SCREEN_NAMES[mode2]}」を始める</button>` : ''}${m !== 'lobby' ? `<button class="btn" data-act="dlv-back" ${n ? '' : 'disabled'}>選んだ人をロビーに戻す</button>` : ''}</div>
-    <p class="hint">モードを切り替えても、参加者のスマホは変わらない。ここで人を選んで「始める」を押した人のスマホだけが「${name}」になる（チップの小さい字はその人のいまの画面）。</p>${chk}</div>`;
+    <div class="row wrap gap"><button class="btn primary" data-act="dlv-go" data-to="${tgt}" ${n ? '' : 'disabled'}>③ 選んだ${n}人のスマホに「${name}」を出す</button><button class="btn" data-act="dlv-back" ${n ? '' : 'disabled'}>選んだ人をロビーに戻す</button></div>
+    <p class="hint">司会のモードを切り替えても参加者のスマホは変わらない。ここで配信した人のスマホだけが切り替わる（名前の横の小さい字はその人のいまの画面）。クイズは配信してから「出題」してね。</p>${chk}</div>`;
 }
 document.addEventListener('change', (e) => { if (e.target.id === 'phoneFollow') db.set('game/phoneFollow', e.target.checked || null); });
 async function deliver(to) {
