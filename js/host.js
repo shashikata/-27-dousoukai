@@ -1,10 +1,11 @@
 // 司会画面。判定・集計・得点計算はすべてここで行う。
-import { initDB } from './db.js?v=mxlci28z';
-import { parse, check, has8, sortHand, TITLES } from './dfg.js?v=mxlci28z';
-import { SAMPLE_QS } from './samples.js?v=mxlci28z';
-import { cardHTML, deck, deckCount, shuffle, dropPairs, splitTables, seatOrder, nextActive, isJoker, rankOf } from './baba.js?v=mxlci28z';
-import { $, esc, arr, QTYPES, loginKey, normPass, idOf, passOf, pad2, normalizeAnswer, isCorrectText, speedScore, bingoCard, bingoStatus, bingoLetter, keepAwake } from './common.js?v=mxlci28z';
-import { SHAPES, TYPE_SHORT, connBanner, toast, minhayaShown, startTicker, pageURL, withParams, rosterList, ranking, choiceHTML, dispName as pubDispName, stateKey, drawTimer, drawEnd, teamScores, teamName, TEAM_COLORS, shrinkImage, qimgLoader } from './ui.js?v=mxlci28z';
+import { initDB } from './db.js?v=mxld2skt';
+import { parse, check, has8, sortHand, TITLES } from './dfg.js?v=mxld2skt';
+import { SAMPLE_QS } from './samples.js?v=mxld2skt';
+import { cardHTML, deck, deckCount, shuffle, dropPairs, splitTables, seatOrder, nextActive, isJoker, rankOf } from './baba.js?v=mxld2skt';
+import { $, esc, arr, QTYPES, loginKey, normPass, idOf, passOf, pad2, normalizeAnswer, isCorrectText, speedScore, bingoCard, bingoStatus, bingoLetter, keepAwake } from './common.js?v=mxld2skt';
+import { SHAPES, TYPE_SHORT, connBanner, toast, minhayaShown, startTicker, pageURL, withParams, rosterList, ranking, choiceHTML, dispName as pubDispName, stateKey, phoneMode, SCREEN_NAMES, drawTimer, drawEnd, teamScores, teamName, TEAM_COLORS, shrinkImage, qimgLoader , barAttrs, secAttrs, qTimerSource } from './ui.js?v=mxld2skt';
+qTimerSource(() => S.game?.q);
 
 const S = { admins: undefined, settings: null, roster: null, claims: null, qbank: null, game: null, scores: null, bingo: null, invites: null, secrets: null, results: null, answers: {}, buzz: {} };
 let db;
@@ -87,7 +88,7 @@ function watchRound() {
 function onChange(k) {
   if (k === 'settings' || k === 'game') { $('#brand').textContent = `司会｜${S.settings?.title || '同窓会ゲーム'}`; }
   renderInfo();
-  if (['game', 'qbank', 'answers', 'buzz', 'scores', 'roster', 'claims', 'bingo', 'ballots', 'voteLog'].includes(k) || (['photoThumbs', 'photoMeta', 'settings'].includes(k) && S.game?.mode === 'photos')) renderRun();
+  if (['game', 'qbank', 'answers', 'buzz', 'scores', 'roster', 'claims', 'bingo', 'ballots', 'voteLog'].includes(k) || (['photoThumbs', 'photoMeta', 'settings'].includes(k) && (S.game?.mode === 'photos' || mode2 === 'photos'))) renderRun();
   if (['scores', 'roster', 'claims'].includes(k)) { renderScores(); renderAward(); }
   if (['results', 'roster', 'claims', 'scores'].includes(k)) renderHistory();
   if (k === 'game') renderTimerPanel();
@@ -117,7 +118,10 @@ const claimedPids = () => Object.keys(S.claims || {}).filter((p) => S.roster?.[p
 // クイズに参加する人（名簿で「見学」にした人を除く）
 // 別進行のババ抜きで遊んでいる人（テーブルが終わっていない人）
 const sepBusy = () => { const o = {}; for (const b of [S.game?.baba, S.game?.dfg]) if (b?.sep) for (const t of Object.values(b.tables || {})) if (t.turn) for (const p of arr(t.seats)) o[p] = true; return o; };
-const quizPids = () => { const sb = sepBusy(); return claimedPids().filter((p) => !S.roster[p].noQuiz && !sb[p]); };
+// クイズに参加できる人（見学でない・ログイン中）と、いまスマホがクイズの画面の人
+const quizEligible = () => claimedPids().filter((p) => !S.roster[p].noQuiz);
+const onScreen = (m) => { const sb = sepBusy(); return claimedPids().filter((p) => !sb[p] && phoneMode(S.game, p) === m); };
+const quizPids = () => onScreen('quiz').filter((p) => !S.roster[p].noQuiz);
 const voteCands = () => rosterList(S.roster).filter((r) => !r.noVote);
 // 司会画面ではニックネームと本名を両方出す（例: はなこ（山田 花子））。大画面やスマホに出す名前は pubName
 const dispName = (r) => (r?.nick && r.nick !== r.name ? `${r.nick}（${r.name}）` : r?.name || '');
@@ -137,6 +141,20 @@ const MODES = [['lobby', 'ロビー'], ['quiz', 'クイズ'], ['bingo', 'ビン�
 function renderModebar() {
   const m = S.game?.mode || 'lobby';
   $('#modebar').innerHTML = MODES.map(([k, l]) => `<button class="${m === k ? 'on' : ''}" data-act="mode" data-mode="${k}">${l}</button>`).join('');
+  const h2 = `<span class="mb2-h">もう1つ</span>${[['', 'なし'], ...MODES.filter(([k]) => k !== 'lobby')].map(([k, l]) => `<button class="${mode2 === k ? 'on' : ''}" data-act="mode2" data-mode="${k}" ${k && k === m ? 'disabled' : ''}>${l}</button>`).join('')}`;
+  if ($('#modebar2').dataset.h !== h2) { $('#modebar2').dataset.h = h2; $('#modebar2').innerHTML = h2; }
+}
+// 下の2つ目の進行パネル（この端末だけの表示。2種類のゲームを同時に回す用）
+let mode2 = localStorage.getItem('hostMode2') || '';
+function panelHTML(m) {
+  if (m === 'quiz') return quizPanel();
+  if (m === 'bingo') return bingoPanel();
+  if (m === 'ranking') return rankingPanel();
+  if (m === 'photos') return photosPanel();
+  if (m === 'vote') return votePanel();
+  if (m === 'baba') return babaPanel();
+  if (m === 'dfg') return dfgPanel();
+  return lobbyPanel();
 }
 const setMode = busyWrap(async (mode) => {
   const upd = { mode, driver: db.uid };
@@ -152,20 +170,18 @@ function renderRun() {
   const el = $('#runPanel');
   const jumpOpen = el.querySelector('.qjump')?.open;
   el.dataset.state = stateKey(S.game);
-  if (m === 'quiz') el.innerHTML = quizPanel();
-  else if (m === 'bingo') el.innerHTML = bingoPanel();
-  else if (m === 'ranking') el.innerHTML = rankingPanel();
-  else if (m === 'photos') el.innerHTML = photosPanel();
-  else if (m === 'vote') el.innerHTML = votePanel();
-  else if (m === 'baba') el.innerHTML = babaPanel();
-  else if (m === 'dfg') el.innerHTML = dfgPanel();
-  else el.innerHTML = lobbyPanel();
+  el.innerHTML = panelHTML(m);
+  const m2 = mode2 && mode2 !== m ? mode2 : '';
+  const el2 = $('#runPanel2'); const j2 = el2.querySelector('.qjump')?.open;
+  el2.hidden = !m2; el2.innerHTML = m2 ? panelHTML(m2) : '';
+  if (j2) { const j = el2.querySelector('.qjump'); if (j) j.open = true; }
   // 別進行のババ抜きは右の列で見張る
-  const bx = $('#babaBox'); const sideOn = !!S.game?.baba?.sep && m !== 'baba';
-  const dx = $('#dfgBox'); const dOn = !!S.game?.dfg?.sep && m !== 'dfg';
+  const bx = $('#babaBox'); const sideOn = !!S.game?.baba?.sep && m !== 'baba' && m2 !== 'baba';
+  const dx = $('#dfgBox'); const dOn = !!S.game?.dfg?.sep && m !== 'dfg' && m2 !== 'dfg';
   dx.hidden = !dOn; if (dOn) $('#dfgSide').innerHTML = dfgPanel(true).replace(/^<div class="card">|<\/div>$/g, '');
   bx.hidden = !sideOn; if (sideOn) $('#babaSide').innerHTML = babaPanel(true).replace(/^<div class="card">|<\/div>$/g, '');
   if (jumpOpen) { const j = el.querySelector('.qjump'); if (j) j.open = true; }
+  const dp = deliverPanel(); if ($('#deliverPanel').dataset.h !== dp) { $('#deliverPanel').dataset.h = dp; $('#deliverPanel').innerHTML = dp; }
   const sp = screenPanel(); if ($('#screenPanel').dataset.h !== sp) { $('#screenPanel').dataset.h = sp; $('#screenPanel').innerHTML = sp; }
   drawPeekSel(); loadPeek(); loadLive();
   renderStatus();
@@ -180,7 +196,7 @@ function renderStatus() {
   let title = '参加者の状況'; let sum = `ログイン <b>${inn.length}</b> / ${all.length}`;
   const sb = sepBusy();
   let cell = (r) => (r.noQuiz ? { cls: '', v: 'クイズ見学（タップで参加）', act: 'quiz-toggle' } : { cls: 'done', v: 'ログイン中', act: 'quiz-toggle' });
-  if (m === 'lobby') sum += `　クイズ参加 <b>${quizPids().length}</b>`;
+  if (m === 'lobby') sum += `　クイズ参加 <b>${quizEligible().length}</b>`;
   if (m === 'quiz' && g) {
     title = `第${g.index + 1}問の状況`;
     const ans = S.answers; const gains = g.result?.gains || {}; const rv = g.phase === 'reveal';
@@ -287,7 +303,7 @@ function renderStatus() {
   const sorted = m === 'ranking' ? [...inn].sort((a, b) => (S.scores?.[b.pid] || 0) - (S.scores?.[a.pid] || 0)) : inn;
   const revealTap = m === 'quiz' && g?.phase === 'reveal';
   const card = (r, c0) => { const c = revealTap && !r.noQuiz ? { ...c0, act: 'gain-toggle' } : c0; return `<div class="st ${c.cls || ''}" data-pid="${r.pid}" ${c.act ? `data-act="${c.act}" data-def="${G()?.points ?? 100}" role="button"` : ''}>
-      <span class="nm">${S.game?.teams?.on && S.game.teams.members?.[r.pid] != null ? `<span class="tdot" style="--tc:${TEAM_COLORS[S.game.teams.members[r.pid] % 6]}"></span>` : ''}${esc(pubDispName(r))}</span>${r.nick && r.nick !== r.name ? `<span class="rn">${esc(r.name)}</span>` : ''}<span class="v">${c.raw ? c.v : esc(c.v)}</span><span class="sc">${S.scores?.[r.pid] || 0}</span>${m === 'lobby' ? `<span class="st-btns"><button class="st-nick" data-act="nick-edit" data-pid="${r.pid}" title="ニックネームを変える">名前</button>${S.claims?.[r.pid] ? `<button class="st-out" data-act="unclaim" data-pid="${r.pid}" title="ログアウトさせる" aria-label="ログアウトさせる">ログアウト</button>` : ''}</span>` : ''}</div>`; };
+      <span class="nm">${S.game?.teams?.on && S.game.teams.members?.[r.pid] != null ? `<span class="tdot" style="--tc:${TEAM_COLORS[S.game.teams.members[r.pid] % 6]}"></span>` : ''}${esc(pubDispName(r))}</span>${r.nick && r.nick !== r.name ? `<span class="rn">${esc(r.name)}</span>` : ''}<span class="v">${c.raw ? c.v : esc(c.v)}</span>${S.claims?.[r.pid] && !S.game?.phoneFollow && phoneMode(S.game, r.pid) !== m ? `<span class="st-where">スマホ: ${SCREEN_NAMES[phoneMode(S.game, r.pid)]}</span>` : ''}<span class="sc">${S.scores?.[r.pid] || 0}</span>${m === 'lobby' ? `<span class="st-btns"><button class="st-nick" data-act="nick-edit" data-pid="${r.pid}" title="ニックネームを変える">名前</button>${S.claims?.[r.pid] ? `<button class="st-out" data-act="unclaim" data-pid="${r.pid}" title="ログアウトさせる" aria-label="ログアウトさせる">ログアウト</button>` : ''}</span>` : ''}</div>`; };
   el.innerHTML = `<div class="st-head"><h2>${title}</h2><span class="st-sum">${sum}</span></div>
     <div class="st-grid">${sorted.map((r) => card(r, sb[r.pid] && m !== 'baba' && m !== 'dfg' ? { cls: 'now', v: 'カードゲーム中' } : cell(r))).join('')}${out.map((r) => card(r, { cls: 'off', v: '未ログイン' })).join('')}</div>
     ${all.length ? '' : '<p class="muted">名簿がまだありません</p>'}`;
@@ -436,9 +452,10 @@ function quizPanel() {
       break;
     case 'open':
       if (['choice', 'majority', 'free'].includes(g.type)) {
-        body = `<div class="timer"><div class="bar"><i data-bar-start="${g.openedAt}" data-bar-end="${g.deadline}"></i></div><span class="sec"><b data-deadline="${g.deadline}"></b>秒</span></div>
+        body = `<div class="timer"><div class="bar"><i ${barAttrs(g)}></i></div><span class="sec"><b ${secAttrs(g)}></b>秒</span></div>
           <p class="big-num">回答 <b>${answered}</b> / ${nClaim}人</p>
           ${g.type !== 'free' ? choiceTally(g) : ''}
+          <div class="row gap"><button class="btn" data-act="q-pause">${g.tPause != null ? 'タイマーを再開' : 'タイマーを止める'}</button></div>
           <button class="btn warn big" data-act="q-close">締め切る</button>`;
       } else if (g.type === 'buzzer') body = buzzerPanel(g, q);
       else if (g.type === 'minhaya') body = minhayaPanel(g, q);
@@ -523,7 +540,7 @@ function buzzOrder() {
 function buzzerPanel(g) {
   const order = buzzOrder(); const locked = g.locked || {};
   const rows = order.map((b, i) => `<li class="${b.pid === g.answerer ? 'now' : ''} ${locked[b.pid] ? 'out' : ''}">${i + 1}. ${esc(nameOf(b.pid))} <small>+${((b.at - order[0].at) / 1000).toFixed(2)}秒</small>${locked[b.pid] ? ' ×' : ''}</li>`).join('');
-  return `<div class="buzzq"><h3>押した順</h3><ol>${rows || '<li class="muted">まだ誰も押していません</li>'}</ol></div>
+  return `${g.readStart ? '<p class="mh-host"><span data-minhaya></span></p>' : ''}<div class="buzzq"><h3>押した順</h3><ol>${rows || '<li class="muted">まだ誰も押していません</li>'}</ol></div>
     ${g.answerer ? `<p class="big-num">回答者: <b>${esc(nameOf(g.answerer))}</b></p>
       <div class="row gap"><button class="btn ok big" data-act="buzz-judge" data-ok="1">○ 正解</button><button class="btn ng big" data-act="buzz-judge" data-ok="0">× 不正解</button></div>` : ''}
     <button class="btn" data-act="q-reveal">スルー（正解発表）</button>`;
@@ -561,7 +578,8 @@ function relayPicker(g, q) {
 function relayPanel(g, q) {
   const order = arr(g.order); const t = g.turn || 0; const steps = arr(g.steps);
   const used = new Set(steps.map((x) => normalizeAnswer(x.a)).filter(Boolean));
-  return `<div class="timer"><div class="bar"><i data-bar-start="${g.openedAt}" data-bar-end="${g.deadline}"></i></div><span class="sec"><b data-deadline="${g.deadline}"></b>秒</span></div>
+  return `<div class="timer"><div class="bar"><i ${barAttrs(g)}></i></div><span class="sec"><b ${secAttrs(g)}></b>秒</span></div>
+    <div class="row gap"><button class="btn" data-act="q-pause">${g.tPause != null ? 'タイマーを再開' : 'タイマーを止める'}</button></div>
     <div class="relay-now"><small>${t + 1}人目 / ${order.length}人</small><b>${esc(nameOf(order[t]))}</b>${order[t + 1] ? `<span>次: ${esc(nameOf(order[t + 1]))}</span>` : '<span>ラスト</span>'}</div>
     <div class="row gap"><button class="btn ok big" data-act="relay-ok">○ 正解 → 次の人へ</button><button class="btn ng big" data-act="relay-ng">× 不正解</button></div>
     ${acceptOf(q).length ? `<p class="hint">言った答えをタップすると、○にして答えも記録する（灰色はもう出た答え）</p>
@@ -599,7 +617,8 @@ function hintPicker(g) {
 }
 function hintPanel(g) {
   const hg = arr(g.hg); const done = g.done || {};
-  return `<div class="timer"><div class="bar"><i data-bar-start="${g.openedAt}" data-bar-end="${g.deadline}"></i></div><span class="sec"><b data-deadline="${g.deadline}"></b>秒</span></div>
+  return `<div class="timer"><div class="bar"><i ${barAttrs(g)}></i></div><span class="sec"><b ${secAttrs(g)}></b>秒</span></div>
+    <div class="row gap"><button class="btn" data-act="q-pause">${g.tPause != null ? 'タイマーを再開' : 'タイマーを止める'}</button></div>
     <div class="hint-rows">${hg.map((x, k) => `<div class="hrow ${done[k] ? 'ok' : ''}"><span class="nm">${hg.length > 1 ? `<small>${esc(x.n)}</small>` : ''}${esc(nameOf(x.g))}</span>${done[k] ? '<b class="okc">○ 正解</b>' : `<button class="btn ok" data-act="hint-ok" data-k="${k}">○ 正解</button>`}</div>`).join('')}</div>
     <p class="hint">当てる人が口で答えたら ○。ヒントで答えそのものを言ったら、司会の判断で取り消してOK。</p>
     <button class="btn" data-act="q-reveal">ここで終了して結果発表</button>`;
@@ -663,10 +682,10 @@ const prepareQ = busyWrap(async (i, force) => {
 const openQ = busyWrap(async () => {
   const g = G(); const q = curQ(); if (!g || g.phase !== 'ready') return;
   const now = db.now();
-  const u = { 'q/phase': 'open', 'q/text': q.text || '', 'q/openedAt': now, driver: db.uid };
+  const u = { 'q/phase': 'open', 'q/text': q.text || '', 'q/openedAt': now, 'q/barStart': null, 'q/tPause': null, 'q/tFull': null, driver: db.uid };
   if (['choice', 'majority'].includes(g.type)) u['q/choices'] = arr(q.choices);
   if (['choice', 'majority', 'free'].includes(g.type)) { u['q/deadline'] = now + (g.limit || 20) * 1000; u['q/acceptAnswers'] = true; }
-  if (g.type === 'buzzer') u['q/acceptBuzz'] = true;
+  if (g.type === 'buzzer') Object.assign(u, { 'q/acceptBuzz': true, 'q/readStart': now + 1500, 'q/readOffset': 0, 'q/cps': +q.cps || 6, 'q/paused': false });
   if (g.type === 'relay') {
     if (!arr(g.order).length) { toast('答える人を選んでね'); return; }
     Object.assign(u, { 'q/deadline': now + (g.limit || 30) * 1000, 'q/turn': 0, 'q/steps': null, 'q/flash': null });
@@ -685,7 +704,7 @@ const openQ = busyWrap(async () => {
 
 const closeQ = busyWrap(async () => {
   const g = G(); if (!g || g.phase !== 'open') return;
-  await db.update('game/q', { phase: g.type === 'free' ? 'judging' : 'closed', acceptAnswers: false, answeredCount: Object.keys(S.answers).length });
+  await db.update('game/q', { phase: g.type === 'free' ? 'judging' : 'closed', acceptAnswers: false, answeredCount: Object.keys(S.answers).length, tPause: null, tFull: null });
 });
 
 // 結果：game/q/result と scores をまとめて1回で書く
@@ -781,16 +800,16 @@ const toggleGain = busyWrap(async (pid) => {
 let pendingSince = null;
 function drive() {
   const v = S.game?.vote;
-  if (S.game?.mode === 'vote' && S.game?.driver === db.uid && v?.phase === 'open' && !busy) {
+  if (S.game?.driver === db.uid && v?.phase === 'open' && !busy) {
     const n = Object.keys(S.ballots || {}).length;
     if (n !== (v.count || 0)) { busy = true; db.set('game/vote/count', n).finally(() => { busy = false; }); }
   }
-  if ((S.game?.mode === 'baba' || S.game?.baba?.sep) && S.game?.driver === db.uid && !busy) driveBaba();
-  if ((S.game?.mode === 'dfg' || S.game?.dfg?.sep) && S.game?.driver === db.uid && !busy) driveDfg();
+  if (S.game?.baba?.tables && S.game?.driver === db.uid && !busy) driveBaba();
+  if (S.game?.dfg?.tables && S.game?.driver === db.uid && !busy) driveDfg();
   const ph = S.game?.photo; const auto = S.game?.photoOpt?.auto;
-  if (S.game?.mode === 'photos' && S.game?.driver === db.uid && auto && ph?.at && !busy && db.now() - ph.at > auto * 1000) return stepPhoto(1);
+  if ((S.game?.mode === 'photos' || mode2 === 'photos' || arr(S.game?.screen?.show).includes('photos')) && S.game?.driver === db.uid && auto && ph?.at && !busy && db.now() - ph.at > auto * 1000) return stepPhoto(1);
   const g = G();
-  if (!g || S.game?.driver !== db.uid || S.game?.mode !== 'quiz' || busy) return;
+  if (!g || S.game?.driver !== db.uid || busy) return;
   const now = db.now();
   const n = Object.keys(S.answers).length;
   if (g.phase === 'open' && ['choice', 'majority', 'free'].includes(g.type)) {
@@ -802,9 +821,17 @@ function drive() {
   if (g.phase === 'open' && g.type === 'buzzer') {
     const queue = buzzOrder().map((b) => b.pid);
     const ans = g.answerer && !g.locked?.[g.answerer] ? g.answerer : nextBuzzer(g) || null;
-    if (JSON.stringify(queue) !== JSON.stringify(arr(g.queue)) || (ans || null) !== (g.answerer || null)) {
-      busy = true; db.update('game/q', { queue, answerer: ans }).finally(() => { busy = false; });
+    const u = {};
+    if (JSON.stringify(queue) !== JSON.stringify(arr(g.queue)) || (ans || null) !== (g.answerer || null)) Object.assign(u, { queue, answerer: ans });
+    // 1文字ずつ出している問題文：押されたらそこで止め、×で回答者がいなくなったら続きから
+    if (g.readStart) {
+      if (ans && !g.paused) {
+        const at = S.buzz[ans]?.at || now; const len = (g.text || '').length;
+        const shown = Math.min(len, (g.readOffset || 0) + Math.max(0, Math.floor(((at - g.readStart) / 1000) * (g.cps || 6))));
+        Object.assign(u, { paused: true, readOffset: shown });
+      } else if (!ans && g.paused) Object.assign(u, { paused: false, readStart: now });
     }
+    if (Object.keys(u).length) { busy = true; db.update('game/q', u).finally(() => { busy = false; }); }
     return;
   }
   if (g.phase === 'open' && g.type === 'minhaya') return minhayaTick(g, now);
@@ -847,7 +874,7 @@ async function wrong(g, v) {
 function tick(now) {
   drawEnd($('#endc'), S.settings, now);
   const tp = $('#tmrHost'); if (tp) drawTimer(tp, S.game?.timer, now);
-  const g = G(); if (!g || g.type !== 'minhaya') return;
+  const g = G(); if (!g || (g.type !== 'minhaya' && g.type !== 'buzzer')) return;
   const n = minhayaShown(g, now);
   for (const el of document.querySelectorAll('[data-minhaya]')) { const t = (g.text || '').slice(0, n); if (el.textContent !== t) el.textContent = t; }
   for (const el of document.querySelectorAll('[data-minhaya-n]')) el.textContent = n;
@@ -856,7 +883,7 @@ function tick(now) {
 // ---------- 進行：ビンゴ ----------
 function computeBingo(seed, drawn) {
   const winners = {}; let reach = 0;
-  for (const pid of claimedPids()) {
+  for (const pid of onScreen('bingo')) {
     const card = bingoCard(seed, pid); const set = new Set();
     let won = 0;
     for (let k = 0; k < drawn.length; k++) { set.add(drawn[k]); if (!won && bingoStatus(card, set).lines > 0) won = k + 1; }
@@ -954,7 +981,7 @@ typeSel.innerHTML = Object.entries(QTYPES).map(([k, v]) => `<option value="${k}"
 $('#choiceEdit').innerHTML = SHAPES.map((s, i) => `<div class="ce ${s.cls}"><label class="radio"><input type="radio" name="answer" value="${i}"><span class="mark">${s.mark}</span></label><input name="c${i}" placeholder="選択肢${i + 1}"></div>`).join('');
 const TYPE_HINT = {
   choice: '◯をつけた選択肢が正解。早く答えるほど高得点（配点の50〜100%）。',
-  buzzer: '押した順に名前が出るので、口頭の答えを司会が ○/× で判定。正解欄は司会の手元表示と発表用。',
+  buzzer: '出題すると問題文が1文字ずつ出て、誰かが押したらそこで止まる。押した順に名前が出るので、口頭の答えを司会が ○/× で判定（×で次の人、誰もいなければ続きから表示）。正解欄は司会の手元表示と発表用。',
   free: '締切後に答えをまとめて表示。正解欄と一致するものは最初から○になっていて、タップで変更できる。',
   majority: '一番多く選ばれた選択肢を選んだ人が得点（同数なら全部）。正解の設定は不要。',
   minhaya: '問題文が1文字ずつ出る。押した人がスマホで入力→正解欄と照合して自動判定（ひらがな/カタカナ・全角半角の違いは吸収）。',
@@ -1171,6 +1198,7 @@ document.addEventListener('click', async (e) => {
   const d = b.dataset;
   switch (d.act) {
     case 'mode': return setMode(d.mode);
+    case 'mode2': { mode2 = d.mode || ''; localStorage.setItem('hostMode2', mode2); if (mode2 === 'bingo' && !S.bingo?.seed) await newBingo(); return renderRun(); }
     case 'q-prepare': return prepareQ(+d.i);
     case 'q-open': return openQ();
     case 'gain-toggle': return toggleGain(d.pid);
@@ -1197,6 +1225,9 @@ document.addEventListener('click', async (e) => {
     case 'timer-stop': return db.remove('game/timer');
     case 'hist-toggle': return toggleHist(d.k, d.pid);
     case 'mh-override': { const g = G(); if (g?.lastWrong && confirm(`${nameOf(g.lastWrong.pid)} さんの「${g.lastWrong.v}」を正解にして結果発表しますか？`)) { return revealQ({ winner: g.lastWrong.pid, winnerText: g.lastWrong.v }); } return; }
+    case 'q-pause': { const g = G(); if (!g || g.phase !== 'open' || !g.deadline) return; const now = db.now();
+      if (g.tPause == null) return db.update('game/q', { tPause: Math.max(0, g.deadline - now), tFull: Math.max(1, g.deadline - (g.barStart ?? g.openedAt)), deadline: now + 6 * 3600000 });
+      const dl = now + g.tPause; return db.update('game/q', { deadline: dl, barStart: dl - (g.tFull || g.tPause), tPause: null, tFull: null }); }
     case 'q-points': return db.update('game/q', { points: +d.p });
     case 'step': { const g = G(); const st = g && nextStep(g, sortedQ()); return st?.run(); }
     case 'q-redo': return redoQ();
@@ -1219,9 +1250,16 @@ document.addEventListener('click', async (e) => {
     case 'dfg-autopass': { const t = S.game?.dfg?.tables?.[d.t]; return t?.turn && dfgMove(d.t, t.turn, null); }
     case 'dfg-next': return dfgNext(d.t);
     case 'dfg-award': return dfgAward();
-    case 'dfg-end': if (confirm('大富豪を片付けますか？（遊んでいた人は元の画面に戻る）')) { await db.update('', { 'game/dfg': null, ...(S.game?.mode === 'dfg' ? { 'game/mode': 'lobby' } : {}) }); } return;
+    case 'dfg-end': if (confirm('大富豪を片付けますか？（遊んでいた人は元の画面に戻る）')) { const u = { 'game/dfg': null, ...(S.game?.mode === 'dfg' ? { 'game/mode': 'lobby' } : {}) }; for (const [p, v] of Object.entries(S.game?.assign || {})) if (v === 'dfg') u[`game/assign/${p}`] = null; await db.update('', u); } return;
     case 'seat-tap': return seatTap(d.pid);
     case 'scr-view': return openScreen(d.focus || '');
+    case 'dlv-pick': if (dsel.has(d.pid)) dsel.delete(d.pid); else dsel.add(d.pid); return renderRun();
+    case 'dlv-all': claimedPids().forEach((p) => dsel.add(p)); return renderRun();
+    case 'dlv-lobby': dsel.clear(); claimedPids().filter((p) => phoneMode(S.game, p) === 'lobby').forEach((p) => dsel.add(p)); return renderRun();
+    case 'dlv-quiz': dsel.clear(); quizEligible().forEach((p) => dsel.add(p)); return renderRun();
+    case 'dlv-none': dsel.clear(); return renderRun();
+    case 'dlv-go': return deliver(d.to || S.game?.mode || 'lobby');
+    case 'dlv-back': return deliver('lobby');
     case 'scr-toggle': { const L = scrShow().filter((x) => S.game?.screen?.show || x !== 'lobby'); const i = L.indexOf(d.p); if (i >= 0) L.splice(i, 1); else { if (L.length >= 4) { toast('大画面に出せるのは4つまで'); return; } L.push(d.p); } return db.set('game/screen/show', L.length ? L : null); }
     case 'scr-only': return db.set('game/screen/show', [d.p]);
     case 'scr-add': { const L = scrShow(); if (!L.includes(d.p) && L.length < 4) L.push(d.p); return db.set('game/screen/show', L); }
@@ -1229,7 +1267,7 @@ document.addEventListener('click', async (e) => {
     case 'seat-rand': return db.set('game/seatOrder', shuffle(rosterList(S.roster).filter((r) => S.claims?.[r.pid]).map((r) => r.pid)));
     case 'seat-clear': return db.set('game/seatOrder', null);
     case 'baba-pick-clear': return db.set('game/babaOpt/pick', null);
-    case 'baba-end': if (confirm('ババ抜きを片付けますか？（遊んでいた人は元の画面に戻る）')) { await db.update('', { 'game/baba': null, ...(S.game?.mode === 'baba' ? { 'game/mode': 'lobby' } : {}) }); } return;
+    case 'baba-end': if (confirm('ババ抜きを片付けますか？（遊んでいた人は元の画面に戻る）')) { const u = { 'game/baba': null, ...(S.game?.mode === 'baba' ? { 'game/mode': 'lobby' } : {}) }; for (const [p, v] of Object.entries(S.game?.assign || {})) if (v === 'baba') u[`game/assign/${p}`] = null; await db.update('', u); } return;
     case 'baba-auto': return babaDraw(d.t, null);
     case 'baba-award': return babaAward(+d.p);
     case 'hint-pick': return hintPick(d.pid, +d.gi);
@@ -1335,7 +1373,7 @@ document.addEventListener('change', (e) => {
   if (e.target.classList?.contains('tn')) db.set(`game/teams/names/${e.target.dataset.team}`, e.target.value.trim().slice(0, 12) || null);
 });
 const teamRandom = busyWrap(async () => {
-  const n = S.game?.teams?.n || 2; const ps = quizPids().sort(() => Math.random() - 0.5);
+  const n = S.game?.teams?.n || 2; const ps = quizEligible().sort(() => Math.random() - 0.5);
   if (S.game?.teams?.members && !confirm('今のチーム分けを消して、ランダムに分け直しますか？')) return;
   await db.update('game/teams', { n, members: Object.fromEntries(ps.map((p, i) => [p, i % n])) });
 });
@@ -1420,6 +1458,30 @@ function watchBaba() {
 const babaPids = () => rosterList(S.roster).filter((r) => S.claims?.[r.pid] && !r.noBaba).map((r) => r.pid);
 // 別進行：選んだ人だけで遊ぶ（ほかの人は今のモードのまま）。sep のテーブルに座っている人のスマホはババ抜きを優先して出す
 const babaPicked = () => babaPids().filter((p) => S.game?.babaOpt?.pick?.[p]);
+// ---- スマホに配信：司会が人を選んで「始める」と、その人のスマホがこの画面になる（game/assign/{pid}） ----
+const dsel = new Set();
+function deliverPanel() {
+  const g = S.game || {}; const m = g.mode || 'lobby'; const name = SCREEN_NAMES[m];
+  const follow = !!g.phoneFollow;
+  const ppl = rosterList(S.roster).filter((r) => S.claims?.[r.pid]);
+  for (const p of [...dsel]) if (!S.claims?.[p]) dsel.delete(p);
+  const here = ppl.filter((r) => phoneMode(g, r.pid) === m).length;
+  const chk = `<label class="chk"><input type="checkbox" id="phoneFollow" ${follow ? 'checked' : ''}> 司会のモードに合わせて全員のスマホを切り替える</label>`;
+  if (follow) return `<div class="card dlv"><div class="row between"><h3>スマホに配信</h3><span class="muted">全員が司会のモードに合わせて切り替わる</span></div>${chk}</div>`;
+  const chips = ppl.map((r) => { const pm = phoneMode(g, r.pid); return `<button class="chip dlv-c ${dsel.has(r.pid) ? 'on' : ''} ${pm === m ? 'here' : ''}" data-act="dlv-pick" data-pid="${r.pid}">${esc(nameOf(r.pid))}<small>${SCREEN_NAMES[pm]}</small></button>`; }).join('');
+  const n = dsel.size;
+  return `<div class="card dlv"><div class="row between"><h3>スマホに配信：${name}</h3><span class="muted">いま <b>${here}</b> / ${ppl.length}人がこの画面</span></div>
+    <div class="row wrap gap dlv-q"><button class="btn sm" data-act="dlv-all">全員を選ぶ</button><button class="btn sm" data-act="dlv-lobby">ロビーの人を選ぶ</button>${m === 'quiz' ? '<button class="btn sm" data-act="dlv-quiz">見学以外を選ぶ</button>' : ''}<button class="btn sm ghost" data-act="dlv-none">選択を外す</button></div>
+    ${ppl.length ? `<div class="chips dlv-chips">${chips}</div>` : '<p class="hint">ログインしている人がまだいません</p>'}
+    <div class="row wrap gap"><button class="btn primary" data-act="dlv-go" ${n ? '' : 'disabled'}>選んだ${n}人に「${name}」を始める</button>${mode2 && mode2 !== m ? `<button class="btn primary" data-act="dlv-go" data-to="${mode2}" ${n ? '' : 'disabled'}>「${SCREEN_NAMES[mode2]}」を始める</button>` : ''}${m !== 'lobby' ? `<button class="btn" data-act="dlv-back" ${n ? '' : 'disabled'}>選んだ人をロビーに戻す</button>` : ''}</div>
+    <p class="hint">モードを切り替えても、参加者のスマホは変わらない。ここで人を選んで「始める」を押した人のスマホだけが「${name}」になる（チップの小さい字はその人のいまの画面）。</p>${chk}</div>`;
+}
+document.addEventListener('change', (e) => { if (e.target.id === 'phoneFollow') db.set('game/phoneFollow', e.target.checked || null); });
+async function deliver(to) {
+  const u = {}; for (const p of dsel) u[p] = to === 'lobby' ? null : to;
+  await db.update('game/assign', u); toast(`${dsel.size}人のスマホを「${SCREEN_NAMES[to]}」にしました`); dsel.clear(); renderRun();
+}
+
 // ---- 大画面：出すものを司会が選ぶ（モードには連動しない）。2〜4個は分割 ----
 const PANEL_NAMES = { lobby: 'ロビー（QR）', quiz: 'クイズ', bingo: 'ビンゴ', photos: '写真', vote: '投票', ranking: 'ランキング', baba: 'ババ抜き', dfg: '大富豪' };
 const scrShow = () => { const L = arr(S.game?.screen?.show).filter((x) => PANEL_NAMES[x]); return L.length ? L : ['lobby']; };
@@ -1498,7 +1560,7 @@ const babaDeal = busyWrap(async (sep) => {
     tables[`t${ti}`] = t;
   });
   Object.assign(u, { 'game/driver': db.uid, 'game/baba': { key, at: db.now(), tables, ...(sep ? { sep: true } : {}), ...(Object.keys(turns).length ? { turns } : {}) } });
-  if (!sep) u['game/mode'] = 'baba';
+  if (!sep) { u['game/mode'] = 'baba'; for (const t of Object.values(tables)) for (const p of t.seats) u[`game/assign/${p}`] = 'baba'; }
   await db.update('', u);
 });
 // tk のテーブルで、いまの番の人が i 番目のカードを引く（i が無効ならランダム）
@@ -1637,7 +1699,7 @@ const dfgDeal = busyWrap(async (sep) => {
   const so = seatOrder(ps, arr(S.game?.seatOrder));
   splitTables(so.list, dfgSize(), so.ordered).forEach((seats, ti) => { const t = dfgDealTable(key, seats, u); tables[`t${ti}`] = t; turns[t.turn] = true; });
   Object.assign(u, { 'game/driver': db.uid, 'game/dfg': { key, at: db.now(), tables, turns, ...(sep ? { sep: true } : {}) } });
-  if (!sep) u['game/mode'] = 'dfg';
+  if (!sep) { u['game/mode'] = 'dfg'; for (const t of Object.values(tables)) for (const p of t.seats) u[`game/assign/${p}`] = 'dfg'; }
   await db.update('', u);
 });
 const dfgNext = busyWrap(async (tk) => {
