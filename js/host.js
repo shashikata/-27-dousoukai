@@ -1,10 +1,10 @@
 // 司会画面。判定・集計・得点計算はすべてここで行う。
-import { initDB } from './db.js?v=mxle8cvu';
-import { parse, check, has8, sortHand, TITLES } from './dfg.js?v=mxle8cvu';
-import { SAMPLE_QS } from './samples.js?v=mxle8cvu';
-import { cardHTML, deck, deckCount, shuffle, dropPairs, splitTables, seatOrder, nextActive, isJoker, rankOf } from './baba.js?v=mxle8cvu';
-import { $, esc, arr, QTYPES, loginKey, normPass, idOf, passOf, pad2, normalizeAnswer, isCorrectText, speedScore, bingoCard, bingoStatus, bingoLetter, keepAwake } from './common.js?v=mxle8cvu';
-import { SHAPES, TYPE_SHORT, connBanner, toast, minhayaShown, startTicker, pageURL, withParams, rosterList, ranking, choiceHTML, dispName as pubDispName, stateKey, phoneMode, fuwa, SCREEN_NAMES, drawTimer, drawEnd, teamScores, teamName, TEAM_COLORS, shrinkImage, qimgLoader , barAttrs, secAttrs, qTimerSource } from './ui.js?v=mxle8cvu';
+import { initDB } from './db.js?v=mxlpz23x';
+import { parse, check, has8, sortHand, TITLES } from './dfg.js?v=mxlpz23x';
+import { SAMPLE_QS } from './samples.js?v=mxlpz23x';
+import { cardHTML, deck, deckCount, shuffle, dropPairs, splitTables, seatOrder, nextActive, isJoker, rankOf } from './baba.js?v=mxlpz23x';
+import { $, esc, arr, QTYPES, loginKey, normPass, idOf, passOf, pad2, normalizeAnswer, isCorrectText, speedScore, bingoCard, bingoStatus, bingoLetter, keepAwake } from './common.js?v=mxlpz23x';
+import { SHAPES, TYPE_SHORT, connBanner, toast, minhayaShown, startTicker, pageURL, withParams, rosterList, ranking, choiceHTML, dispName as pubDispName, stateKey, phoneMode, fuwa, SCREEN_NAMES, drawTimer, drawEnd, teamScores, teamName, TEAM_COLORS, shrinkImage, qimgLoader , barAttrs, secAttrs, qTimerSource } from './ui.js?v=mxlpz23x';
 qTimerSource(() => S.game?.q);
 
 const S = { admins: undefined, settings: null, roster: null, claims: null, qbank: null, game: null, scores: null, bingo: null, invites: null, secrets: null, results: null, answers: {}, buzz: {} };
@@ -1546,12 +1546,12 @@ function deliverPanel() {
   const by = {}; for (const r of ppl) (by[phoneMode(g, r.pid)] ||= []).push(r.pid);
   const boxes = DLV_ORDER.map((k) => { const L = by[k] || [];
     return `<div class="dlv-box ${k === 'lobby' ? 'lobby' : ''}" data-drop-dlv="${k}">
-      <div class="dlv-h"><b>${SCREEN_NAMES[k]}</b><span class="muted">${L.length}人</span>${n ? `<button class="btn xs primary" data-act="dlv-go" data-to="${k}">選んだ${n}人をここへ</button>` : ''}</div>
+      <div class="dlv-h"><b>${SCREEN_NAMES[k]}</b><span class="muted">${L.length}人</span>${n ? `<button class="dlv-to" data-act="dlv-go" data-to="${k}" title="選んだ${n}人をここへ" aria-label="選んだ${n}人を${SCREEN_NAMES[k]}へ"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M3 8h9M8.5 4.5 12 8l-3.5 3.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>` : ''}</div>
       <div class="chips">${L.map((p) => `<button class="chip dlv-c dragc ${dsel.has(p) ? 'on' : ''}" data-act="dlv-pick" data-pid="${p}">${esc(nameOf(p))}</button>`).join('')}</div></div>`; }).join('');
   return `<div class="card dlv"><div class="row between"><h3>スマホに配信</h3><span class="muted">ログイン ${ppl.length}人</span></div>
     ${ppl.length ? `<div class="dlv-grid">${boxes}</div>` : '<p class="hint">ログインしている人がまだいません</p>'}
     <div class="row wrap gap dlv-q"><button class="btn sm" data-act="dlv-all">全員を選ぶ</button><button class="btn sm" data-act="dlv-lobby">ロビーの人を選ぶ</button><button class="btn sm" data-act="dlv-quiz">見学以外を選ぶ</button><button class="btn sm ghost" data-act="dlv-none" ${n ? '' : 'disabled'}>選択を外す（${n}人）</button></div>
-    <p class="hint">名前を出したい画面の箱へドラッグすると、その人のスマホがすぐ切り替わる。名前をタップして何人か選んでからドラッグすると、選んだ人全員が一緒に動く（箱の「選んだN人をここへ」でもOK）。司会のモードを切り替えてもスマホは変わらへん。クイズは配信してから「出題」してね。</p>${chk}</div>`;
+    <p class="hint">名前を出したい画面の箱へドラッグすると、その人のスマホがすぐ切り替わる。名前をタップして何人か選んでからドラッグすると、選んだ人全員が一緒に動く（箱の右上の矢印を押してもOK）。司会のモードを切り替えてもスマホは変わらへん。クイズは配信してから「出題」してね。</p>${chk}</div>`;
 }
 document.addEventListener('change', (e) => { if (e.target.classList?.contains('qchk')) { const id = e.target.dataset.id; if (e.target.checked) qsel.add(id); else qsel.delete(id); renderQList(); } });
 document.addEventListener('change', (e) => { if (e.target.id === 'phoneFollow') db.set('game/phoneFollow', e.target.checked || null); });
