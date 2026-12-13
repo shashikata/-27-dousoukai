@@ -1,7 +1,8 @@
 // 参加者画面（スマホ）。answers / buzz に書くだけで、判定は司会画面が行う。
-import { initDB } from './db.js?v=mxl6ww4z';
-import { $, esc, arr, loginKey, normPass, bingoCard, bingoStatus, bingoLetter, keepAwake } from './common.js?v=mxl6ww4z';
-import { SHAPES, TYPE_SHORT, connBanner, toast, minhayaShown, startTicker, view, ranking, rosterList, visibleDrawn, choiceHTML, dispName, stateKey, drawTimer, drawEnd, teamScores, teamName, TEAM_COLORS, shrinkImage, qimgLoader } from './ui.js?v=mxl6ww4z';
+import { initDB } from './db.js?v=mxl71vha';
+import { $, esc, arr, loginKey, normPass, bingoCard, bingoStatus, bingoLetter, keepAwake } from './common.js?v=mxl71vha';
+import { SHAPES, TYPE_SHORT, connBanner, toast, minhayaShown, startTicker, view, ranking, rosterList, visibleDrawn, choiceHTML, dispName, stateKey, drawTimer, drawEnd, teamScores, teamName, TEAM_COLORS, shrinkImage, qimgLoader } from './ui.js?v=mxl71vha';
+import { cardHTML, SUITS, rankLabel } from './baba.js?v=mxl71vha';
 
 const S = { roster: undefined, claims: undefined, game: undefined, settings: undefined, scores: undefined, bingo: undefined };
 const main = $('#main');
@@ -87,6 +88,7 @@ function render() {
   me.hidden = !pid;
   if (pid) drawMe(pid);
   watchMine(pid);
+  watchBaba(pid);
   if (!pid) { menu = false; return renderLogin(); }
   if (!PEEK && (menu || (!S.roster[pid].nick && !localStorage.getItem(`nickAsked:${pid}`)))) return renderNick(pid);
   const g = S.game || {};
@@ -98,6 +100,7 @@ function render() {
   if (g.mode === 'quiz' && g.q) return renderQuiz(pid, g.q);
   if (g.mode === 'vote') return renderVote(pid, g.vote || {});
   if (g.mode === 'bingo') return renderBingo(pid);
+  if (g.mode === 'baba') return renderBaba(pid);
   if (g.mode === 'ranking') return renderRanking(pid);
   if (g.mode === 'photos') return show(`photos:${photoSig(pid)}`, () => `<div class="card center"><p class="big">写真を上映中</p><p class="muted">大画面を見てね</p></div>${photoCard(pid)}`);
   return show(`lobby:${pid}:${nameOf(pid)}:${photoSig(pid)}`, () => `<div class="card center hello">
@@ -355,6 +358,131 @@ function renderBingo(pid) {
   });
 }
 
+// ---------- ババ抜き ----------
+const BP = { id: null, handObj: undefined, acts: {}, unsubs: [], sel: null, seenN: {}, seenH: undefined, fromRect: null };
+function watchBaba(pid) {
+  const k = S.game?.mode === 'baba' ? S.game?.baba?.key : null;
+  const id = k && pid ? `${k}:${pid}` : null;
+  if (id === BP.id) return;
+  BP.unsubs.forEach((u) => u()); BP.unsubs = []; BP.id = id; BP.handObj = undefined; BP.acts = {}; BP.sel = null; BP.seenN = {}; BP.seenH = undefined;
+  if (!id) return;
+  BP.unsubs.push(db.sub(`babaHands/${k}/${pid}`, (v) => { BP.handObj = v; render(); }));
+  BP.unsubs.push(db.sub(`babaAct/${k}`, (v) => { BP.acts = v || {}; render(); }));
+}
+const initial = (pid) => [...(nameOf(pid) || '?')][0];
+// 席の配置：自分は下。ほかの人は左→上→右の順（引く向きと同じ時計回り）
+function babaSeatPos(k, n) {
+  const a = Math.PI * (1 + (k + 1) / (n + 1)); // π〜2π（左→上→右）
+  return { x: 50 + Math.cos(a) * 44, y: 58 + Math.sin(a) * 46 };
+}
+function miniBacks(n) { const m = Math.min(n, 7); return `<span class="bb-mini">${Array.from({ length: m }, () => '<i></i>').join('')}</span>`; }
+function renderBaba(pid) {
+  const b = S.game?.baba || {};
+  if (!b.tables) return show('baba-wait', '<div class="card center"><p class="big">ババ抜き 準備中…</p></div>');
+  const tk = Object.keys(b.tables).find((k) => arr(b.tables[k].seats).includes(pid));
+  if (!tk) return show(`baba-none:${b.key}`, '<div class="card center"><p class="big">ババ抜き</p><p class="muted">今回はお休み。大画面を見てね</p></div>');
+  const t = b.tables[tk]; const seats = arr(t.seats);
+  if (BP.handObj === undefined) return show('baba-load', '<div class="card center"><p class="muted">カードを配っています…</p></div>');
+  const hand = arr(BP.handObj?.c);
+  const me = seats.indexOf(pid); const others = [...seats.slice(me + 1), ...seats.slice(0, me)];
+  const myTurn = t.turn === pid; const victim = t.from === pid; const out = t.out?.[pid]; const lose = t.loser === pid;
+  const aim = victim ? BP.acts[t.turn]?.i : null;
+  const vCount = myTurn ? t.counts?.[t.from] || 0 : 0;
+  if (!myTurn || BP.sel >= vCount) BP.sel = null;
+  // 動き：直前の手札を覚えておいて、引いた・引かれたカードを飛ばす
+  // 動き：自分が関わる動き（引いた／引かれた）は手札のノードに入ってくる。ほかの人どうしは game の last で
+  const hn = BP.handObj?.n ?? 0; let mine = null;
+  if (BP.seenH === undefined) BP.seenH = hn; else if (hn > BP.seenH) { BP.seenH = hn; mine = BP.handObj; }
+  const lastN = BP.seenN[tk]; BP.seenN[tk] = t.last?.n ?? 0;
+  const other = lastN !== undefined && t.last && t.last.n > lastN && t.last.by !== pid && t.last.from !== pid ? t.last : null;
+  const mv = mine ? (mine.lost ? { by: mine.by, from: pid, lost: mine.lost } : { by: pid, from: mine.from, pair: mine.pair, got: mine.got }) : other;
+  const lostCard = mine?.lost || null;
+  const lostRect = lostCard ? main.querySelector(`.bb-me [data-c="${lostCard}"]`)?.getBoundingClientRect() : null;
+  const gotCard = mine?.got || null;
+  const ended = !t.turn;
+  let msg;
+  if (lose) msg = '<b class="ngc">ババが残った…</b>';
+  else if (out) msg = `<b class="okc">あがり！ ${out}位</b>${ended ? '' : '<small>ほかの人を応援してね</small>'}`;
+  else if (ended) msg = 'おしまい';
+  else if (myTurn) msg = `<b>あなたの番</b><small>${esc(nameOf(t.from))} さんから1枚引いてね</small>`;
+  else if (victim) msg = `<b>${esc(nameOf(t.turn))} さんが選んでる…</b><small>ジョーカーを引かせよう</small>`;
+  else msg = `${esc(nameOf(t.turn))} さん → ${esc(nameOf(t.from))} さん`;
+  const sig = `baba:${b.key}:${tk}:${t.n}:${hand.join()}:${aim}:${BP.sel}:${t.turn}:${lose}:${out}`;
+  show(sig, () => {
+    const seatHTML = others.map((p, k) => {
+      const pos = babaSeatPos(k, others.length); const c = t.counts?.[p] || 0;
+      const cls = [t.turn === p ? 'turn' : '', t.from === p ? 'from' : '', t.out?.[p] ? 'out' : '', t.loser === p ? 'lose' : ''].join(' ');
+      const tag = t.loser === p ? '<em class="ng">ババ</em>' : t.out?.[p] ? `<em class="ok">${t.out[p]}位</em>` : t.turn === p ? '<em class="acc">引く番</em>' : t.from === p ? '<em>引かれる</em>' : '';
+      return `<div class="bb-seat ${cls}" data-seat="${p}" style="left:${pos.x}%;top:${pos.y}%"><span class="bb-av">${esc(initial(p))}</span><span class="bb-nm">${esc(nameOf(p))}</span>${miniBacks(c)}<span class="bb-ct">${c}枚</span>${tag}</div>`;
+    }).join('');
+    const discard = 53 - Object.values(t.counts || {}).reduce((a, x) => a + x, 0);
+    const pick = myTurn ? `<div class="bb-pick"><div class="bb-pick-fan" style="--n:${vCount}">${Array.from({ length: vCount }, (_, i) => {
+      const r = (i - (vCount - 1) / 2); return `<button class="bb-pc ${BP.sel === i ? 'on' : ''}" data-act="baba-sel" data-i="${i}" style="--r:${r * Math.min(7, 50 / vCount)}deg;--dy:${Math.abs(r) * Math.abs(r) * Math.min(2.2, 20 / vCount)}px">${cardHTML(null)}</button>`;
+    }).join('')}</div>
+      <button class="btn primary big bb-go" data-act="baba-draw" ${BP.sel == null ? 'disabled' : ''}>${BP.sel == null ? 'カードをタップして選ぶ' : 'このカードを引く'}</button></div>` : '';
+    const mine = hand.length ? `<div class="bb-hand" style="--n:${hand.length}">${hand.map((c, i) => {
+      const r = (i - (hand.length - 1) / 2);
+      return `<span class="bb-hc ${aim === i ? 'aimed' : ''} ${c === gotCard ? 'got' : ''}" data-c="${c}" style="--r:${r * Math.min(6, 44 / hand.length)}deg;--dy:${Math.abs(r) * Math.abs(r) * Math.min(1.6, 16 / hand.length)}px">${cardHTML(c)}</span>`;
+    }).join('')}</div>` : '<p class="bb-empty">手札なし</p>';
+    return `<div class="bb ${myTurn ? 'myturn' : ''} ${victim ? 'victim' : ''}">
+      <div class="bb-msg">${msg}</div>
+      <div class="bb-round"><div class="bb-oval"></div>${seatHTML}
+        <div class="bb-center"><div class="bb-pile" data-pile>${discard > 0 ? '<span class="pc back"></span><span class="pc back"></span>' : ''}</div><small>捨て札 ${discard}枚</small></div></div>
+      ${pick}
+      <div class="bb-me" data-seat="${pid}"><div class="bb-mehead"><span class="bb-av">${esc(initial(pid))}</span>${esc(nameOf(pid))}<small>${hand.length}枚</small>${hand.length > 1 && !myTurn ? '<button class="btn sm ghost" data-act="baba-shuf">シャッフル</button>' : ''}</div>${mine}</div>
+    </div>`;
+  });
+  // 動き
+  if (mv) requestAnimationFrame(() => babaMotion(mv, pid, { lostCard, lostRect, gotCard }));
+}
+// カードを飛ばす（3Dで裏返しながら）。from/to は DOMRect
+function flyCard(from, to, { face = null, flip = false, delay = 0, dur = 750 } = {}) {
+  if (!from || !to) return;
+  const el = document.createElement('div'); el.className = 'bb-fly';
+  el.innerHTML = `<div class="bb-fly-in"><div class="f back">${cardHTML(null)}</div>${face ? `<div class="f front">${cardHTML(face)}</div>` : ''}</div>`;
+  document.body.append(el);
+  const w = 54; const h = 76;
+  const x0 = from.left + from.width / 2 - w / 2; const y0 = from.top + from.height / 2 - h / 2;
+  const x1 = to.left + to.width / 2 - w / 2; const y1 = to.top + to.height / 2 - h / 2;
+  const mx = (x0 + x1) / 2; const my = Math.min(y0, y1) - 60;
+  const r0 = flip ? 0 : face ? 180 : 0; const r1 = flip ? 180 : r0;
+  el.animate([
+    { transform: `translate(${x0}px, ${y0}px) scale(1)`, opacity: 0 },
+    { transform: `translate(${x0}px, ${y0 - 14}px) scale(1.08)`, opacity: 1, offset: 0.12 },
+    { transform: `translate(${mx}px, ${my}px) scale(1.35)`, offset: 0.55 },
+    { transform: `translate(${x1}px, ${y1}px) scale(1)`, opacity: 1 },
+  ], { duration: dur, delay, easing: 'cubic-bezier(.3,.7,.3,1)', fill: 'both' });
+  el.firstChild.animate([{ transform: `rotateY(${r0}deg) rotateZ(-8deg)` }, { transform: `rotateY(${r1}deg) rotateZ(0deg)` }], { duration: dur, delay, easing: 'ease-in-out', fill: 'both' });
+  setTimeout(() => el.remove(), dur + delay + 120);
+}
+const rectOf = (sel) => main.querySelector(sel)?.getBoundingClientRect();
+function babaMotion(mv, pid, { lostCard, lostRect, gotCard }) {
+  const seat = (p) => (p === pid ? rectOf('.bb-me .bb-mehead') : rectOf(`.bb-seat[data-seat="${p}"]`));
+  const pile = rectOf('[data-pile]');
+  if (mv.by === pid) {
+    // 自分が引いた：選んだカードの位置から手札へ、表に返す
+    const to = gotCard ? rectOf(`.bb-me [data-c="${gotCard}"]`) : seat(pid);
+    const from = BP.fromRect || seat(mv.from); BP.fromRect = null;
+    flyCard(from, to, { face: gotCard || (mv.pair ? mv.pair[1] : null), flip: true });
+    if (gotCard) { const el = main.querySelector(`.bb-me [data-c="${gotCard}"]`); el?.classList.add('arrive'); }
+    vib([20, 30, 20]);
+  } else if (mv.from === pid) {
+    // 自分が引かれた：そのカードが引いた人のほうへ飛んでいく
+    flyCard(lostRect || seat(pid), seat(mv.by), { face: lostCard, flip: false });
+    vib(30);
+    if (lostCard) toast(`${nameOf(mv.by)} さんに ${lostCard === 'JK' ? 'ジョーカー' : `${SUITS[lostCard[0]]}${rankLabel(lostCard)}`} を引かれた`, 1800);
+  } else {
+    flyCard(seat(mv.from), seat(mv.by), {});
+  }
+  if (mv.pair) {
+    const at = mv.by === pid ? rectOf('.bb-me .bb-mehead') : seat(mv.by);
+    setTimeout(() => {
+      mv.pair.forEach((c, k) => flyCard(at, pile, { face: c, delay: k * 120, dur: 650 }));
+      const p = main.querySelector('.bb-center'); if (p) { const s = document.createElement('div'); s.className = 'bb-pairmsg'; s.textContent = `${nameOf(mv.by)} さん ペア！`; p.append(s); setTimeout(() => s.remove(), 1600); }
+    }, 700);
+  }
+}
+
 function renderRanking(pid) {
   const list = ranking(S.roster, S.claims, S.scores);
   const me = list.find((r) => r.pid === pid);
@@ -403,6 +531,18 @@ main.addEventListener('click', async (e) => {
   } else if (d.act === 'answer') { for (const x of main.querySelectorAll('.choice')) x.disabled = true; b.classList.add('chosen'); sendAnswer(+d.v); }
   else if (d.act === 'buzz') { b.disabled = true; buzz(); }
   else if (d.act === 'vote' && pid) sendVote(pid, d.pid);
+  else if (d.act === 'baba-sel' && pid) {
+    const i = +d.i; BP.sel = BP.sel === i ? null : i; render();
+    const k = S.game?.baba?.key; if (k) db.set(`babaAct/${k}/${pid}`, { t: 'aim', i: BP.sel ?? -1, at: db.TS }).catch(() => {});
+  } else if (d.act === 'baba-draw' && pid && BP.sel != null) {
+    const k = S.game?.baba?.key; if (!k) return;
+    BP.fromRect = main.querySelector(`.bb-pc[data-i="${BP.sel}"]`)?.getBoundingClientRect() || null;
+    b.disabled = true; b.textContent = '引いています…';
+    main.querySelector(`.bb-pc[data-i="${BP.sel}"]`)?.classList.add('pulling');
+    db.set(`babaAct/${k}/${pid}`, { t: 'draw', i: BP.sel, at: db.TS }).catch(() => { toast('引けませんでした'); b.disabled = false; });
+  } else if (d.act === 'baba-shuf' && pid) {
+    const k = S.game?.baba?.key; if (k) db.set(`babaAct/${k}/${pid}`, { t: 'shuffle', at: db.TS }).then(() => toast('シャッフルしました')).catch(() => {});
+  }
   else if (d.act === 'mark' && pid && S.bingo?.seed) {
     const n = +d.n; const seed = S.bingo.seed;
     const { list } = visibleDrawn(S.bingo, db.now());

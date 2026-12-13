@@ -75,6 +75,9 @@ photos/{id}: "data:image/jpeg;base64,..."   長辺1920px・0.9MB以内にスマ�
 photoThumbs/{id}: 360pxのサムネ          司会のみ読める
 photoMeta/{id}: { pid, at, cap }         司会のみ読める。送信は settings/photoUpload が true のときだけ
 photoMine/{pid}/{id}: true               本人と司会が読める（送った枚数。1人10枚はスマホ側で制限）
+babaHands/{bk}/{pid}: { c: [カード], n, got|lost, from|by, pair }   ババ抜きの手札。本人と司会だけ読める。n/got/lost はスマホの動き用
+babaAct/{bk}/{pid}: { t: 'aim'|'draw'|'shuffle', i, at }   本人が書く（aim/draw は game/baba/turns/{pid} のときだけ）。全員読める（狙われてるカードの表示に使う）。司会が処理して消す
+game/baba: { key, tables/{tk}: { seats[], counts/{pid}, turn: 引く人, from: 引かれる人, out/{pid}: 上がり順, loser, n, last: {by, from, i, n, at, pair} }, turns/{pid}: true }   game/babaOpt: { size: 1テーブルの人数 }
 hintWord/{rk}: "お題"                     ヒント当てのお題。司会と、game/q/key が一致・ready 以外・game/q/guesserUids/{uid} に入っていない人が読める
 game/q（hint）: guessers/{pid}: グループ番号, guesserUids/{uid}: true, hg: [{n: グループ名, g: 当てる人pid, m: [メンバーpid]}], done/{k}: 正解時刻
 game/photo: { id, at, cap, by, i, n }    大画面に映す写真。game/photoOpt: { by: 名前を出すか, auto: 自動送り秒 }
@@ -119,6 +122,7 @@ bingo: { seed, drawn{0..n}: 番号, winners/{pid}: 何番目の抽選で揃っ�
 - チーム戦の大画面: ロビーはチームごとのメンバー一覧（チーム分け発表）、クイズ・ビンゴ・投票中は上にチームの点数バー
 - 終わりの時刻までの残り: 3画面の隅に「21:00まで あと1時間23分」（設定タブで時刻とオン/オフ。既定は21:00でオン。当日以外は出さない）
 - 全員のスマホ上部に持ち点（増減で +N が出る）とチーム
+- ババ抜き: モード「ババ抜き」。ログイン中の人を1テーブル size 人前後に分けて配る（カード=`js/baba.js`）。引く人のスマホに相手の手札が立体の扇で出て、タップで選ぶ（相手のスマホに「狙われてる」）→「このカードを引く」。司会（driver）が処理してペアを自動で捨てる。カードが席から席へ3Dで飛ぶ。大画面はテーブルごとの丸テーブル。終わったら「ババ以外に+50点」
 - 例題: 問題タブの「例題を追加」で全形式1問ずつ（`js/samples.js`。一般常識なのでリポジトリに置いてよい）
 - 参加者の画面を見る: 司会の進行タブ右（スマホでは状況の下）。`index.html?as=pid` を iframe で開く見るだけモード（クリック・送信は無効）
 

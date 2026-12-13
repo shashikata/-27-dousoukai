@@ -1,5 +1,5 @@
 // データベースの薄いラッパー。本番はFirebase、?fake=host:port のときはテスト用サーバーを使う。
-import { firebaseConfig } from './config.js?v=mxl6ww4z';
+import { firebaseConfig } from './config.js?v=mxl71vha';
 
 const params = new URLSearchParams(location.search);
 const fakeHost = params.get('fake');
@@ -9,7 +9,7 @@ let impl;
 export async function initDB() {
   if (impl) return impl;
   if (fakeHost) {
-    const mod = await import('./fakedb.js?v=mxl6ww4z');
+    const mod = await import('./fakedb.js?v=mxl71vha');
     impl = await mod.connect(fakeHost);
     return impl;
   }

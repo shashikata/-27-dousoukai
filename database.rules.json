@@ -117,6 +117,24 @@
         ".validate": "newData.isString() && newData.val().length <= 60"
       }
     },
+    "babaHands": {
+      ".write": "auth != null && root.child('admins/' + auth.uid).exists()",
+      "$bk": {
+        "$pid": {
+          ".read": "auth != null && (root.child('admins/' + auth.uid).exists() || root.child('claims/' + $pid).val() === auth.uid)"
+        }
+      }
+    },
+    "babaAct": {
+      ".write": "auth != null && root.child('admins/' + auth.uid).exists()",
+      "$bk": {
+        ".read": "auth != null",
+        "$pid": {
+          ".write": "auth != null && root.child('claims/' + $pid).val() === auth.uid && root.child('game/baba/key').val() === $bk",
+          ".validate": "newData.hasChildren(['t', 'at']) && newData.child('at').val() === now && (newData.child('t').val() === 'shuffle' || ((newData.child('t').val() === 'aim' || newData.child('t').val() === 'draw') && root.child('game/baba/turns/' + $pid).val() === true)) && (!newData.child('i').exists() || newData.child('i').isNumber())"
+        }
+      }
+    },
     "ballots": {
       ".read": "auth != null && root.child('admins/' + auth.uid).exists()",
       ".write": "auth != null && root.child('admins/' + auth.uid).exists()",

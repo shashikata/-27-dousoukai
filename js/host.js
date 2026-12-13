@@ -1,8 +1,9 @@
 // 司会画面。判定・集計・得点計算はすべてここで行う。
-import { initDB } from './db.js?v=mxl6ww4z';
-import { SAMPLE_QS } from './samples.js?v=mxl6ww4z';
-import { $, esc, arr, QTYPES, loginKey, normPass, idOf, passOf, pad2, normalizeAnswer, isCorrectText, speedScore, bingoCard, bingoStatus, bingoLetter, keepAwake } from './common.js?v=mxl6ww4z';
-import { SHAPES, TYPE_SHORT, connBanner, toast, minhayaShown, startTicker, pageURL, withParams, rosterList, ranking, choiceHTML, dispName as pubDispName, stateKey, drawTimer, drawEnd, teamScores, teamName, TEAM_COLORS, shrinkImage, qimgLoader } from './ui.js?v=mxl6ww4z';
+import { initDB } from './db.js?v=mxl71vha';
+import { SAMPLE_QS } from './samples.js?v=mxl71vha';
+import { deck, shuffle, dropPairs, splitTables, nextActive, isJoker, rankOf } from './baba.js?v=mxl71vha';
+import { $, esc, arr, QTYPES, loginKey, normPass, idOf, passOf, pad2, normalizeAnswer, isCorrectText, speedScore, bingoCard, bingoStatus, bingoLetter, keepAwake } from './common.js?v=mxl71vha';
+import { SHAPES, TYPE_SHORT, connBanner, toast, minhayaShown, startTicker, pageURL, withParams, rosterList, ranking, choiceHTML, dispName as pubDispName, stateKey, drawTimer, drawEnd, teamScores, teamName, TEAM_COLORS, shrinkImage, qimgLoader } from './ui.js?v=mxl71vha';
 
 const S = { admins: undefined, settings: null, roster: null, claims: null, qbank: null, game: null, scores: null, bingo: null, invites: null, secrets: null, results: null, answers: {}, buzz: {} };
 let db;
@@ -64,7 +65,7 @@ function startAdmin() {
   for (const [k, path] of Object.entries(subs)) {
     db.sub(path, (v) => {
       S[k] = v;
-      if (k === 'game') { watchRound(); watchVote(); }
+      if (k === 'game') { watchRound(); watchVote(); watchBaba(); }
       onChange(k);
     });
   }
@@ -129,7 +130,7 @@ let judge = { rk: null, ok: {} };
 let award = {}; // ポイント形式の問題で配る点 pid → 点
 
 // ---------- 進行：モード ----------
-const MODES = [['lobby', 'ロビー'], ['quiz', 'クイズ'], ['bingo', 'ビンゴ'], ['photos', '写真'], ['vote', '投票'], ['ranking', 'ランキング']];
+const MODES = [['lobby', 'ロビー'], ['quiz', 'クイズ'], ['bingo', 'ビンゴ'], ['photos', '写真'], ['vote', '投票'], ['baba', 'ババ抜き'], ['ranking', 'ランキング']];
 function renderModebar() {
   const m = S.game?.mode || 'lobby';
   $('#modebar').innerHTML = MODES.map(([k, l]) => `<button class="${m === k ? 'on' : ''}" data-act="mode" data-mode="${k}">${l}</button>`).join('');
@@ -153,6 +154,7 @@ function renderRun() {
   else if (m === 'ranking') el.innerHTML = rankingPanel();
   else if (m === 'photos') el.innerHTML = photosPanel();
   else if (m === 'vote') el.innerHTML = votePanel();
+  else if (m === 'baba') el.innerHTML = babaPanel();
   else el.innerHTML = lobbyPanel();
   if (jumpOpen) { const j = el.querySelector('.qjump'); if (j) j.open = true; }
   renderStatus();
@@ -219,6 +221,19 @@ function renderStatus() {
       cell = (r) => (rv ? { cls: gains[r.pid] ? 'good' : '', v: gains[r.pid] ? `+${gains[r.pid]}` : '—' }
         : award[r.pid] != null ? { cls: 'now', v: `+${award[r.pid]}（タップで取り消し）`, act: 'pt-toggle' } : { cls: '', v: g.phase === 'open' ? 'タップで付与' : '—', act: g.phase === 'open' ? 'pt-toggle' : null });
     }
+  } else if (m === 'baba' && S.game?.baba?.tables) {
+    title = 'ババ抜きの状況';
+    const tabs = Object.entries(S.game.baba.tables).sort((x, y) => x[0].localeCompare(y[0], 'en', { numeric: true }));
+    const where = {}; tabs.forEach(([, t], i) => arr(t.seats).forEach((p) => { where[p] = { t, i }; }));
+    sum = `${tabs.length}テーブル　終了 <b>${tabs.filter(([, t]) => !t.turn).length}</b>`;
+    cell = (r) => {
+      const w = where[r.pid]; if (!w) return { cls: 'off', v: '参加なし' };
+      const t = w.t; const c = t.counts?.[r.pid] ?? 0; const pre = `T${w.i + 1} `;
+      if (t.loser === r.pid) return { cls: 'bad', v: pre + 'ババ' };
+      if (t.out?.[r.pid]) return { cls: 'good', v: pre + `あがり ${t.out[r.pid]}位` };
+      if (t.turn === r.pid) return { cls: 'now', v: pre + `引く番（${c}枚）` };
+      return { cls: 'done', v: pre + `${c}枚${t.from === r.pid ? '・引かれる' : ''}` };
+    };
   } else if (m === 'bingo' && S.bingo?.seed) {
     title = 'ビンゴの状況';
     const drawn = arr(S.bingo.drawn); const set = new Set(drawn); const w = S.bingo.winners || {};
@@ -746,6 +761,7 @@ function drive() {
     const n = Object.keys(S.ballots || {}).length;
     if (n !== (v.count || 0)) { busy = true; db.set('game/vote/count', n).finally(() => { busy = false; }); }
   }
+  if (S.game?.mode === 'baba' && S.game?.driver === db.uid && !busy) driveBaba();
   const ph = S.game?.photo; const auto = S.game?.photoOpt?.auto;
   if (S.game?.mode === 'photos' && S.game?.driver === db.uid && auto && ph?.at && !busy && db.now() - ph.at > auto * 1000) return stepPhoto(1);
   const g = G();
@@ -1168,6 +1184,10 @@ document.addEventListener('click', async (e) => {
     case 'relay-pick': { const o = arr(G()?.order); const i = o.indexOf(d.pid); if (i >= 0) o.splice(i, 1); else o.push(d.pid); return relaySetOrder(o); }
     case 'relay-rand': { const c = quizPids().sort(() => Math.random() - 0.5); return relaySetOrder(c.slice(0, +d.n || 5)); }
     case 'relay-clear': return relaySetOrder([]);
+    case 'baba-size': return db.set('game/babaOpt/size', +d.s);
+    case 'baba-deal': return babaDeal();
+    case 'baba-auto': return babaDraw(d.t, null);
+    case 'baba-award': return babaAward(+d.p);
     case 'hint-pick': return hintPick(d.pid, +d.gi);
     case 'hint-rand': return hintRand();
     case 'hint-ok': return hintOk(+d.k);
@@ -1334,3 +1354,102 @@ $('#peekBox').addEventListener('toggle', () => { drawPeekSel(); loadPeek(); });
 $('#peekPid').addEventListener('change', (e) => { localStorage.setItem('peekPid', e.target.value); loadPeek(); });
 $('#peekReload').addEventListener('click', () => { const fr = $('#peekFrame'); fr.dataset.src = ''; loadPeek(); });
 db.sub('roster', () => setTimeout(drawPeekSel, 0));
+
+// ---------- ババ抜き（手札は司会が全員分を持って、引く操作を処理する） ----------
+const BB = { key: null, hands: {}, acts: {}, unsubs: [] };
+function watchBaba() {
+  const k = S.game?.baba?.key || null;
+  if (k === BB.key) return;
+  BB.unsubs.forEach((u) => u()); BB.unsubs = []; BB.key = k; BB.hands = {}; BB.acts = {};
+  if (!k) return;
+  BB.unsubs.push(db.sub(`babaHands/${k}`, (v) => { BB.hands = v || {}; renderRun(); }));
+  BB.unsubs.push(db.sub(`babaAct/${k}`, (v) => { BB.acts = v || {}; }));
+}
+const babaPids = () => rosterList(S.roster).filter((r) => S.claims?.[r.pid] && !r.noBaba).map((r) => r.pid);
+function babaPanel() {
+  const b = S.game?.baba; const size = +S.game?.babaOpt?.size || 5; const n = babaPids().length;
+  const opts = `<div class="row wrap gap"><span>1テーブル</span>${[3, 4, 5, 6, 8].map((s) => `<button class="btn sm ${size === s ? 'on' : ''}" data-act="baba-size" data-s="${s}">${s}人</button>`).join('')}<span class="muted">ログイン中 ${n}人 → ${n >= 2 ? `${splitCount(n, size)}テーブル` : '2人以上必要'}</span></div>`;
+  if (!b?.tables) return `<div class="card"><h2>ババ抜き</h2><p class="hint">ログインしている人をテーブルに分けて配る。各自のスマホに手札が出て、自分の番に隣の人のカードをタップして引く。同じ数字の2枚は自動で捨てる。</p>${opts}<button class="btn primary big" data-act="baba-deal" ${n >= 2 ? '' : 'disabled'}>配って始める</button></div>`;
+  const ts = Object.entries(b.tables).sort((x, y) => x[0].localeCompare(y[0], 'en', { numeric: true }));
+  const rows = ts.map(([tk, t], ti) => {
+    const seats = arr(t.seats); const out = t.out || {};
+    const ppl = seats.map((p) => {
+      const tag = t.loser === p ? '<em class="ngc">ババ</em>' : out[p] ? `<em class="okc">${out[p]}位</em>` : t.turn === p ? '<em class="acc">引く番</em>' : t.from === p ? '<em>引かれる</em>' : '';
+      return `<span class="bb-hp ${t.turn === p ? 'on' : ''}">${esc(nameOf(p))}<small>${t.counts?.[p] ?? 0}枚</small>${tag}</span>`;
+    }).join('');
+    return `<div class="bb-ht"><div class="row between"><b>テーブル${ti + 1}</b>${t.loser !== undefined && !t.turn ? '<span class="muted">終了</span>' : `<button class="btn sm" data-act="baba-auto" data-t="${tk}">${esc(nameOf(t.turn))} さんの代わりに引く</button>`}</div><div class="bb-hps">${ppl}</div></div>`;
+  }).join('');
+  const done = ts.every(([, t]) => !t.turn);
+  const winners = ts.flatMap(([, t]) => arr(t.seats).filter((p) => t.out?.[p] && t.loser !== p));
+  return `<div class="card"><h2>ババ抜き${done ? '（全テーブル終了）' : ''}</h2>${rows}
+    ${done ? `<div class="row wrap gap"><button class="btn primary" data-act="baba-award" data-p="50">ババ以外の${winners.length}人に +50点</button><button class="btn" data-act="baba-award" data-p="100">+100点</button></div>` : ''}
+    <hr>${opts}<button class="btn ${done ? 'primary' : ''}" data-act="baba-deal">${done ? 'もう一回（配り直す）' : '配り直す'}</button></div>`;
+}
+const splitCount = (n, size) => Math.max(1, Math.round(n / Math.max(2, size)));
+const babaDeal = busyWrap(async () => {
+  const ps = babaPids(); if (ps.length < 2) return toast('2人以上ログインしてね');
+  const b = S.game?.baba; if (b?.tables && Object.values(b.tables).some((t) => t.turn) && !confirm('今のババ抜きをやめて配り直しますか？')) return;
+  const size = +S.game?.babaOpt?.size || 5; const key = db.key(); const u = {}; const tables = {}; const turns = {};
+  splitTables(ps, size).forEach((seats, ti) => {
+    const d = shuffle(deck()); const hands = seats.map(() => []);
+    d.forEach((c, i) => hands[i % seats.length].push(c));
+    const counts = {}; const out = {}; let rank = 0;
+    seats.forEach((p, i) => { const { hand } = dropPairs(hands[i]); u[`babaHands/${key}/${p}`] = { c: hand, n: 0 }; counts[p] = hand.length; });
+    for (const p of seats) if (!counts[p]) out[p] = ++rank;
+    const left = seats.filter((p) => !out[p]);
+    const t = { seats, counts, n: 0 };
+    if (Object.keys(out).length) t.out = out;
+    if (left.length >= 2) { t.turn = left[0]; t.from = nextActive(seats, out, left[0]); turns[left[0]] = true; } else t.loser = left[0] || '';
+    tables[`t${ti}`] = t;
+  });
+  Object.assign(u, { 'game/mode': 'baba', 'game/driver': db.uid, 'game/baba': { key, at: db.now(), tables, ...(Object.keys(turns).length ? { turns } : {}) } });
+  await db.update('', u);
+});
+// tk のテーブルで、いまの番の人が i 番目のカードを引く（i が無効ならランダム）
+const babaDraw = busyWrap(async (tk, idx) => {
+  const b = S.game?.baba; const t = b?.tables?.[tk]; if (!t?.turn || !t.from) return;
+  const drawer = t.turn; const victim = t.from; const seats = arr(t.seats);
+  const vh = arr(BB.hands[victim]?.c); const dh = arr(BB.hands[drawer]?.c);
+  if (!vh.length) return;
+  const i = Number.isInteger(idx) && idx >= 0 && idx < vh.length ? idx : Math.floor(Math.random() * vh.length);
+  const card = vh.splice(i, 1)[0];
+  const j = isJoker(card) ? -1 : dh.findIndex((c) => rankOf(c) === rankOf(card));
+  let pair = null;
+  if (j >= 0) { pair = [dh[j], card]; dh.splice(j, 1); } else dh.splice(Math.floor(Math.random() * (dh.length + 1)), 0, card);
+  const out = { ...(t.out || {}) }; let rank = Object.keys(out).length;
+  if (!dh.length && !out[drawer]) out[drawer] = ++rank;
+  if (!vh.length && !out[victim]) out[victim] = ++rank;
+  const left = seats.filter((p) => !out[p]);
+  const n = (t.n || 0) + 1;
+  const nt = { seats, counts: { ...t.counts, [drawer]: dh.length, [victim]: vh.length }, n, last: { by: drawer, from: victim, i, n, at: db.now(), ...(pair ? { pair } : {}) } };
+  if (Object.keys(out).length) nt.out = out;
+  // 本人だけが読める手札に、何が起きたかも入れておく（スマホの動きに使う）
+  const u = { [`babaHands/${b.key}/${drawer}`]: { c: dh, n, from: victim, ...(pair ? { pair } : { got: card }) }, [`babaHands/${b.key}/${victim}`]: { c: vh, n, by: drawer, lost: card }, [`babaAct/${b.key}/${drawer}`]: null, [`game/baba/turns/${drawer}`]: null };
+  if (left.length <= 1) nt.loser = left[0] || '';
+  else {
+    nt.turn = out[victim] ? nextActive(seats, out, victim) : victim; nt.from = nextActive(seats, out, nt.turn);
+    u[`game/baba/turns/${nt.turn}`] = true;
+  }
+  u[`game/baba/tables/${tk}`] = nt;
+  await db.update('', u);
+});
+const babaShuffle = busyWrap(async (pid) => {
+  const b = S.game?.baba; const h = arr(BB.hands[pid]?.c);
+  await db.update('', { [`babaHands/${b.key}/${pid}/c`]: shuffle(h), [`babaAct/${b.key}/${pid}`]: null });
+});
+function driveBaba() {
+  const b = S.game?.baba; if (!b?.tables || BB.key !== b.key) return;
+  for (const [tk, t] of Object.entries(b.tables)) {
+    const a = t.turn && BB.acts[t.turn];
+    if (a?.t === 'draw' && arr(BB.hands[t.from]?.c).length) return babaDraw(tk, a.i);
+  }
+  for (const [pid, a] of Object.entries(BB.acts)) if (a?.t === 'shuffle' && BB.hands[pid]) return babaShuffle(pid);
+}
+const babaAward = busyWrap(async (pts) => {
+  const b = S.game?.baba; if (!b?.tables) return;
+  const ws = Object.values(b.tables).flatMap((t) => arr(t.seats).filter((p) => t.out?.[p] && t.loser !== p));
+  if (!ws.length || !confirm(`ババ以外の ${ws.length}人に +${pts}点 を配りますか？`)) return;
+  const u = { 'game/award': { key: db.key(), at: db.TS, pts, note: 'ババ抜き', pids: Object.fromEntries(ws.map((p) => [p, true])) } };
+  for (const p of ws) u[`scores/${p}`] = (S.scores?.[p] || 0) + pts;
+  await db.update('', u); toast(`${ws.length}人に +${pts}点`);
+});
