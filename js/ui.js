@@ -1,5 +1,5 @@
 // 3画面で共通の表示まわり
-import { esc, arr } from './common.js?v=mxl69j9u';
+import { esc, arr } from './common.js?v=mxl6ww4z';
 
 // 画面の「いまの状態」（司会・参加者・大画面で同じになっているかの確認用）
 export function stateKey(game) {
@@ -15,7 +15,7 @@ export const SHAPES = [
   { cls: 'c2', mark: '●', name: '黄' },
   { cls: 'c3', mark: '■', name: '緑' },
 ];
-export const TYPE_SHORT = { choice: '4択', buzzer: '早押し', free: '自由記述', majority: '多数派', minhaya: 'みんはや', relay: 'リレー', points: 'ポイント' };
+export const TYPE_SHORT = { choice: '4択', buzzer: '早押し', free: '自由記述', majority: '多数派', minhaya: 'みんはや', relay: 'リレー', points: 'ポイント', hint: 'ヒント当て' };
 
 // 接続が切れたら「再接続中…」を出す（つながる前の一瞬はちらつかないよう少し待つ）
 export function connBanner(db) {

@@ -1,7 +1,7 @@
 // 参加者画面（スマホ）。answers / buzz に書くだけで、判定は司会画面が行う。
-import { initDB } from './db.js?v=mxl69j9u';
-import { $, esc, arr, loginKey, normPass, bingoCard, bingoStatus, bingoLetter, keepAwake } from './common.js?v=mxl69j9u';
-import { SHAPES, TYPE_SHORT, connBanner, toast, minhayaShown, startTicker, view, ranking, rosterList, visibleDrawn, choiceHTML, dispName, stateKey, drawTimer, drawEnd, teamScores, teamName, TEAM_COLORS, shrinkImage, qimgLoader } from './ui.js?v=mxl69j9u';
+import { initDB } from './db.js?v=mxl6ww4z';
+import { $, esc, arr, loginKey, normPass, bingoCard, bingoStatus, bingoLetter, keepAwake } from './common.js?v=mxl6ww4z';
+import { SHAPES, TYPE_SHORT, connBanner, toast, minhayaShown, startTicker, view, ranking, rosterList, visibleDrawn, choiceHTML, dispName, stateKey, drawTimer, drawEnd, teamScores, teamName, TEAM_COLORS, shrinkImage, qimgLoader } from './ui.js?v=mxl6ww4z';
 
 const S = { roster: undefined, claims: undefined, game: undefined, settings: undefined, scores: undefined, bingo: undefined };
 const main = $('#main');
@@ -18,7 +18,10 @@ keepAwake();
 for (const k of Object.keys(S)) db.sub(k, (v) => { S[k] = v; if (k === 'game') { onGame(); onFlash(); } render(); });
 startTicker(db, (now) => { tickMinhaya(now); drawTimer($('#tmr'), S.game?.timer, now); drawEnd($('#endc'), S.settings, now); render(); });
 
-const myPid = () => { for (const [p, u] of Object.entries(S.claims || {})) if (u === db.uid && S.roster?.[p]) return p; return null; };
+// 司会画面の「参加者の画面を見る」から開かれたとき（?as=pid）。見るだけで何も書かない
+const PEEK = new URLSearchParams(location.search).get('as');
+if (PEEK) document.body.classList.add('peek');
+const myPid = () => { if (PEEK) return S.roster?.[PEEK] ? PEEK : null; for (const [p, u] of Object.entries(S.claims || {})) if (u === db.uid && S.roster?.[p]) return p; return null; };
 const nameOf = (pid) => dispName(S.roster?.[pid]);
 const showQ = () => S.settings?.showQuestionOnPhone !== false;
 const vib = (ms = 40) => navigator.vibrate?.(ms);
@@ -85,7 +88,7 @@ function render() {
   if (pid) drawMe(pid);
   watchMine(pid);
   if (!pid) { menu = false; return renderLogin(); }
-  if (menu || (!S.roster[pid].nick && !localStorage.getItem(`nickAsked:${pid}`))) return renderNick(pid);
+  if (!PEEK && (menu || (!S.roster[pid].nick && !localStorage.getItem(`nickAsked:${pid}`)))) return renderNick(pid);
   const g = S.game || {};
   drawQimg(g);
   if (g.mode === 'quiz' && g.q && S.roster[pid].noQuiz) {
@@ -208,7 +211,8 @@ function renderQuiz(pid, q) {
   const mine = myAns(q.key);
   if (q.phase === 'ready') {
     const ri = q.type === 'relay' ? arr(q.order).indexOf(pid) : -1;
-    return show(`ready:${q.key}:${ri}`, () => `<div class="card center">${head}<p class="huge">第${q.index + 1}問</p><p>${esc(TYPE_SHORT[q.type])}　まもなく出題</p>${ri >= 0 ? `<p class="big">あなたは ${ri + 1}番目</p>` : ''}</div>`);
+    const hg = q.type === 'hint' && q.guessers?.[pid] != null;
+    return show(`ready:${q.key}:${ri}:${hg}`, () => `<div class="card center">${head}<p class="huge">第${q.index + 1}問</p><p>${esc(TYPE_SHORT[q.type])}　まもなく出題</p>${ri >= 0 ? `<p class="big">あなたは ${ri + 1}番目</p>` : ''}${hg ? '<p class="big">あなたが当てる人！</p>' : ''}</div>`);
   }
   if (q.phase === 'reveal') return renderReveal(pid, q, head, mine);
   if (q.phase === 'closed' || q.phase === 'judging') {
@@ -265,10 +269,32 @@ function renderQuiz(pid, q) {
       else body = `<p class="big">${esc(nameOf(order[t]))} さんが回答中</p>${i > t ? `<p class="muted">あなたは ${i + 1}番目</p>` : ''}`;
       return show(`rl:${q.key}:${t}:${showQ()}`, () => `${head}${qtext()}${timer}<div class="card center">${body}<p class="muted">${t} / ${order.length}人 正解</p></div>`);
     }
+    case 'hint': {
+      const hgs = arr(q.hg); const k = hgs.findIndex((x) => arr(x.m).includes(pid)); const grp = hgs[k];
+      const done = k >= 0 && q.done?.[k];
+      if (q.guessers?.[pid] != null) {
+        return show(`hn:${q.key}:g:${done}`, () => `${head}${qtext()}${timer}<div class="card center">${done ? '<p class="big okc">正解！</p>' : `<div class="yourturn">あなたが当てる番<small>${hgs.length > 1 ? 'チームの' : 'みんなの'}ヒントを聞いて、声で答えてね</small></div>`}</div>`);
+      }
+      const word = hintWord(q.key);
+      return show(`hn:${q.key}:${k}:${done}:${word}`, () => `${head}${timer}<div class="card center hintword">
+        <p class="muted">お題（${grp ? `${esc(nameOf(grp.g))} さん` : '当てる人'}には見せないでね）</p>
+        <p class="huge">${word == null ? '…' : esc(word)}</p>
+        ${done ? '<p class="big okc">正解！</p>' : `<p>答えそのものを言わずに、ヒントを出して当ててもらおう</p>`}</div>`);
+    }
     case 'points':
       return show(`pt:${q.key}:${showQ()}`, () => `<div class="card center">${head}${showQ() ? `<p class="qtext">${esc(q.text)}</p>` : '<p class="muted">お題は大画面を見てね</p>'}<p>司会の指示に従ってね！</p></div>`);
   }
   return show(`unk:${q.key}`, '');
+}
+
+// ヒント当てのお題（当てる人はルールで読めない）
+const hintCache = new Map();
+function hintWord(rk) {
+  if (hintCache.has(rk)) return hintCache.get(rk);
+  hintCache.set(rk, null);
+  db.get(`hintWord/${rk}`).then((v) => { hintCache.set(rk, v ?? null); if (v == null) setTimeout(() => hintCache.delete(rk), 1500); render(); })
+    .catch(() => setTimeout(() => { hintCache.delete(rk); render(); }, 2000));
+  return null;
 }
 
 function ansHTML(q, v) {
@@ -286,35 +312,46 @@ function renderReveal(pid, q, head, mine) {
     else if (q.type === 'free') main = `<p>正解は</p><p class="big">${esc(r.answerText || '')}</p>`;
     else if (q.type === 'buzzer' || q.type === 'minhaya') main = `${r.winner ? `<p>${esc(nameOf(r.winner))} さんが正解！</p>` : '<p>正解者なし</p>'}<p>答えは</p><p class="big">${esc(r.answerText || '')}</p>`;
     else if (q.type === 'points') main = `<p>結果発表</p>`;
+    else if (q.type === 'hint') { const k = arr(q.hg).findIndex((x) => arr(x.m).includes(pid)); main = `<p>お題は</p><p class="big">${esc(r.answerText || '')}</p>${k >= 0 ? `<p class="big ${arr(r.ok)[k] ? 'okc' : 'ngc'}">${arr(r.ok)[k] ? '当たり！' : '時間切れ'}</p>` : ''}`; }
     else if (q.type === 'relay') main = `<p class="big ${r.cleared ? 'okc' : 'ngc'}">${r.cleared ? 'クリア' : '時間切れ'}</p><p class="muted">${arr(r.steps).length} / ${r.total || 0}人 正解</p>`;
     const res = gain > 0 ? `<div class="gain plus">+${gain}点</div>` : gain < 0 ? `<div class="gain minus">${gain}点</div>` : `<div class="gain zero">${mine || q.type !== 'choice' ? '残念…' : '回答なし'}</div>`;
     const fx = gain > 0 ? 'res-ok' : gain < 0 || mine ? 'res-ng' : '';
     return `<div class="card center ${fx}">${head}${main}
-      ${mine && !['buzzer', 'points', 'relay'].includes(q.type) ? `<p class="muted">あなたの答え: ${ansHTML(q, mine.v)}</p>` : ''}
+      ${mine && !['buzzer', 'points', 'relay', 'hint'].includes(q.type) ? `<p class="muted">あなたの答え: ${ansHTML(q, mine.v)}</p>` : ''}
       ${res}<p>合計 <b>${total}</b>点</p></div>`;
   });
 }
 
+// 自分で押したマーク（この端末に保存）。0 = FREE
+const marksKey = (seed, pid) => `bingoMarks:${seed}:${pid}`;
+function getMarks(seed, pid) { try { return new Set(JSON.parse(localStorage.getItem(marksKey(seed, pid)) || '[]')); } catch { return new Set(); } }
+function setMarks(seed, pid, m) { try { localStorage.setItem(marksKey(seed, pid), JSON.stringify([...m])); } catch { /* 保存できなくても続ける */ } }
+
+let bingoAnimated = '';
 function renderBingo(pid) {
   const b = S.bingo || {};
   if (!b.seed) return show('bingo-wait', '<div class="card center"><p class="big">ビンゴ準備中…</p></div>');
   const now = db.now();
   const { list, pending } = visibleDrawn(b, now);
   const set = new Set(list); const card = bingoCard(b.seed, pid);
-  const st = bingoStatus(card, set);
+  const marks = getMarks(b.seed, pid);
+  // マークは出た番号（と FREE）のときだけ有効
+  const ok = new Set([...marks].filter((n) => (n === 0 ? true : set.has(n))));
+  const st = bingoStatus(card.map((row) => row.map((n) => (n === 0 ? (ok.has(0) ? 0 : -1) : n))), ok);
   const last = list.at(-1);
-  const sig = `bingo:${b.seed}:${list.length}:${pending}`;
+  const sig = `bingo:${b.seed}:${list.length}:${pending}:${[...ok].sort((x, y) => x - y).join(',')}`;
   return show(sig, () => {
     const won = st.lines > 0;
+    const anim = pending ? null : `${b.seed}:${last}`; const fresh = anim && anim !== bingoAnimated; if (anim) bingoAnimated = anim;
     const cells = card.map((row) => row.map((n) => {
-      const hit = n === 0 || set.has(n);
-      return `<div class="cell ${hit ? 'hit' : ''} ${n === last ? 'new' : ''}">${n === 0 ? 'FREE' : n}</div>`;
+      const hit = ok.has(n); const drawn = n === 0 || set.has(n);
+      return `<button class="cell ${hit ? 'hit' : drawn ? 'lit' : ''} ${fresh && n === last ? 'new' : ''}" data-act="mark" data-n="${n}">${n === 0 ? 'FREE' : n}</button>`;
     }).join('')).join('');
     return `<div class="bingo-top">
-        <div class="lastnum">${pending ? '<span class="spin">抽選中…</span>' : last ? `<small>${bingoLetter(last)}</small>${last}` : '<span class="muted">まだ</span>'}</div>
-        <div class="bstat">${won ? `<span class="badge bingo">BINGO!</span>` : st.reach ? `<span class="badge reach">リーチ${st.reach > 1 ? '×' + st.reach : ''}！</span>` : ''}<small>${list.length}個目</small></div></div>
+        <div class="lastnum">${pending ? '<span class="spin">抽選中…</span>' : last ? `<small>${bingoLetter(last)}</small>${last}` : ''}</div>
+        <div class="bstat">${won ? `<span class="badge bingo">BINGO!</span>` : st.reach ? `<span class="badge reach">リーチ${st.reach > 1 ? '×' + st.reach : ''}！</span>` : ''}${list.length ? `<small>${list.length}個目</small>` : ''}</div></div>
       <div class="card bingo-card ${won ? 'won' : ''}"><div class="bhead">${'BINGO'.split('').map((c) => `<div>${c}</div>`).join('')}</div><div class="grid">${cells}</div></div>
-      ${won ? '<p class="center big">ビンゴ！</p><p class="hint center">司会に知らせてね</p>' : '<p class="hint center">出た番号は自動でマークされるよ</p>'}`;
+      ${won ? '<p class="center big">ビンゴ！</p><p class="hint center">司会に知らせてね</p>' : '<p class="hint center">出た番号は枠が光るよ。タップしてあけてね</p>'}`;
   });
 }
 
@@ -355,6 +392,8 @@ async function buzz() {
   try { await db.set(`buzz/${q.key}/${pid}`, { at: db.TS }); mem.set(k, 1); } catch { toast('押せなかった…'); } finally { sending.delete(k); show.reset(); render(); }
 }
 
+// 見るだけモードでは押しても何もしない
+if (PEEK) for (const t of ['click', 'submit', 'change']) document.addEventListener(t, (e) => { if (e.target.closest?.('.reload')) return; e.preventDefault(); e.stopImmediatePropagation(); }, true);
 main.addEventListener('click', async (e) => {
   const b = e.target.closest('[data-act]'); if (!b || b.disabled) return;
   const d = b.dataset; const pid = myPid();
@@ -364,6 +403,13 @@ main.addEventListener('click', async (e) => {
   } else if (d.act === 'answer') { for (const x of main.querySelectorAll('.choice')) x.disabled = true; b.classList.add('chosen'); sendAnswer(+d.v); }
   else if (d.act === 'buzz') { b.disabled = true; buzz(); }
   else if (d.act === 'vote' && pid) sendVote(pid, d.pid);
+  else if (d.act === 'mark' && pid && S.bingo?.seed) {
+    const n = +d.n; const seed = S.bingo.seed;
+    const { list } = visibleDrawn(S.bingo, db.now());
+    if (n !== 0 && !list.includes(n)) { b.classList.remove('nope'); void b.offsetWidth; b.classList.add('nope'); return; }
+    const m = getMarks(seed, pid); if (m.has(n)) m.delete(n); else { m.add(n); navigator.vibrate?.(15); }
+    setMarks(seed, pid, m); render();
+  }
 });
 main.addEventListener('input', (e) => {
   if (!e.target.matches('[data-vsearch]')) return;

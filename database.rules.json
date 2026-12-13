@@ -110,6 +110,13 @@
         ".validate": "newData.isString() && newData.val().beginsWith('data:image/jpeg') && newData.val().length < 1200000"
       }
     },
+    "hintWord": {
+      ".write": "auth != null && root.child('admins/' + auth.uid).exists()",
+      "$rk": {
+        ".read": "auth != null && (root.child('admins/' + auth.uid).exists() || (root.child('game/q/key').val() === $rk && root.child('game/q/phase').val() !== 'ready' && !root.child('game/q/guesserUids/' + auth.uid).exists()))",
+        ".validate": "newData.isString() && newData.val().length <= 60"
+      }
+    },
     "ballots": {
       ".read": "auth != null && root.child('admins/' + auth.uid).exists()",
       ".write": "auth != null && root.child('admins/' + auth.uid).exists()",

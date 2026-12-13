@@ -8,6 +8,31 @@ function setAt(tree, parts, v) {
   if (v === null || v === undefined) delete t[parts.at(-1)]; else t[parts.at(-1)] = v;
   return tree;
 }
+// 本番の Firebase SDK と同じ書き込みの検査（簡易DBでは通るのに本番だけ失敗する、をテストで見つけるため）
+const BAD = /[.#$\[\]]/;
+function checkPath(path, what) {
+  if (typeof path !== 'string') throw new Error(`${what}: path must be a string`);
+  for (const k of split(path)) if (BAD.test(k)) throw new Error(`${what}: invalid path "${path}"`);
+}
+function checkValue(v, where) {
+  if (v === undefined) throw new Error(`first argument contains undefined in property '${where}'`);
+  if (typeof v === 'number' && !Number.isFinite(v)) throw new Error(`first argument contains ${v} in property '${where}'`);
+  if (typeof v === 'function') throw new Error(`first argument contains a function in property '${where}'`);
+  if (v && typeof v === 'object') {
+    if (v['.sv']) return;
+    for (const [k, x] of Object.entries(v)) {
+      if (!k || BAD.test(k) || k.includes('/')) throw new Error(`first argument contains an invalid key (${k}) in property '${where}'`);
+      checkValue(x, `${where}.${k}`);
+    }
+  }
+}
+function checkUpdate(base, obj) {
+  checkPath(base, 'update');
+  if (!obj || typeof obj !== 'object') throw new Error('update: first argument must be an object');
+  const keys = Object.keys(obj).map((k) => { checkPath(k, 'update'); checkValue(obj[k], `${base}/${k}`); return split(k).join('/'); });
+  const sorted = [...keys].sort();
+  for (let i = 1; i < sorted.length; i++) if (sorted[i].startsWith(sorted[i - 1] + '/') || sorted[i] === sorted[i - 1]) throw new Error(`update: Path ${sorted[i - 1]} is an ancestor of ${sorted[i]}`);
+}
 const clone = (v) => (v == null ? null : JSON.parse(JSON.stringify(v)));
 const norm = (v) => { if (v && typeof v === 'object' && !Array.isArray(v) && Object.keys(v).length === 0) return null; return v; };
 
@@ -49,9 +74,9 @@ export function connect(host) {
         return () => listeners.delete(l);
       },
       async get(path) { return clone(norm(getAt(tree, split(path)))); },
-      set: (path, v) => send({ op: 'update', base: '', changes: { [path]: v } }),
-      update: (path, obj) => send({ op: 'update', base: path, changes: obj }),
-      remove: (path) => send({ op: 'update', base: '', changes: { [path]: null } }),
+      set: (path, v) => { checkPath(path, 'set'); checkValue(v, path); return send({ op: 'update', base: '', changes: { [path]: v } }); },
+      update: (path, obj) => { checkUpdate(path, obj); return send({ op: 'update', base: path, changes: obj }); },
+      remove: (path) => { checkPath(path, 'remove'); return send({ op: 'update', base: '', changes: { [path]: null } }); },
       key: () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8),
       setIfAbsent: (path, v) => send({ op: 'setIfAbsent', path, value: v }),
       onConnected(cb) { setTimeout(() => cb(true), 0); return () => {}; },

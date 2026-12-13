@@ -1,7 +1,7 @@
 // 大画面（プロジェクター用）。読むだけで、何も書き込まない。
-import { initDB } from './db.js?v=mxl69j9u';
-import { $, esc, arr, bingoLetter, keepAwake, normalizeAnswer } from './common.js?v=mxl69j9u';
-import { SHAPES, TYPE_SHORT, connBanner, minhayaShown, startTicker, view, ranking, rosterList, visibleDrawn, pageURL, choiceHTML, dispName, stateKey, drawTimer, drawEnd, teamScores, TEAM_COLORS, qimgLoader } from './ui.js?v=mxl69j9u';
+import { initDB } from './db.js?v=mxl6ww4z';
+import { $, esc, arr, bingoLetter, keepAwake, normalizeAnswer } from './common.js?v=mxl6ww4z';
+import { SHAPES, TYPE_SHORT, connBanner, minhayaShown, startTicker, view, ranking, rosterList, visibleDrawn, pageURL, choiceHTML, dispName, stateKey, drawTimer, drawEnd, teamScores, TEAM_COLORS, qimgLoader } from './ui.js?v=mxl6ww4z';
 
 const S = { roster: undefined, claims: undefined, game: undefined, settings: undefined, scores: undefined, bingo: undefined };
 const stage = $('#stage');
@@ -137,7 +137,7 @@ function renderLobby() {
     const list = [...ts].sort((a, b) => a.i - b.i);
     return show(`lobby:teams:${!!qr}:${JSON.stringify(list.map((t) => [t.name, t.members.map(nameOf)]))}`, () => `
       <div class="s-teamlobby">
-        <div class="s-tl-head"><h1 class="s-title sm">${esc(S.settings?.title || '同窓会ゲーム')}</h1><p class="s-sub">チーム分け</p>${qr ? `<img class="qr sm" src="${qr}" alt="参加用QRコード">` : ''}</div>
+        <div class="s-tl-head"><h1 class="s-title sm">チーム分け</h1><p class="s-sub"></p>${qr ? `<img class="qr sm" src="${qr}" alt="参加用QRコード">` : ''}</div>
         <div class="s-tl-grid n${list.length}">${list.map((t, k) => `<div class="s-tl" style="--tc:${t.color};animation-delay:${k * 0.25}s">
           <h2><span class="tdot"></span>${esc(t.name)}<small>${t.members.length}人</small></h2>
           <ul>${t.members.map((p) => `<li>${esc(nameOf(p))}</li>`).join('')}</ul></div>`).join('')}</div>
@@ -146,7 +146,6 @@ function renderLobby() {
   show(`lobby:${S.settings?.title}:${!!qr}:${claimed.length}:${r.length}`, () => `
     <div class="s-lobby">
       <div class="s-lobby-l">
-        <h1 class="s-title">${esc(S.settings?.title || '同窓会ゲーム')}</h1>
         <p class="s-sub">スマホでQRコードを読み取ってログインしてね<br><small>ID: 06＋出席番号（3番なら 0603）　パスワード: 出席番号を2回（0303）</small></p>
         <p class="s-count">参加 <b>${claimed.length}</b><small> / ${r.length}人</small></p>
       </div>
@@ -195,6 +194,12 @@ function renderQuiz(q) {
         <div class="s-relay">${order.map((p, i) => `<div class="${i < t ? 'done' : i === t ? 'now' : ''}"><span class="n">${i < t ? '○' : i + 1}</span><b>${esc(nameOf(p))}</b><small>${i < t ? esc(steps[i]?.a || '正解') : i === t ? '回答中' : ''}</small></div>`).join('')}</div>
         <div class="s-foot">${timer}<div class="s-answered"><b>${t}</b> / ${order.length}人</div></div>`);
     }
+    case 'hint': {
+      const hg = arr(q.hg); const done = q.done || {};
+      return show(`hn:${q.key}:${Object.keys(done).join()}`, () => `${head}<p class="s-qtext">${esc(q.text)}</p>
+        <div class="s-relay">${hg.map((x, k) => `<div class="${done[k] ? 'done' : ''}"><span class="n">${done[k] ? '○' : k + 1}</span><b>${esc(nameOf(x.g))}</b><small>${hg.length > 1 ? esc(x.n) : ''}${done[k] ? ' 正解！' : ' が当てる'}</small></div>`).join('')}</div>
+        <div class="s-foot">${timer}</div>`);
+    }
     case 'points':
       return show(`pt:${q.key}`, () => `${head}<p class="s-qtext xl">${esc(q.text)}</p>`);
   }
@@ -220,6 +225,10 @@ function renderReveal(q, head) {
     } else if (q.type === 'buzzer' || q.type === 'minhaya') {
       body = `<p class="s-qtext sm">${esc(q.text)}</p><p class="s-answer">${esc(r.answerText)}</p>
         ${r.winner ? `<p class="s-winner">${esc(nameOf(r.winner))} さん 正解 <small>+${r.gains?.[r.winner] ?? ''}点</small></p>` : '<p class="s-sub">正解者なし</p>'}`;
+    } else if (q.type === 'hint') {
+      const hg = arr(q.hg);
+      body = `<p class="s-qtext sm">${esc(q.text)}</p><p class="s-answer">${esc(r.answerText)}</p>
+        <div class="s-relay">${hg.map((x, k) => `<div class="${arr(r.ok)[k] ? 'done' : ''}"><span class="n">${arr(r.ok)[k] ? '○' : '×'}</span><b>${esc(nameOf(x.g))}</b><small>${hg.length > 1 ? esc(x.n) : ''}</small></div>`).join('')}</div>`;
     } else if (q.type === 'relay') {
       const steps = arr(r.steps); const left = arr(r.answers).filter((a) => !steps.some((x) => normalizeAnswer(x.a) === normalizeAnswer(a)));
       body = `<p class="s-qtext sm">${esc(q.text)}</p><p class="s-answer ${r.cleared ? 'clear' : 'fail'}">${r.cleared ? 'クリア' : '時間切れ'}</p>
