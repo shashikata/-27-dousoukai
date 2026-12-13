@@ -1,7 +1,7 @@
 // 司会画面。判定・集計・得点計算はすべてここで行う。
-import { initDB } from './db.js?v=mxl67xif';
-import { $, esc, arr, QTYPES, loginKey, normPass, idOf, passOf, pad2, normalizeAnswer, isCorrectText, speedScore, bingoCard, bingoStatus, bingoLetter, keepAwake } from './common.js?v=mxl67xif';
-import { SHAPES, TYPE_SHORT, connBanner, toast, minhayaShown, startTicker, pageURL, rosterList, ranking, choiceHTML, dispName, stateKey, drawTimer, drawEnd, teamScores, teamName, TEAM_COLORS, shrinkImage, qimgLoader } from './ui.js?v=mxl67xif';
+import { initDB } from './db.js?v=mxl68i6i';
+import { $, esc, arr, QTYPES, loginKey, normPass, idOf, passOf, pad2, normalizeAnswer, isCorrectText, speedScore, bingoCard, bingoStatus, bingoLetter, keepAwake } from './common.js?v=mxl68i6i';
+import { SHAPES, TYPE_SHORT, connBanner, toast, minhayaShown, startTicker, pageURL, rosterList, ranking, choiceHTML, dispName, stateKey, drawTimer, drawEnd, teamScores, teamName, TEAM_COLORS, shrinkImage, qimgLoader } from './ui.js?v=mxl68i6i';
 
 const S = { admins: undefined, settings: null, roster: null, claims: null, qbank: null, game: null, scores: null, bingo: null, invites: null, secrets: null, results: null, answers: {}, buzz: {} };
 let db;
@@ -233,7 +233,7 @@ function renderStatus() {
   const sorted = m === 'ranking' ? [...inn].sort((a, b) => (S.scores?.[b.pid] || 0) - (S.scores?.[a.pid] || 0)) : inn;
   const revealTap = m === 'quiz' && g?.phase === 'reveal';
   const card = (r, c0) => { const c = revealTap && !r.noQuiz ? { ...c0, act: 'gain-toggle' } : c0; return `<div class="st ${c.cls || ''}" data-pid="${r.pid}" ${c.act ? `data-act="${c.act}" data-def="${G()?.points ?? 100}" role="button"` : ''}>
-      <span class="nm">${S.game?.teams?.on && S.game.teams.members?.[r.pid] != null ? `<span class="tdot" style="--tc:${TEAM_COLORS[S.game.teams.members[r.pid] % 6]}"></span>` : ''}${esc(dispName(r))}</span><span class="v">${c.raw ? c.v : esc(c.v)}</span><span class="sc">${S.scores?.[r.pid] || 0}</span>${m === 'lobby' && S.claims?.[r.pid] ? `<button class="st-out" data-act="unclaim" data-pid="${r.pid}" title="ログアウトさせる" aria-label="ログアウトさせる">ログアウト</button>` : ''}</div>`; };
+      <span class="nm">${S.game?.teams?.on && S.game.teams.members?.[r.pid] != null ? `<span class="tdot" style="--tc:${TEAM_COLORS[S.game.teams.members[r.pid] % 6]}"></span>` : ''}${esc(dispName(r))}</span><span class="v">${c.raw ? c.v : esc(c.v)}</span><span class="sc">${S.scores?.[r.pid] || 0}</span>${m === 'lobby' ? `<button class="st-nick" data-act="nick-edit" data-pid="${r.pid}" title="ニックネームを変える">名前</button>` : ''}${m === 'lobby' && S.claims?.[r.pid] ? `<button class="st-out" data-act="unclaim" data-pid="${r.pid}" title="ログアウトさせる" aria-label="ログアウトさせる">ログアウト</button>` : ''}</div>`; };
   el.innerHTML = `<div class="st-head"><h2>${title}</h2><span class="st-sum">${sum}</span></div>
     <div class="st-grid">${sorted.map((r) => card(r, cell(r))).join('')}${out.map((r) => card(r, { cls: 'off', v: '未ログイン' })).join('')}</div>
     ${all.length ? '' : '<p class="muted">名簿がまだありません</p>'}`;
@@ -989,6 +989,7 @@ function renderRoster() {
   const r = rosterList(S.roster);
   $('#claimCount').textContent = `${claimedPids().length} / ${r.length}人`;
   $('#rosterList').innerHTML = r.map((x) => `<div class="srow"><span>${esc(x.name)}${x.nick ? ` <small class="muted">「${esc(x.nick)}」</small>` : ''}<small class="muted"> ID: ${esc(x.pid)}${S.secrets?.[x.pid] ? '' : ' ⚠パスワード未設定'}</small></span>
+    <button class="chip" data-act="nick-edit" data-pid="${x.pid}">ニックネーム${x.nick ? '変更' : 'を付ける'}</button>
     <button class="chip ${x.noQuiz ? '' : 'on'}" data-act="roster-flag" data-f="noQuiz" data-pid="${x.pid}">クイズ${x.noQuiz ? '見学' : '参加'}</button>
     <button class="chip ${x.noVote ? '' : 'on'}" data-act="roster-flag" data-f="noVote" data-pid="${x.pid}">投票候補${x.noVote ? 'から外す' : ''}</button>${S.claims?.[x.pid] ? `<span class="chip on">参加中</span><button class="btn sm ghost" data-act="unclaim" data-pid="${x.pid}">ログアウトさせる</button>` : '<span class="muted">未参加</span>'}</div>`).join('');
 }
@@ -1114,6 +1115,12 @@ document.addEventListener('click', async (e) => {
       return;
     }
     case 'roster-save': return saveRoster();
+    case 'nick-edit': {
+      const cur = S.roster?.[d.pid]?.nick || '';
+      const v = prompt(`${S.roster?.[d.pid]?.name} さんのニックネーム（12文字まで。空にすると本名）`, cur);
+      if (v === null) return;
+      await db.set(`roster/${d.pid}/nick`, v.trim().slice(0, 12) || null); toast('ニックネームを変えました'); return;
+    }
     case 'unclaim': if (confirm(`${nameOf(d.pid)} さんをログアウトさせますか？\n（その人のスマホはログイン画面に戻る。点数は消えない。IDとパスワードでまた入れる）`)) { await db.remove(`claims/${d.pid}`); toast(`${nameOf(d.pid)} さんをログアウトさせました`); } return;
     case 'title-save': await db.update('settings', { title: $('#setTitle').value.trim().slice(0, 40) }); return toast('保存しました');
     case 'invite': { const c = inviteCode(); await db.set(`adminInvites/${c}`, true); return; }

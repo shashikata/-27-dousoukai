@@ -809,3 +809,5 @@ body.screen.withimg #stage { inset: 0 auto auto 0; width: calc(50vw / .6); heigh
 .st { position: relative; }
 .st-out { position: absolute; right: 6px; bottom: 5px; border: 0; background: transparent; color: var(--text-3, var(--text-2)); font: inherit; font-size: .68rem; padding: 2px 4px; border-radius: 6px; cursor: pointer; opacity: .7; }
 .st-out:hover { opacity: 1; color: #ff453a; background: var(--fill); }
+.st-nick { position: absolute; right: 70px; bottom: 5px; border: 0; background: transparent; color: var(--text-2); font: inherit; font-size: .68rem; padding: 2px 4px; border-radius: 6px; cursor: pointer; opacity: .7; }
+.st-nick:hover { opacity: 1; color: var(--accent); background: var(--fill); }
