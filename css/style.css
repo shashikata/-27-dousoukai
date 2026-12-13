@@ -659,8 +659,12 @@ body.screen:has(#flash.on) #stage { filter: blur(8px) brightness(.6); transition
   .judge .jrow { padding: 8px 12px; }
   .hist-wrap { max-height: 46vh; }
 }
+/* 中くらいの幅：左に進行＋その下に右列のカード、右に状況（状況だけ追従させて、カードと重ならないようにする） */
 @media (min-width: 900px) and (max-width: 1199px) {
-  .run-side { grid-column: 1 / -1; }
+  .run-grid { grid-template-rows: auto 1fr; }
+  .run-main { grid-column: 1; grid-row: 1; }
+  .run-side { grid-column: 1; grid-row: 2; }
+  .run-grid .status { grid-column: 2; grid-row: 1 / span 2; }
 }
 .hist td[data-act] { cursor: pointer; } .hist td[data-act]:hover { background: var(--fill); }
 
