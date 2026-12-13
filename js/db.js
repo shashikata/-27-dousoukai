@@ -1,5 +1,5 @@
 // データベースの薄いラッパー。本番はFirebase、?fake=host:port のときはテスト用サーバーを使う。
-import { firebaseConfig } from './config.js?v=mxl600br';
+import { firebaseConfig } from './config.js?v=mxl61tog';
 
 const params = new URLSearchParams(location.search);
 const fakeHost = params.get('fake');
@@ -9,7 +9,7 @@ let impl;
 export async function initDB() {
   if (impl) return impl;
   if (fakeHost) {
-    const mod = await import('./fakedb.js?v=mxl600br');
+    const mod = await import('./fakedb.js?v=mxl61tog');
     impl = await mod.connect(fakeHost);
     return impl;
   }
@@ -28,7 +28,8 @@ export async function initDB() {
   });
   let offset = 0;
   L.onValue(L.ref(db, '.info/serverTimeOffset'), (s) => { offset = s.val() || 0; });
-  const r = (p) => L.ref(db, p);
+  // ルート（''）は child('') にならないよう ref(db) にする（本番SDKは空のパスを受け付けない）
+  const r = (p) => (p ? L.ref(db, p) : L.ref(db));
   impl = {
     uid,
     TS: L.serverTimestamp(),
