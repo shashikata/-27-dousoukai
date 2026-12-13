@@ -798,3 +798,11 @@ body.screen.withimg #stage { inset: 0 auto auto 0; width: calc(50vw / .6); heigh
 .endc { font-size: .72rem; color: var(--text-2); font-variant-numeric: tabular-nums; white-space: nowrap; margin-left: auto; margin-right: 8px; }
 .endc.low { color: #ff9f0a; }
 .s-endc { position: absolute; left: 50%; bottom: 1.6vh; transform: translateX(-50%); z-index: 5; margin: 0; font-size: 1.1vw; color: rgba(255,255,255,.45); }
+
+/* ---- 読み込み直すボタン ---- */
+.reload { flex: none; display: inline-grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; border: 0; background: var(--fill); color: var(--text-2); cursor: pointer; padding: 0; }
+.reload:active { transform: rotate(-30deg); }
+.s-btns { position: fixed; right: 1.2vw; bottom: 1.2vh; z-index: 20; display: flex; gap: .6vw; align-items: center; }
+.s-btns #fs { position: static; }
+.s-reload { width: 2.2vw; height: 2.2vw; min-width: 30px; min-height: 30px; background: rgba(255,255,255,.08); color: rgba(255,255,255,.55); opacity: .5; }
+.s-reload:hover { opacity: 1; }
