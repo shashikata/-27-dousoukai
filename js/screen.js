@@ -1,9 +1,9 @@
 // 大画面（プロジェクター用）。読むだけで、何も書き込まない。
-import { initDB } from './db.js?v=mxl7m7z8';
-import { $, esc, arr, bingoLetter, keepAwake, normalizeAnswer } from './common.js?v=mxl7m7z8';
-import { SHAPES, TYPE_SHORT, connBanner, minhayaShown, startTicker, view, ranking, rosterList, visibleDrawn, pageURL, choiceHTML, dispName, stateKey, drawTimer, drawEnd, teamScores, TEAM_COLORS, qimgLoader } from './ui.js?v=mxl7m7z8';
-import { TITLES } from './dfg.js?v=mxl7m7z8';
-import { cardHTML } from './baba.js?v=mxl7m7z8';
+import { initDB } from './db.js?v=mxl7ua0a';
+import { $, esc, arr, bingoLetter, keepAwake, normalizeAnswer } from './common.js?v=mxl7ua0a';
+import { SHAPES, TYPE_SHORT, connBanner, minhayaShown, startTicker, view, ranking, rosterList, visibleDrawn, pageURL, choiceHTML, dispName, stateKey, drawTimer, drawEnd, teamScores, TEAM_COLORS, qimgLoader } from './ui.js?v=mxl7ua0a';
+import { TITLES } from './dfg.js?v=mxl7ua0a';
+import { cardHTML } from './baba.js?v=mxl7ua0a';
 
 const S = { roster: undefined, claims: undefined, game: undefined, settings: undefined, scores: undefined, bingo: undefined };
 const stage = $('#stage');
@@ -56,7 +56,10 @@ function render() {
   document.title = `大画面 | ${S.settings?.title || '同窓会ゲーム'}`;
   stage.dataset.state = stateKey(S.game);
   const g = S.game || {};
-  drawQimg(g); drawTeamBar(g);
+  const focus = focusOf(g);
+  drawQimg(focus === 'main' ? g : {}); drawTeamBar(g); drawMini(g, focus);
+  if (focus === 'baba') return renderBaba(g.baba);
+  if (focus === 'dfg') return renderDfg(g.dfg);
   if (g.mode === 'quiz' && g.q) return renderQuiz(g.q);
   if (g.mode === 'vote') return renderVote(g.vote || {});
   if (g.mode === 'bingo') return renderBingo();
@@ -65,6 +68,57 @@ function render() {
   if (g.mode === 'ranking') return renderRanking(g);
   if (g.mode === 'photos') return renderPhotos(g.photo);
   return renderLobby();
+}
+
+// ---- 大きく映すもの（司会が game/screen/focus で選ぶ。?focus= で上書き）と、隅の小さい表示 ----
+const QS = new URLSearchParams(location.search);
+const SOLO = QS.get('solo') === '1';
+function focusOf(g) {
+  const f = QS.get('focus') || g.screen?.focus || 'main';
+  if (f === 'baba' && g.baba?.tables) return 'baba';
+  if (f === 'dfg' && g.dfg?.tables) return 'dfg';
+  return 'main';
+}
+const mini = $('#mini'); const showMini = view(mini);
+const MODE_NAME = { lobby: 'ロビー', quiz: 'クイズ', bingo: 'ビンゴ', photos: '写真', vote: '投票', ranking: 'ランキング', baba: 'ババ抜き', dfg: '大富豪' };
+function miniTables(kind, x) {
+  const ts = Object.entries(x.tables).sort((a, b) => a[0].localeCompare(b[0], 'en', { numeric: true }));
+  return ts.map(([, t], ti) => {
+    const seats = arr(t.seats); const titles = kind === 'dfg' ? TITLES(seats.length) : [];
+    const ppl = seats.map((p) => {
+      const r = t.out?.[p]; const c = t.counts?.[p] ?? 0;
+      let tag = `${c}`; let cls = '';
+      if (kind === 'baba') {
+        if (t.loser === p) { tag = 'ババ'; cls = 'ng'; } else if (r) { tag = `${r}位`; cls = 'out'; } else if (t.turn === p) { tag = '引く'; cls = 'turn'; } else if (t.from === p) { cls = 'from'; }
+      } else if (r) { tag = titles[r - 1]; cls = r === 1 ? 'ok' : 'out'; } else if (t.turn === p) cls = 'turn'; else if (t.passes?.[p]) { tag = 'パス'; cls = 'pass'; }
+      return `<span class="mn-p ${cls}">${esc(nameOf(p))}<i>${esc(tag)}</i></span>`;
+    }).join('');
+    const field = kind === 'dfg' && t.turn ? arr(t.field) : [];
+    const sub = !t.turn ? (kind === 'baba' && t.loser ? `おしまい・${esc(nameOf(t.loser))} さんがババ` : 'おしまい')
+      : kind === 'baba' ? `${esc(nameOf(t.turn))} → ${esc(nameOf(t.from))} から引く` : `${field.length ? `場 ${field.map((c) => cardHTML(c, 'xs')).join('')}` : '場は空'}${t.rev ? '<b class="mn-rev">革命中</b>' : ''}`;
+    return `<div class="mn-t ${t.turn ? '' : 'done'}"><div class="mn-th"><b>${ts.length > 1 ? `テーブル${ti + 1}` : 'テーブル'}</b><span>${sub}</span></div><div class="mn-ps">${ppl}</div></div>`;
+  }).join('');
+}
+function mainSummary(g) {
+  const m = g.mode || 'lobby'; let sub = '';
+  if (m === 'quiz' && g.q) { const ph = { ready: 'まもなく出題', open: '回答中', closed: '締め切り', judging: '判定中', reveal: '正解発表' }[g.q.phase] || ''; sub = `第${g.q.index + 1}問・${TYPE_SHORT[g.q.type] || ''}・${ph}`; }
+  else if (m === 'bingo') { const { list } = visibleDrawn(S.bingo || {}, db.now()); const last = list[list.length - 1]; sub = `${list.length}個目${last ? `　最新 ${bingoLetter(last)}-${last}` : ''}`; }
+  else if (m === 'vote') sub = esc(g.vote?.title || '');
+  return `<div class="mn-g"><div class="mn-h"><b>${MODE_NAME[m] || ''}</b><span>みんなの進行</span></div>${sub ? `<p class="mn-sub">${sub}</p>` : ''}</div>`;
+}
+function drawMini(g, focus) {
+  const pos = g.screen?.pos || 'br';
+  const items = [];
+  if (focus !== 'main') items.push(mainSummary(g));
+  for (const kind of ['baba', 'dfg']) {
+    const x = g[kind];
+    if (!x?.tables || focus === kind || (focus === 'main' && g.mode === kind)) continue;
+    const first = Object.values(x.tables)[0];
+    items.push(`<div class="mn-g"><div class="mn-h"><b>${kind === 'baba' ? 'ババ抜き' : '大富豪'}</b><span>${x.sep ? '別進行' : ''}${kind === 'dfg' && first?.round > 1 ? `　${first.round}回目` : ''}</span></div>${miniTables(kind, x)}</div>`);
+  }
+  const on = !SOLO && pos !== 'off' && items.length > 0;
+  mini.hidden = !on; mini.className = `s-mini ${pos}`;
+  if (on) showMini(items.join(''), items.join('')); else showMini.reset();
 }
 
 // ---- ババ抜き：テーブルごとに丸く席を並べ、引いたカードを席から席へ飛ばす ----

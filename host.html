@@ -16,7 +16,7 @@ setTimeout(() => {
   el.innerHTML = '<p>つながりません</p><p style="font-size:.6em;opacity:.7">電波を確認して、読み込み直してね。' + (window.__loadErr ? '<br><small>' + window.__loadErr.replace(/[<>&]/g, '') + '</small>' : '') + '</p><button class="btn primary" onclick="location.reload()">読み込み直す</button>';
 }, 12000);
 </script>
-<link rel="stylesheet" href="css/style.css?v=mxl7m7z8">
+<link rel="stylesheet" href="css/style.css?v=mxl7ua0a">
 </head>
 <body class="host">
 <header class="topbar">
@@ -41,6 +41,10 @@ setTimeout(() => {
   </div>
   <div class="card status" id="statusPanel"></div>
   <div class="run-side">
+   <details class="card scr-ctl" id="screenBox" open>
+     <summary>大画面</summary>
+     <div id="screenPanel"></div>
+   </details>
    <details class="card" id="peekBox">
      <summary>参加者の画面を見る</summary>
      <div class="row gap peek-bar"><select id="peekPid" aria-label="誰の画面を見るか"></select><button class="btn sm" type="button" id="peekReload">更新</button></div>
@@ -179,6 +183,7 @@ setTimeout(() => {
   </form>
 </dialog>
 
-<script type="module" src="js/host.js?v=mxl7m7z8"></script>
+<script type="module" src="js/host.js?v=mxl7ua0a"></script>
+<div id="scrModal" class="scr-modal" hidden><div class="scr-bar"><b id="scrTitle">大画面</b><button class="btn sm" type="button" id="scrFs">全画面</button><button class="btn sm" type="button" id="scrClose">閉じる</button></div><div class="scr-fit"><iframe id="scrFrame" title="大画面"></iframe></div></div>
 </body>
 </html>
