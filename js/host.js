@@ -1,10 +1,10 @@
 // 司会画面。判定・集計・得点計算はすべてここで行う。
-import { initDB } from './db.js?v=mxldrcv8';
-import { parse, check, has8, sortHand, TITLES } from './dfg.js?v=mxldrcv8';
-import { SAMPLE_QS } from './samples.js?v=mxldrcv8';
-import { cardHTML, deck, deckCount, shuffle, dropPairs, splitTables, seatOrder, nextActive, isJoker, rankOf } from './baba.js?v=mxldrcv8';
-import { $, esc, arr, QTYPES, loginKey, normPass, idOf, passOf, pad2, normalizeAnswer, isCorrectText, speedScore, bingoCard, bingoStatus, bingoLetter, keepAwake } from './common.js?v=mxldrcv8';
-import { SHAPES, TYPE_SHORT, connBanner, toast, minhayaShown, startTicker, pageURL, withParams, rosterList, ranking, choiceHTML, dispName as pubDispName, stateKey, phoneMode, SCREEN_NAMES, drawTimer, drawEnd, teamScores, teamName, TEAM_COLORS, shrinkImage, qimgLoader , barAttrs, secAttrs, qTimerSource } from './ui.js?v=mxldrcv8';
+import { initDB } from './db.js?v=mxle8cvu';
+import { parse, check, has8, sortHand, TITLES } from './dfg.js?v=mxle8cvu';
+import { SAMPLE_QS } from './samples.js?v=mxle8cvu';
+import { cardHTML, deck, deckCount, shuffle, dropPairs, splitTables, seatOrder, nextActive, isJoker, rankOf } from './baba.js?v=mxle8cvu';
+import { $, esc, arr, QTYPES, loginKey, normPass, idOf, passOf, pad2, normalizeAnswer, isCorrectText, speedScore, bingoCard, bingoStatus, bingoLetter, keepAwake } from './common.js?v=mxle8cvu';
+import { SHAPES, TYPE_SHORT, connBanner, toast, minhayaShown, startTicker, pageURL, withParams, rosterList, ranking, choiceHTML, dispName as pubDispName, stateKey, phoneMode, fuwa, SCREEN_NAMES, drawTimer, drawEnd, teamScores, teamName, TEAM_COLORS, shrinkImage, qimgLoader , barAttrs, secAttrs, qTimerSource } from './ui.js?v=mxle8cvu';
 qTimerSource(() => S.game?.q);
 
 const S = { admins: undefined, settings: null, roster: null, claims: null, qbank: null, game: null, scores: null, bingo: null, invites: null, secrets: null, results: null, answers: {}, buzz: {} };
@@ -107,6 +107,7 @@ function renderInfo() {
 function showTab(name) {
   for (const b of document.querySelectorAll('#tabs button')) b.classList.toggle('on', b.dataset.tab === name);
   for (const s of document.querySelectorAll('.tab')) s.hidden = s.id !== `tab-${name}`;
+  fuwa($(`#tab-${name}`));
   if (name === 'roster') fillRosterText(true);
   if (name === 'settings') renderSettings();
 }
@@ -157,7 +158,6 @@ function panelHTML(m) {
   return lobbyPanel();
 }
 const setMode = busyWrap(async (mode) => {
-  dTarget = '';
   const upd = { mode, driver: db.uid };
   if (mode === 'ranking') upd.rankAt = db.TS;
   if (mode === 'bingo' && !S.bingo?.seed) await newBingo();
@@ -172,6 +172,7 @@ function renderRun() {
   const jumpOpen = el.querySelector('.qjump')?.open;
   el.dataset.state = stateKey(S.game);
   el.innerHTML = panelHTML(m);
+  if (renderRun.m !== m) { if (renderRun.m !== undefined) fuwa(el); renderRun.m = m; }
   const m2 = mode2 && mode2 !== m ? mode2 : '';
   const el2 = $('#runPanel2'); const j2 = el2.querySelector('.qjump')?.open;
   el2.hidden = !m2; el2.innerHTML = m2 ? panelHTML(m2) : '';
@@ -182,7 +183,7 @@ function renderRun() {
   dx.hidden = !dOn; if (dOn) $('#dfgSide').innerHTML = dfgPanel(true).replace(/^<div class="card">|<\/div>$/g, '');
   bx.hidden = !sideOn; if (sideOn) $('#babaSide').innerHTML = babaPanel(true).replace(/^<div class="card">|<\/div>$/g, '');
   if (jumpOpen) { const j = el.querySelector('.qjump'); if (j) j.open = true; }
-  const dp = deliverPanel(); if ($('#deliverPanel').dataset.h !== dp) { $('#deliverPanel').dataset.h = dp; $('#deliverPanel').innerHTML = dp; }
+  const dp = chipDrag ? null : deliverPanel(); if (dp != null && $('#deliverPanel').dataset.h !== dp) { $('#deliverPanel').dataset.h = dp; $('#deliverPanel').innerHTML = dp; }
   const sp = screenPanel(); if ($('#screenPanel').dataset.h !== sp) { $('#screenPanel').dataset.h = sp; $('#screenPanel').innerHTML = sp; }
   drawPeekSel(); loadPeek(); loadLive();
   renderStatus();
@@ -602,20 +603,33 @@ const relayJudge = busyWrap(async (ok, ans) => {
 
 // ---- ヒント当て（グループの1人以外にお題が見える。ヒントを聞いて当てる） ----
 // グループ = チーム戦ならチームごと、そうでなければクイズ参加者全員で1つ
-function hintGroups() {
-  const ps = quizPids(); const T = S.game?.teams;
+// チーム戦なら、司会が選んだ「答えるチーム」だけ（game/q/hteams/{i}）。メンバーはチーム全員（正解したら全員に点）
+function allHintGroups() {
+  const T = S.game?.teams;
   if (T?.on) {
-    const n = T.n || 2;
+    const ps = quizEligible(); const n = T.n || 2;
     return Array.from({ length: n }, (_, i) => ({ i, name: teamName(T, i), m: ps.filter((p) => T.members?.[p] === i) })).filter((x) => x.m.length);
   }
-  return [{ i: 0, name: '全員', m: ps }];
+  return [{ i: 0, name: '全員', m: quizPids() }];
+}
+function hintGroups() {
+  const all = allHintGroups(); if (!S.game?.teams?.on) return all;
+  const ht = G()?.hteams || {}; return all.filter((x) => ht[x.i]);
 }
 function hintPicker(g) {
-  const gs = hintGroups(); const gu = g.guessers || {};
-  return `<p class="hint">当てる人を${gs.length > 1 ? 'チームごとに1人' : '1人'}タップで選ぶ。ほかの人のスマホにお題が出る（当てる人と大画面には出ない）。</p>
-    ${gs.map((x) => `<div class="hgroup">${gs.length > 1 ? `<h4>${esc(x.name)}</h4>` : ''}<div class="award-grid">${x.m.map((p) => `<div class="aw ${gu[p] != null ? 'on' : ''}"><button class="nm" data-act="hint-pick" data-pid="${p}" data-gi="${x.i}">${gu[p] != null ? '当てる: ' : ''}${esc(nameOf(p))}</button></div>`).join('')}</div></div>`).join('')}
-    <div class="row wrap gap"><button class="btn sm" data-act="hint-rand">ランダムで選ぶ</button><span class="muted">制限時間 ${g.limit}秒</span></div>`;
+  const team = !!S.game?.teams?.on; const all = allHintGroups(); const gs = hintGroups(); const gu = g.guessers || {}; const ht = g.hteams || {};
+  const teamRow = team ? `<p class="muted">① 答えるチームを選ぶ（いくつでも）</p><div class="seg">${all.map((x) => `<button class="btn sm ${ht[x.i] ? 'on' : ''}" data-act="hint-team" data-gi="${x.i}">${esc(x.name)}</button>`).join('')}</div>` : '<p class="hint">チーム戦がオフなので全員で1グループ（チームで遊ぶなら右の「チーム戦」をオン）。</p>';
+  const pick = gs.length ? `${team ? '<p class="muted">② そのチームから当てる人を1人ずつ選ぶ</p>' : '<p class="muted">当てる人を1人選ぶ</p>'}
+    ${gs.map((x) => `<div class="hgroup">${team ? `<h4>${esc(x.name)}</h4>` : ''}<div class="award-grid">${x.m.map((p) => `<div class="aw ${gu[p] != null ? 'on' : ''}"><button class="nm" data-act="hint-pick" data-pid="${p}" data-gi="${x.i}">${gu[p] != null ? '当てる: ' : ''}${esc(nameOf(p))}</button></div>`).join('')}</div></div>`).join('')}
+    <div class="row wrap gap"><button class="btn sm" data-act="hint-rand">ランダムで選ぶ</button><span class="muted">制限時間 ${g.limit}秒</span></div>` : '';
+  return `${teamRow}${pick}<p class="hint">当てる人以外のスマホにお題が出る（当てる人と大画面には出ない）。当てたら${team ? 'そのチーム全員' : '全員'}に点。</p>`;
 }
+const hintTeam = busyWrap(async (gi) => {
+  const g = G(); if (!g || g.phase !== 'ready') return;
+  const on = !g.hteams?.[gi]; const gu = { ...(g.guessers || {}) };
+  if (!on) for (const [p, v] of Object.entries(gu)) if (v === gi) delete gu[p];
+  await db.update('game/q', { [`hteams/${gi}`]: on || null, guessers: Object.keys(gu).length ? gu : null, guesserUids: hintUids(gu) });
+});
 function hintPanel(g) {
   const hg = arr(g.hg); const done = g.done || {};
   return `<div class="timer"><div class="bar"><i ${barAttrs(g)}></i></div><span class="sec"><b ${secAttrs(g)}></b>秒</span></div>
@@ -629,7 +643,9 @@ const hintPick = busyWrap(async (pid, gi) => {
   const gu = { ...(g.guessers || {}) };
   if (gu[pid] != null) delete gu[pid];
   else { for (const [p, v] of Object.entries(gu)) if (v === gi) delete gu[p]; gu[pid] = gi; }
-  await db.update('game/q', { guessers: Object.keys(gu).length ? gu : null, guesserUids: hintUids(gu) });
+  // 状況カードから選んだときも、その人のチームを「答えるチーム」に入れる
+  const ht = S.game?.teams?.on && gu[pid] != null ? { [`hteams/${gi}`]: true } : {};
+  await db.update('game/q', { guessers: Object.keys(gu).length ? gu : null, guesserUids: hintUids(gu), ...ht });
 });
 function hintUids(gu) { const o = {}; for (const p of Object.keys(gu)) if (S.claims?.[p]) o[S.claims[p]] = true; return Object.keys(o).length ? o : null; }
 const hintRand = busyWrap(async () => {
@@ -708,6 +724,14 @@ const closeQ = busyWrap(async () => {
   await db.update('game/q', { phase: g.type === 'free' ? 'judging' : 'closed', acceptAnswers: false, answeredCount: Object.keys(S.answers).length, tPause: null, tFull: null });
 });
 
+// みんなが答える形式（4択・多数派・自由記述）：正解した人を答えた順に並べ、1番目が満点、後ろほど少しずつ減って最低は半分。
+// 1人ごとの差は「参加人数」で割るので、大人数でも2番目と3番目の差は小さい（24人なら1人あたり約2%）
+function orderGains(pids, pts) {
+  const n = Math.max(2, quizPids().length, pids.length);
+  const sorted = [...pids].sort((a, b) => (S.answers[a]?.at || 0) - (S.answers[b]?.at || 0));
+  const out = {}; sorted.forEach((p, r) => { out[p] = Math.round(pts * (1 - 0.5 * Math.min(1, r / (n - 1)))); });
+  return out;
+}
 // 結果：game/q/result と scores をまとめて1回で書く
 async function doReveal(extra = {}) {
   const g = G(); if (!g || g.phase === 'reveal') return;
@@ -715,20 +739,20 @@ async function doReveal(extra = {}) {
   switch (g.type) {
     case 'choice': {
       result.correct = q.answer; result.counts = counts(g);
-      for (const [pid, a] of Object.entries(S.answers)) if (a.v === q.answer) gains[pid] = speedScore(pts, a.at - g.openedAt, g.limit || 20);
+      Object.assign(gains, orderGains(Object.entries(S.answers).filter(([, a]) => a.v === q.answer).map(([p]) => p), pts));
       break;
     }
     case 'majority': {
       const c = counts(g); const max = Math.max(0, ...c);
       result.counts = c; result.correct = max > 0 ? c.map((n, i) => (n === max ? i : -1)).filter((i) => i >= 0) : [];
-      for (const [pid, a] of Object.entries(S.answers)) if (result.correct.includes(a.v)) gains[pid] = pts;
+      Object.assign(gains, orderGains(Object.entries(S.answers).filter(([, a]) => result.correct.includes(a.v)).map(([p]) => p), pts));
       break;
     }
     case 'free': {
       const list = freeGroups();
       result.answerText = acceptOf(q)[0] || '';
       result.groups = list.slice(0, 16).map((gr) => ({ t: gr.t, n: gr.pids.length, ok: gr.ok }));
-      for (const gr of list) if (gr.ok) for (const pid of gr.pids) gains[pid] = pts;
+      Object.assign(gains, orderGains(list.filter((gr) => gr.ok).flatMap((gr) => gr.pids), pts));
       break;
     }
     case 'buzzer': case 'minhaya': {
@@ -962,10 +986,13 @@ const doAward = busyWrap(async () => {
 });
 
 // ---------- 問題の編集 ----------
+const qsel = new Set();
 function renderQList() {
   const qs = sortedQ();
-  $('#qList').innerHTML = qs.map((q, i) => `<div class="qrow">
-    <span class="qn">${i + 1}</span><span class="tag t-${q.type}">${TYPE_SHORT[q.type] || q.type}</span>
+  for (const id of [...qsel]) if (!S.qbank?.[id]) qsel.delete(id);
+  const bar = qs.length ? `<div class="qsel-bar row wrap gap"><button class="btn sm" data-act="qsel-all">${qsel.size === qs.length ? '選択を外す' : 'すべて選ぶ'}</button><button class="btn sm ghost ngt" data-act="qsel-del" ${qsel.size ? '' : 'disabled'}>選んだ${qsel.size}問を削除</button><span class="muted">左のチェックで選べる</span></div>` : '';
+  $('#qList').innerHTML = bar + qs.map((q, i) => `<div class="qrow ${qsel.has(q.id) ? 'sel' : ''}">
+    <input type="checkbox" class="qchk" data-id="${q.id}" ${qsel.has(q.id) ? 'checked' : ''} aria-label="選ぶ"><span class="qn">${i + 1}</span><span class="tag t-${q.type}">${TYPE_SHORT[q.type] || q.type}</span>
     <span class="qt">${esc(q.text)}<small>${esc(qSummary(q))}</small></span>
     <span class="qbtns"><button class="btn sm" data-act="q-up" data-id="${q.id}" ${i === 0 ? 'disabled' : ''}>↑</button><button class="btn sm" data-act="q-down" data-id="${q.id}" ${i === qs.length - 1 ? 'disabled' : ''}>↓</button><button class="btn sm" data-act="q-edit" data-id="${q.id}">編集</button><button class="btn sm ghost" data-act="q-del" data-id="${q.id}">削除</button></span>
   </div>`).join('') || '<p class="muted">まだ問題がありません</p>';
@@ -981,14 +1008,14 @@ const typeSel = $('#qType');
 typeSel.innerHTML = Object.entries(QTYPES).map(([k, v]) => `<option value="${k}">${esc(v)}</option>`).join('');
 $('#choiceEdit').innerHTML = SHAPES.map((s, i) => `<div class="ce ${s.cls}"><label class="radio"><input type="radio" name="answer" value="${i}"><span class="mark">${s.mark}</span></label><input name="c${i}" placeholder="選択肢${i + 1}"></div>`).join('');
 const TYPE_HINT = {
-  choice: '◯をつけた選択肢が正解。早く答えるほど高得点（配点の50〜100%）。',
+  choice: '◯をつけた選択肢が正解。正解した人の中で早く答えた順に高得点（1番が満点、後ろほど少しずつ減って最低は半分）。',
   buzzer: '出題すると問題文が1文字ずつ出て、誰かが押したらそこで止まる。押した順に名前が出るので、口頭の答えを司会が ○/× で判定（×で次の人、誰もいなければ続きから表示）。正解欄は司会の手元表示と発表用。',
-  free: '締切後に答えをまとめて表示。正解欄と一致するものは最初から○になっていて、タップで変更できる。',
-  majority: '一番多く選ばれた選択肢を選んだ人が得点（同数なら全部）。正解の設定は不要。',
+  free: '締切後に答えをまとめて表示。正解欄と一致するものは最初から○になっていて、タップで変更できる。○の人は早く答えた順に高得点（最低は半分）。',
+  majority: '一番多く選ばれた選択肢を選んだ人が得点（同数なら全部）。早く答えた順に高得点（最低は半分）。正解の設定は不要。',
   minhaya: '問題文が1文字ずつ出る。押した人がスマホで入力→正解欄と照合して自動判定（ひらがな/カタカナ・全角半角の違いは吸収）。',
   relay: '答えがたくさんあるお題用。選んだ人が順番に口頭で答えて、司会が○を押すと次の人へ（×なら同じ人がもう一度）。全体の制限時間内に全員正解でクリア。正解1回ごとに配点、クリアしたら全員にもう一度配点ぶんのボーナス。正解欄に答えの候補を入れておくと、司会画面でタップして記録できる。',
   points: 'ゲームやお題用。問題文（お題）を表示して、司会が点をあげる人を選んで発表する。',
-  hint: '当てる人（チーム戦ならチームごとに1人）を司会が選ぶ。ほかの人のスマホにだけ「正解」欄の1つ目がお題として出るので、答えそのものを言わずにヒントを出す。当てる人が口で答えたら司会が○。当てたグループの全員に配点。問題文は大画面に出るルール説明（例: お題を当てろ！）。',
+  hint: 'チーム戦なら、司会が答えるチームを選んで、そのチームから当てる人を1人選ぶ（チーム戦でなければ全員から1人）。ほかの人のスマホにだけ「正解」欄の1つ目がお題として出るので、答えそのものを言わずにヒントを出す。当てる人が口で答えたら司会が○。当てたチームの全員に配点。問題文は大画面に出るルール説明（例: お題を当てろ！）。',
 };
 function syncForm() {
   const t = typeSel.value;
@@ -1259,9 +1286,7 @@ document.addEventListener('click', async (e) => {
     case 'dlv-lobby': dsel.clear(); claimedPids().filter((p) => phoneMode(S.game, p) === 'lobby').forEach((p) => dsel.add(p)); return renderRun();
     case 'dlv-quiz': dsel.clear(); quizEligible().forEach((p) => dsel.add(p)); return renderRun();
     case 'dlv-none': dsel.clear(); return renderRun();
-    case 'dlv-target': dTarget = d.to; return renderRun();
     case 'dlv-go': return deliver(d.to || S.game?.mode || 'lobby');
-    case 'dlv-back': return deliver('lobby');
     case 'scr-toggle': { const L = scrShow().filter((x) => S.game?.screen?.show || x !== 'lobby'); const i = L.indexOf(d.p); if (i >= 0) L.splice(i, 1); else { if (L.length >= 4) { toast('大画面に出せるのは4つまで'); return; } L.push(d.p); } return db.set('game/screen/show', L.length ? L : null); }
     case 'scr-only': return db.set('game/screen/show', [d.p]);
     case 'scr-add': { const L = scrShow(); if (!L.includes(d.p) && L.length < 4) L.push(d.p); return db.set('game/screen/show', L); }
@@ -1273,8 +1298,9 @@ document.addEventListener('click', async (e) => {
     case 'baba-auto': return babaDraw(d.t, null);
     case 'take-driver': return db.set('game/driver', db.uid);
     case 'baba-award': return babaAward(+d.p);
-    case 'hint-pick': return hintPick(d.pid, +d.gi);
+    case 'hint-pick': { const T = S.game?.teams; const gi = d.gi != null ? +d.gi : T?.on ? T.members?.[d.pid] : 0; if (gi == null) { toast('その人はまだチームに入ってへん'); return; } return hintPick(d.pid, gi); }
     case 'hint-rand': return hintRand();
+    case 'hint-team': return hintTeam(+d.gi);
     case 'hint-ok': return hintOk(+d.k);
     case 'relay-ok': return relayJudge(true, d.a || '');
     case 'relay-ng': return relayJudge(false);
@@ -1288,6 +1314,12 @@ document.addEventListener('click', async (e) => {
     case 'aw-go': return doAward();
     case 'q-new': return openEditor(null);
     case 'q-edit': return openEditor(d.id);
+    case 'qsel-all': { const qs = sortedQ(); if (qsel.size === qs.length) qsel.clear(); else qs.forEach((q) => qsel.add(q.id)); return renderQList(); }
+    case 'qsel-del': {
+      if (!qsel.size || !confirm(`選んだ${qsel.size}問を削除しますか？（元に戻せません）`)) return;
+      const u = {}; for (const id of qsel) { u[`qbank/${id}`] = null; u[`qimg/${id}`] = null; }
+      await db.update('', u); toast(`${qsel.size}問 削除しました`); qsel.clear(); return renderQList();
+    }
     case 'q-del': if (confirm('この問題を削除しますか？')) await db.update('', { [`qbank/${d.id}`]: null, [`qimg/${d.id}`]: null }); return;
     case 'q-up': return moveQ(d.id, -1);
     case 'q-down': return moveQ(d.id, 1);
@@ -1356,7 +1388,7 @@ document.addEventListener('keydown', (e) => {
 
 // ---------- チーム戦 ----------
 function renderTeams() {
-  const el = $('#teamPanel'); if (!el) return;
+  const el = $('#teamPanel'); if (!el || chipDrag) return;
   const T = S.game?.teams || {}; const n = T.n || 2;
   if (document.activeElement?.closest?.('#teamPanel input')) return;
   const people = rosterList(S.roster).filter((r) => S.claims?.[r.pid]);
@@ -1365,16 +1397,54 @@ function renderTeams() {
     <p class="hint">オンにすると、スマホにチーム名、大画面のランキングにチーム順位が出る。チームの点はメンバーの合計。</p>
     <div class="row wrap gap"><span class="muted">チーム数</span>${[2, 3, 4, 5, 6].map((k) => `<button class="btn sm ${n === k ? 'on' : ''}" data-act="team-n" data-n="${k}">${k}</button>`).join('')}
       <button class="btn sm primary" data-act="team-rand">ランダムに分ける</button></div>
-    <div class="teams">${ts.sort((a, b) => a.i - b.i).map((t) => `<div class="team" style="--tc:${t.color}">
+    <div class="teams">${ts.sort((a, b) => a.i - b.i).map((t) => `<div class="team" style="--tc:${t.color}" data-drop-team="${t.i}">
       <div class="row"><span class="tdot"></span><input class="tn" data-team="${t.i}" value="${esc(teamName(T, t.i))}" maxlength="12"><b>${t.score}点</b></div>
-      <div class="chips">${t.members.map((p) => `<button class="chip" data-act="team-cycle" data-pid="${p}">${esc(nameOf(p))}</button>`).join('') || '<span class="muted">（まだ誰もいない）</span>'}</div></div>`).join('')}</div>
-    ${people.some((r) => T.members?.[r.pid] == null) ? `<p class="hint">チームなし（タップでチームに入れる）</p><div class="chips">${people.filter((r) => T.members?.[r.pid] == null).map((r) => `<button class="chip" data-act="team-cycle" data-pid="${r.pid}">${esc(dispName(r))}</button>`).join('')}</div>` : ''}
-    <p class="hint">名前をタップすると次のチームへ移る。</p>`;
+      <div class="chips">${t.members.map((p) => `<button class="chip dragc" data-act="team-cycle" data-pid="${p}">${esc(nameOf(p))}</button>`).join('') || '<span class="muted">ここに名前をドラッグ</span>'}</div></div>`).join('')}
+      <div class="team none" data-drop-team="none"><div class="row"><span class="muted">チームなし</span></div><div class="chips">${people.filter((r) => T.members?.[r.pid] == null).map((r) => `<button class="chip dragc" data-act="team-cycle" data-pid="${r.pid}">${esc(dispName(r))}</button>`).join('') || '<span class="muted">（全員どこかのチーム）</span>'}</div></div></div>
+    <p class="hint">名前をドラッグしてチームに入れる（タップすると次のチームへ移る）。</p>`;
 }
 document.addEventListener('change', (e) => {
   if (e.target.id === 'teamOn') db.update('game/teams', { on: e.target.checked, n: S.game?.teams?.n || 2 });
   if (e.target.classList?.contains('tn')) db.set(`game/teams/names/${e.target.dataset.team}`, e.target.value.trim().slice(0, 12) || null);
 });
+// 名前をドラッグして箱へ（マウスでも指でも）。動かさずに離したら普通のタップ。
+// チーム分け（#teamPanel → data-drop-team）とスマホに配信（#deliverPanel → data-drop-dlv）で使う
+let chipDrag = null;
+const DRAGS = [
+  { sel: '#teamPanel .dragc', zone: 'data-drop-team', drop: async (pid, to) => { const cur = S.game?.teams?.members?.[pid]; const v = to === 'none' ? null : +to; if ((cur ?? null) !== v) await db.set(`game/teams/members/${pid}`, v); }, after: () => renderTeams() },
+  { sel: '#deliverPanel .dragc', zone: 'data-drop-dlv', drop: async (pid, to) => { const ps = dsel.has(pid) ? [...dsel] : [pid]; const moving = ps.filter((p) => phoneMode(S.game, p) !== to); if (moving.length) await deliver(to, moving); else ps.forEach((p) => dsel.delete(p)); }, after: () => renderRun() },
+];
+document.addEventListener('pointerdown', (e) => {
+  if (e.button > 0) return;
+  for (const k of DRAGS) { const c = e.target.closest?.(k.sel); if (c) { chipDrag = { k, pid: c.dataset.pid, c, x: e.clientX, y: e.clientY, on: false, ghost: null, zone: null }; return; } }
+});
+document.addEventListener('pointermove', (e) => {
+  const d = chipDrag; if (!d) return;
+  if (!d.on) {
+    if (Math.hypot(e.clientX - d.x, e.clientY - d.y) < 6) return;
+    d.on = true; d.c.classList.add('dragging');
+    d.ghost = d.c.cloneNode(true); d.ghost.className = 'chip drag-ghost';
+    const many = d.k.zone === 'data-drop-dlv' && dsel.has(d.pid) && dsel.size > 1;
+    if (many) d.ghost.textContent = `${nameOf(d.pid)} ほか${dsel.size - 1}人`;
+    document.body.append(d.ghost);
+  }
+  e.preventDefault();
+  d.ghost.style.transform = `translate(${e.clientX - d.ghost.offsetWidth / 2}px, ${e.clientY - d.ghost.offsetHeight / 2}px)`;
+  const z = document.elementFromPoint(e.clientX, e.clientY)?.closest(`[${d.k.zone}]`);
+  if (z !== d.zone) { d.zone?.classList.remove('drop-on'); z?.classList.add('drop-on'); d.zone = z; }
+}, { passive: false });
+const endChipDrag = async (e) => {
+  const d = chipDrag; if (!d) return; chipDrag = null;
+  if (!d.on) return; // ただのタップ
+  d.ghost?.remove(); d.c.classList.remove('dragging'); d.zone?.classList.remove('drop-on');
+  const swallow = (ev) => { ev.stopPropagation(); ev.preventDefault(); }; document.addEventListener('click', swallow, { capture: true }); setTimeout(() => document.removeEventListener('click', swallow, { capture: true }), 60);
+  const to = e.type === 'pointerup' ? d.zone?.getAttribute(d.k.zone) : null;
+  try { if (to != null) await d.k.drop(d.pid, to); } catch (err) { toast('動かせへんかった: ' + (err?.message || err)); }
+  d.k.after();
+};
+document.addEventListener('pointerup', endChipDrag);
+document.addEventListener('pointercancel', endChipDrag);
+
 const teamRandom = busyWrap(async () => {
   const n = S.game?.teams?.n || 2; const ps = quizEligible().sort(() => Math.random() - 0.5);
   if (S.game?.teams?.members && !confirm('今のチーム分けを消して、ランダムに分け直しますか？')) return;
@@ -1463,31 +1533,32 @@ const babaPids = () => rosterList(S.roster).filter((r) => S.claims?.[r.pid] && !
 const babaPicked = () => babaPids().filter((p) => S.game?.babaOpt?.pick?.[p]);
 // ---- スマホに配信：司会が人を選んで「始める」と、その人のスマホがこの画面になる（game/assign/{pid}） ----
 const dsel = new Set();
-let dTarget = '';
+
+const DLV_ORDER = ['lobby', 'quiz', 'bingo', 'photos', 'vote', 'ranking', 'baba', 'dfg'];
 function deliverPanel() {
-  const g = S.game || {}; const m = g.mode || 'lobby';
-  const tgt = dTarget || (m !== 'lobby' ? m : 'quiz'); const name = SCREEN_NAMES[tgt];
+  const g = S.game || {};
   const follow = !!g.phoneFollow;
   const ppl = rosterList(S.roster).filter((r) => S.claims?.[r.pid]);
   for (const p of [...dsel]) if (!S.claims?.[p]) dsel.delete(p);
-  const here = ppl.filter((r) => phoneMode(g, r.pid) === tgt).length;
   const chk = `<label class="chk"><input type="checkbox" id="phoneFollow" ${follow ? 'checked' : ''}> 司会のモードに合わせて全員のスマホを切り替える</label>`;
   if (follow) return `<div class="card dlv"><div class="row between"><h3>スマホに配信</h3><span class="muted">全員が司会のモードに合わせて切り替わる</span></div>${chk}</div>`;
-  const chips = ppl.map((r) => { const pm = phoneMode(g, r.pid); return `<button class="chip dlv-c ${dsel.has(r.pid) ? 'on' : ''} ${pm === tgt ? 'here' : ''}" data-act="dlv-pick" data-pid="${r.pid}">${esc(nameOf(r.pid))}<small>${SCREEN_NAMES[pm]}</small></button>`; }).join('');
   const n = dsel.size;
-  const tg = Object.entries(SCREEN_NAMES).filter(([k]) => k !== 'lobby').map(([k, l]) => `<button class="btn sm ${k === tgt ? 'on' : ''}" data-act="dlv-target" data-to="${k}">${l}</button>`).join('');
-  return `<div class="card dlv"><div class="row between"><h3>スマホに配信</h3><span class="muted">いま「${name}」は <b>${here}</b> / ${ppl.length}人</span></div>
-    <p class="muted dlv-l">① 配信する画面</p><div class="seg">${tg}</div>
-    <p class="muted dlv-l">② 配信する人</p>
-    <div class="row wrap gap dlv-q"><button class="btn sm" data-act="dlv-all">全員を選ぶ</button><button class="btn sm" data-act="dlv-lobby">ロビーの人を選ぶ</button>${tgt === 'quiz' ? '<button class="btn sm" data-act="dlv-quiz">見学以外を選ぶ</button>' : ''}<button class="btn sm ghost" data-act="dlv-none">選択を外す</button></div>
-    ${ppl.length ? `<div class="chips dlv-chips">${chips}</div>` : '<p class="hint">ログインしている人がまだいません</p>'}
-    <div class="row wrap gap"><button class="btn primary" data-act="dlv-go" data-to="${tgt}" ${n ? '' : 'disabled'}>③ 選んだ${n}人のスマホに「${name}」を出す</button><button class="btn" data-act="dlv-back" ${n ? '' : 'disabled'}>選んだ人をロビーに戻す</button></div>
-    <p class="hint">司会のモードを切り替えても参加者のスマホは変わらない。ここで配信した人のスマホだけが切り替わる（名前の横の小さい字はその人のいまの画面）。クイズは配信してから「出題」してね。</p>${chk}</div>`;
+  const by = {}; for (const r of ppl) (by[phoneMode(g, r.pid)] ||= []).push(r.pid);
+  const boxes = DLV_ORDER.map((k) => { const L = by[k] || [];
+    return `<div class="dlv-box ${k === 'lobby' ? 'lobby' : ''}" data-drop-dlv="${k}">
+      <div class="dlv-h"><b>${SCREEN_NAMES[k]}</b><span class="muted">${L.length}人</span>${n ? `<button class="btn xs primary" data-act="dlv-go" data-to="${k}">選んだ${n}人をここへ</button>` : ''}</div>
+      <div class="chips">${L.map((p) => `<button class="chip dlv-c dragc ${dsel.has(p) ? 'on' : ''}" data-act="dlv-pick" data-pid="${p}">${esc(nameOf(p))}</button>`).join('')}</div></div>`; }).join('');
+  return `<div class="card dlv"><div class="row between"><h3>スマホに配信</h3><span class="muted">ログイン ${ppl.length}人</span></div>
+    ${ppl.length ? `<div class="dlv-grid">${boxes}</div>` : '<p class="hint">ログインしている人がまだいません</p>'}
+    <div class="row wrap gap dlv-q"><button class="btn sm" data-act="dlv-all">全員を選ぶ</button><button class="btn sm" data-act="dlv-lobby">ロビーの人を選ぶ</button><button class="btn sm" data-act="dlv-quiz">見学以外を選ぶ</button><button class="btn sm ghost" data-act="dlv-none" ${n ? '' : 'disabled'}>選択を外す（${n}人）</button></div>
+    <p class="hint">名前を出したい画面の箱へドラッグすると、その人のスマホがすぐ切り替わる。名前をタップして何人か選んでからドラッグすると、選んだ人全員が一緒に動く（箱の「選んだN人をここへ」でもOK）。司会のモードを切り替えてもスマホは変わらへん。クイズは配信してから「出題」してね。</p>${chk}</div>`;
 }
+document.addEventListener('change', (e) => { if (e.target.classList?.contains('qchk')) { const id = e.target.dataset.id; if (e.target.checked) qsel.add(id); else qsel.delete(id); renderQList(); } });
 document.addEventListener('change', (e) => { if (e.target.id === 'phoneFollow') db.set('game/phoneFollow', e.target.checked || null); });
-async function deliver(to) {
-  const u = {}; for (const p of dsel) u[p] = to === 'lobby' ? null : to;
-  await db.update('game/assign', u); toast(`${dsel.size}人のスマホを「${SCREEN_NAMES[to]}」にしました`); dsel.clear(); renderRun();
+async function deliver(to, pids = [...dsel]) {
+  if (!pids.length) return;
+  const u = {}; for (const p of pids) u[p] = to === 'lobby' ? null : to;
+  await db.update('game/assign', u); toast(`${pids.length === 1 ? nameOf(pids[0]) : pids.length + '人'}のスマホを「${SCREEN_NAMES[to]}」にしました`); for (const p of pids) dsel.delete(p); renderRun();
 }
 
 // ---- 大画面：出すものを司会が選ぶ（モードには連動しない）。2〜4個は分割 ----

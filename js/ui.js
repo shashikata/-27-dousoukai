@@ -1,5 +1,5 @@
 // 3画面で共通の表示まわり
-import { esc, arr } from './common.js?v=mxldrcv8';
+import { esc, arr } from './common.js?v=mxle8cvu';
 
 // その人のスマホに出す画面。司会が「始める」で配信した画面（game/assign/{pid}）。phoneFollow なら司会のモードに合わせる
 export function phoneMode(game, pid) {
@@ -152,10 +152,23 @@ export function drawEnd(el, settings, now) {
 
 // 同じ見た目のときは描き直さない（入力中の欄が消えないように）
 export function view(el) {
-  let last;
-  const fn = (sig, html) => { if (sig === last) return false; last = sig; el.innerHTML = typeof html === 'function' ? html() : html; el.querySelector('[autofocus]')?.focus(); return true; };
+  let last; let lastKind;
+  const fn = (sig, html) => {
+    if (sig === last) return false;
+    const kind = String(sig).split(':')[0]; const anim = lastKind !== undefined && kind !== lastKind;
+    last = sig; lastKind = kind;
+    el.innerHTML = typeof html === 'function' ? html() : html;
+    if (anim) fuwa(el);
+    el.querySelector('[autofocus]')?.focus(); return true;
+  };
   fn.reset = () => { last = undefined; };
   return fn;
+}
+// 画面が切り替わったときに中身をふわっと出す（同じ画面の中の細かい更新では動かさない）
+export function fuwa(el) {
+  if (!el) return;
+  el.classList.remove('fuwa'); void el.offsetWidth; el.classList.add('fuwa');
+  clearTimeout(el._fuwaT); el._fuwaT = setTimeout(() => el.classList.remove('fuwa'), 700);
 }
 
 // ?fake= を引き継いだリンク
