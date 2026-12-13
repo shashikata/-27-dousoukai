@@ -1,10 +1,10 @@
 // 参加者画面（スマホ）。answers / buzz に書くだけで、判定は司会画面が行う。
-import { initDB } from './db.js?v=mxldh313';
-import { $, esc, arr, loginKey, normPass, bingoCard, bingoStatus, bingoLetter, keepAwake } from './common.js?v=mxldh313';
-import { SHAPES, TYPE_SHORT, connBanner, toast, minhayaShown, startTicker, view, ranking, rosterList, visibleDrawn, choiceHTML, dispName, stateKey, phoneMode, drawTimer, drawEnd, teamScores, teamName, TEAM_COLORS, shrinkImage, qimgLoader , barAttrs, secAttrs, qTimerSource } from './ui.js?v=mxldh313';
+import { initDB } from './db.js?v=mxldrcv8';
+import { $, esc, arr, loginKey, normPass, bingoCard, bingoStatus, bingoLetter, keepAwake } from './common.js?v=mxldrcv8';
+import { SHAPES, TYPE_SHORT, connBanner, toast, minhayaShown, startTicker, view, ranking, rosterList, visibleDrawn, choiceHTML, dispName, stateKey, phoneMode, drawTimer, drawEnd, teamScores, teamName, TEAM_COLORS, shrinkImage, qimgLoader , barAttrs, secAttrs, qTimerSource } from './ui.js?v=mxldrcv8';
 qTimerSource(() => S.game?.q);
-import { cardHTML, SUITS, rankLabel } from './baba.js?v=mxldh313';
-import { check, canPlay, TITLES } from './dfg.js?v=mxldh313';
+import { cardHTML, SUITS, rankLabel } from './baba.js?v=mxldrcv8';
+import { check, canPlay, TITLES } from './dfg.js?v=mxldrcv8';
 
 const S = { roster: undefined, claims: undefined, game: undefined, settings: undefined, scores: undefined, bingo: undefined };
 const main = $('#main');
@@ -649,7 +649,7 @@ main.addEventListener('click', async (e) => {
     BP.fromRect = main.querySelector(`.bb-pc[data-i="${BP.sel}"]`)?.getBoundingClientRect() || null;
     b.disabled = true; b.textContent = '引いています…';
     main.querySelector(`.bb-pc[data-i="${BP.sel}"]`)?.classList.add('pulling');
-    db.set(`babaAct/${k}/${pid}`, { t: 'draw', i: BP.sel, at: db.TS }).catch(() => { toast('引けませんでした'); b.disabled = false; });
+    db.set(`babaAct/${k}/${pid}`, { t: 'draw', i: BP.sel, at: db.TS }).catch((e) => { toast(/permission/i.test(String(e?.message || e)) ? '引けませんでした（司会に「ルールを更新して」と伝えてね）' : '引けませんでした'); b.disabled = false; });
   } else if (d.act === 'dfg-sel' && pid) {
     if (S.game?.dfg?.tables && Object.values(S.game.dfg.tables).some((t) => t.turn === pid)) { if (DP.sel.has(d.c)) DP.sel.delete(d.c); else DP.sel.add(d.c); render(); }
   } else if ((d.act === 'dfg-play' || d.act === 'dfg-pass') && pid) {
@@ -657,7 +657,7 @@ main.addEventListener('click', async (e) => {
     const cs = d.act === 'dfg-play' ? [...main.querySelectorAll('.dfg-hand .bb-hc.on')].map((e) => e.dataset.c) : null;
     if (cs) DP.myRects = cs.map((c) => main.querySelector(`.dfg-hand [data-c="${c}"]`)?.getBoundingClientRect());
     b.disabled = true;
-    db.set(`dfgAct/${k}/${pid}`, cs ? { t: 'play', cs, at: db.TS } : { t: 'pass', at: db.TS }).catch(() => { toast('送れませんでした'); b.disabled = false; });
+    db.set(`dfgAct/${k}/${pid}`, cs ? { t: 'play', cs, at: db.TS } : { t: 'pass', at: db.TS }).catch((e) => { toast(/permission/i.test(String(e?.message || e)) ? '送れませんでした（司会に「ルールを更新して」と伝えてね）' : '送れませんでした'); b.disabled = false; });
   } else if (d.act === 'baba-shuf' && pid) {
     const k = S.game?.baba?.key; if (k) db.set(`babaAct/${k}/${pid}`, { t: 'shuffle', at: db.TS }).then(() => toast('シャッフルしました')).catch(() => {});
   }
