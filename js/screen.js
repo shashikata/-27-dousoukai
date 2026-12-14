@@ -1,10 +1,10 @@
 // 大画面（プロジェクター用）。読むだけで、何も書き込まない。
-import { initDB } from './db.js?v=mxnfn8bu';
-import { $, esc, arr, bingoLetter, keepAwake, normalizeAnswer } from './common.js?v=mxnfn8bu';
-import { SCR_LAYOUTS, scrLayout, SCR_AREAS, SHAPES, TYPE_SHORT, connBanner, minhayaShown, startTicker, view, ranking, rosterList, visibleDrawn, pageURL, choiceHTML, dispName, stateKey, drawTimer, drawEnd, teamScores, TEAM_COLORS, qimgLoader , barAttrs, secAttrs, qTimerSource } from './ui.js?v=mxnfn8bu';
+import { initDB } from './db.js?v=mxng0jgl';
+import { $, esc, arr, bingoLetter, keepAwake, normalizeAnswer } from './common.js?v=mxng0jgl';
+import { SCR_LAYOUTS, scrLayout, SCR_AREAS, SHAPES, TYPE_SHORT, connBanner, minhayaShown, startTicker, view, ranking, rosterList, visibleDrawn, pageURL, choiceHTML, dispName, stateKey, drawTimer, drawEnd, teamScores, TEAM_COLORS, qimgLoader , barAttrs, secAttrs, qTimerSource } from './ui.js?v=mxng0jgl';
 qTimerSource(() => S.game?.q);
-import { TITLES } from './dfg.js?v=mxnfn8bu';
-import { cardHTML } from './baba.js?v=mxnfn8bu';
+import { TITLES } from './dfg.js?v=mxng0jgl';
+import { cardHTML } from './baba.js?v=mxng0jgl';
 
 const S = { roster: undefined, claims: undefined, game: undefined, settings: undefined, scores: undefined, bingo: undefined };
 const stage = $('#stage');
