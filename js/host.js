@@ -1,11 +1,11 @@
 // 司会画面。判定・集計・得点計算はすべてここで行う。
-import { initDB } from './db.js?v=mxlqy5a6';
-import { parse, check, has8, sortHand, TITLES } from './dfg.js?v=mxlqy5a6';
-import { SAMPLE_QS } from './samples.js?v=mxlqy5a6';
-import { initMemo } from './memo.js?v=mxlqy5a6';
-import { cardHTML, deck, deckCount, shuffle, dropPairs, splitTables, seatOrder, nextActive, isJoker, rankOf } from './baba.js?v=mxlqy5a6';
-import { $, esc, arr, QTYPES, loginKey, normPass, idOf, passOf, pad2, normalizeAnswer, isCorrectText, speedScore, bingoCard, bingoStatus, bingoLetter, keepAwake } from './common.js?v=mxlqy5a6';
-import { SCR_LAYOUTS, scrLayout, SCR_AREAS, SHAPES, TYPE_SHORT, connBanner, toast, minhayaShown, startTicker, pageURL, withParams, rosterList, ranking, choiceHTML, dispName as pubDispName, stateKey, phoneMode, fuwa, SCREEN_NAMES, drawTimer, drawEnd, teamScores, teamName, TEAM_COLORS, shrinkImage, qimgLoader , barAttrs, secAttrs, qTimerSource } from './ui.js?v=mxlqy5a6';
+import { initDB } from './db.js?v=mxnf8wn4';
+import { parse, check, has8, sortHand, TITLES } from './dfg.js?v=mxnf8wn4';
+import { SAMPLE_QS } from './samples.js?v=mxnf8wn4';
+import { initMemo } from './memo.js?v=mxnf8wn4';
+import { cardHTML, deck, deckCount, shuffle, dropPairs, splitTables, seatOrder, nextActive, isJoker, rankOf } from './baba.js?v=mxnf8wn4';
+import { $, esc, arr, QTYPES, loginKey, normPass, idOf, passOf, pad2, normalizeAnswer, isCorrectText, speedScore, bingoCard, bingoStatus, bingoLetter, keepAwake } from './common.js?v=mxnf8wn4';
+import { SCR_LAYOUTS, scrLayout, SCR_AREAS, SHAPES, TYPE_SHORT, connBanner, toast, minhayaShown, startTicker, pageURL, withParams, rosterList, ranking, choiceHTML, dispName as pubDispName, stateKey, phoneMode, fuwa, SCREEN_NAMES, drawTimer, drawEnd, teamScores, teamName, TEAM_COLORS, shrinkImage, qimgLoader , barAttrs, secAttrs, qTimerSource } from './ui.js?v=mxnf8wn4';
 qTimerSource(() => S.game?.q);
 
 const S = { admins: undefined, settings: null, roster: null, claims: null, qbank: null, game: null, scores: null, bingo: null, invites: null, secrets: null, results: null, answers: {}, buzz: {} };
@@ -154,8 +154,10 @@ const pubName = (pid) => (S.roster?.[pid] ? pubDispName(S.roster[pid]) : '');
 const G = () => S.game?.q;
 const curQ = () => (G() ? S.qbank?.[G().qid] || {} : {});
 const acceptOf = (q) => arr(q.accept);
-const busyWrap = (fn) => async (...a) => { if (busy) return; busy = true; try { await fn(...a); } catch (e) { console.error(e); toast('書き込みに失敗: ' + e.message); } finally { busy = false; } };
-let busy = false;
+const busyWrap = (fn) => async (...a) => { if (busy) return; busy = true; busyAt = Date.now(); try { await fn(...a); } catch (e) { console.error(e); toast('書き込みに失敗: ' + e.message); } finally { busy = false; } };
+let busy = false; let busyAt = 0;
+// 通信が切れて書き込みが返ってこないと busy のまま全部止まるので、20秒で解除する
+setInterval(() => { if (busy && Date.now() - busyAt > 20000) busy = false; }, 2000);
 const qimg = qimgLoader({ get: (p) => db.get(p) }, () => renderRun());
 let judge = { rk: null, ok: {} };
 let award = {}; // ポイント形式の問題で配る点 pid → 点
@@ -370,7 +372,7 @@ function voteTally() {
 function votePanel() {
   const v = S.game?.vote || {}; const n = Object.keys(S.ballots || {}).length;
   const log = Object.entries(S.voteLog || {}).sort((a, b) => (b[1].at || 0) - (a[1].at || 0));
-  const logHTML = log.length ? `<details class="qjump"><summary>これまでの投票（${log.length}）</summary>${log.map(([, x]) => `<div class="qrow"><span class="qt">${esc(x.title)}<small>${arr(x.top).slice(0, 3).map(([p, c], i) => `${i + 1}位 ${esc(nameOf(p))}（${c}票）`).join('　')}</small></span></div>`).join('')}</details>` : '';
+  const logHTML = log.length ? `<details class="qjump"><summary>これまでの投票（${log.length}）</summary><div class="row gap" style="margin:6px 0"><button class="btn sm ghost ngt" data-act="vlog-clear">これまでの結果を全部消す</button></div>${log.map(([k, x]) => `<div class="qrow"><span class="qt">${esc(x.title)}<small>${arr(x.top).slice(0, 3).map(([p, c], i) => `${i + 1}位 ${esc(nameOf(p))}（${c}票）`).join('　')}</small></span><span class="qbtns"><button class="btn sm ghost" data-act="vlog-del" data-k="${k}">消す</button></span></div>`).join('')}</details>` : '';
   if (!v.key || v.phase === 'done') {
     return `<div class="card"><h2>投票</h2>
       <p class="hint">お題を決めて始めると、全員のスマホに名簿の名前が出て、1人1票で投票できる。誰が誰に入れたかは司会にも出さない。</p>
@@ -385,7 +387,7 @@ function votePanel() {
   const btn = v.phase === 'open' ? `<button class="btn primary big" data-act="vote-close">締め切る</button>`
     : v.phase === 'closed' ? `<button class="btn primary big" data-act="vote-reveal">結果を発表（大画面に出す）</button>`
     : `<div class="row wrap gap"><span class="muted">1位に</span>${[50, 100, 200].map((p) => `<button class="btn sm" data-act="vote-award" data-p="${p}">${p}点</button>`).join('')}</div>
-       <button class="btn primary big" data-act="vote-new">次の投票へ</button>`;
+       <button class="btn primary big" data-act="vote-new">次の投票へ</button><button class="btn sm ghost ngt" data-act="vote-clear">この結果を消す</button>`;
   return `<div class="card"><div class="qhead"><span class="qno">投票</span><span class="phase">${{ open: '受付中', closed: '締め切り', reveal: '発表中' }[v.phase] || ''}</span></div>
     <p class="qtext">${esc(v.title)}</p><p>投票 <b>${n}</b> / ${claimedPids().length}人</p>
     ${btn}<h3>途中経過（司会だけに見えてる）</h3><div class="vlist">${live}</div>
@@ -848,11 +850,32 @@ const toggleGain = busyWrap(async (pid) => {
 
 // ---------- 自動進行（最後に操作した司会端末だけが行う） ----------
 let pendingSince = null;
+let lastTake = 0;
+function cardStalled() {
+  const now = db.now(); const b = S.game?.baba; const g = S.game?.dfg;
+  if (b?.tables && BB.key === b.key) for (const t of Object.values(b.tables)) {
+    if (!t.turn) continue; const a = BB.acts[t.turn];
+    if (a?.t === 'draw' && a.at && now - a.at > 4000) return true;
+    if (S.game?.babaOpt?.auto !== false && t.turnAt && now - t.turnAt > BABA_WAIT + 15000) return true;
+  }
+  if (g?.tables && DF.key === g.key) for (const t of Object.values(g.tables)) {
+    if (!t.turn) continue; const a = DF.acts[t.turn];
+    if (a?.at && now - a.at > 4000) return true;
+    if (S.game?.dfgOpt?.auto !== false && t.turnAt && now - t.turnAt > DFG_WAIT + 25000) return true;
+  }
+  for (const [pid, a] of Object.entries(BB.acts || {})) if (a?.t === 'shuffle' && a.at && now - a.at > 4000 && BB.hands[pid]) return true;
+  return false;
+}
 function drive() {
   const v = S.game?.vote;
   if (S.game?.driver === db.uid && v?.phase === 'open' && !busy) {
     const n = Object.keys(S.ballots || {}).length;
     if (n !== (v.count || 0)) { busy = true; db.set('game/vote/count', n).finally(() => { busy = false; }); }
+  }
+  // 処理役（driver）の司会端末が閉じたり寝たりしてると、カードを引いても誰も処理せえへん。
+  // 引く・出す操作が4秒以上たまったまま（または自動で引く時間を15秒過ぎても動かへん）なら、開いてるこの端末が引き取る
+  if (S.game?.driver !== db.uid && !document.hidden && cardStalled() && db.now() - lastTake > 10000) {
+    lastTake = db.now(); db.set('game/driver', db.uid).then(() => toast('カードの処理をこの端末で引き取りました')).catch(() => {});
   }
   if (S.game?.baba?.tables && S.game?.driver === db.uid && !busy) driveBaba();
   if (S.game?.dfg?.tables && S.game?.driver === db.uid && !busy) driveDfg();
@@ -1271,6 +1294,9 @@ document.addEventListener('click', async (e) => {
     case 'vote-reveal': return voteReveal();
     case 'vote-award': return voteAward(+d.p);
     case 'vote-new': return db.update('game/vote', { phase: 'done' });
+    case 'vote-clear': { const v = S.game?.vote; if (!v?.key || !confirm('いま出てる投票結果を消す？（大画面とスマホからも消える。履歴と票も消える。配った点はそのまま）')) return; return db.update('', { 'game/vote': null, [`ballots/${v.key}`]: null, [`voteLog/${v.key}`]: null }); }
+    case 'vlog-del': { const x = S.voteLog?.[d.k]; if (!x || !confirm(`「${x.title}」の結果を消す？`)) return; const u = { [`voteLog/${d.k}`]: null, [`ballots/${d.k}`]: null }; if (S.game?.vote?.key === d.k) u['game/vote'] = null; return db.update('', u); }
+    case 'vlog-clear': { if (!confirm('これまでの投票結果を全部消す？（配った点はそのまま）')) return; const u = { voteLog: null, ballots: null }; if (S.game?.vote?.key) u['game/vote'] = null; return db.update('', u); }
     case 'vote-cancel': if (confirm('この投票をやめますか？（票は消えます）')) await db.update('', { 'game/vote': null, [`ballots/${S.game?.vote?.key}`]: null }); return;
     case 'quiz-toggle': return db.set(`roster/${d.pid}/noQuiz`, S.roster?.[d.pid]?.noQuiz ? null : true);
     case 'roster-flag': return db.set(`roster/${d.pid}/${d.f}`, S.roster?.[d.pid]?.[d.f] ? null : true);

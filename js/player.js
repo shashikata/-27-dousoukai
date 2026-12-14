@@ -1,10 +1,10 @@
 // 参加者画面（スマホ）。answers / buzz に書くだけで、判定は司会画面が行う。
-import { initDB } from './db.js?v=mxlqy5a6';
-import { $, esc, arr, loginKey, normPass, bingoCard, bingoStatus, bingoLetter, keepAwake } from './common.js?v=mxlqy5a6';
-import { SHAPES, TYPE_SHORT, connBanner, toast, minhayaShown, startTicker, view, ranking, rosterList, visibleDrawn, choiceHTML, dispName, stateKey, phoneMode, drawTimer, drawEnd, teamScores, teamName, TEAM_COLORS, shrinkImage, qimgLoader , barAttrs, secAttrs, qTimerSource } from './ui.js?v=mxlqy5a6';
+import { initDB } from './db.js?v=mxnf8wn4';
+import { $, esc, arr, loginKey, normPass, bingoCard, bingoStatus, bingoLetter, keepAwake } from './common.js?v=mxnf8wn4';
+import { SHAPES, TYPE_SHORT, connBanner, toast, minhayaShown, startTicker, view, ranking, rosterList, visibleDrawn, choiceHTML, dispName, stateKey, phoneMode, drawTimer, drawEnd, teamScores, teamName, TEAM_COLORS, shrinkImage, qimgLoader , barAttrs, secAttrs, qTimerSource } from './ui.js?v=mxnf8wn4';
 qTimerSource(() => S.game?.q);
-import { cardHTML, SUITS, rankLabel } from './baba.js?v=mxlqy5a6';
-import { check, canPlay, TITLES } from './dfg.js?v=mxlqy5a6';
+import { cardHTML, SUITS, rankLabel } from './baba.js?v=mxnf8wn4';
+import { check, canPlay, TITLES } from './dfg.js?v=mxnf8wn4';
 
 const S = { roster: undefined, claims: undefined, game: undefined, settings: undefined, scores: undefined, bingo: undefined };
 const main = $('#main');
@@ -649,7 +649,11 @@ main.addEventListener('click', async (e) => {
     BP.fromRect = main.querySelector(`.bb-pc[data-i="${BP.sel}"]`)?.getBoundingClientRect() || null;
     b.disabled = true; b.textContent = '引いています…';
     main.querySelector(`.bb-pc[data-i="${BP.sel}"]`)?.classList.add('pulling');
-    db.set(`babaAct/${k}/${pid}`, { t: 'draw', i: BP.sel, at: db.TS }).catch((e) => { toast(/permission/i.test(String(e?.message || e)) ? '引けませんでした（司会に「ルールを更新して」と伝えてね）' : '引けませんでした'); b.disabled = false; });
+    const n0 = BP.handObj?.n;
+    db.set(`babaAct/${k}/${pid}`, { t: 'draw', i: BP.sel, at: db.TS }).then(() => {
+      // 書けたのに8秒たっても手札が変わらんときは、司会の画面が止まってる
+      setTimeout(() => { if (S.game?.baba?.key === k && BP.handObj?.n === n0 && S.game?.baba?.turns?.[pid]) toast('司会の画面が止まってるかも。司会に「ババ抜きの画面を開いて」と伝えてね', 6000); }, 8000);
+    }).catch((e) => { toast(/permission/i.test(String(e?.message || e)) ? '引けませんでした（司会に「ルールを更新して」と伝えてね）' : `引けませんでした（${String(e?.message || e).slice(0, 40)}）`, 6000); b.disabled = false; b.textContent = 'このカードを引く'; });
   } else if (d.act === 'dfg-sel' && pid) {
     if (S.game?.dfg?.tables && Object.values(S.game.dfg.tables).some((t) => t.turn === pid)) { if (DP.sel.has(d.c)) DP.sel.delete(d.c); else DP.sel.add(d.c); render(); }
   } else if ((d.act === 'dfg-play' || d.act === 'dfg-pass') && pid) {
