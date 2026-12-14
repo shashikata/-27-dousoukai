@@ -1,11 +1,11 @@
 // 司会画面。判定・集計・得点計算はすべてここで行う。
-import { initDB } from './db.js?v=mxnfibnc';
-import { parse, check, has8, sortHand, TITLES } from './dfg.js?v=mxnfibnc';
-import { SAMPLE_QS } from './samples.js?v=mxnfibnc';
-import { initMemo } from './memo.js?v=mxnfibnc';
-import { cardHTML, deck, deckCount, shuffle, dropPairs, splitTables, seatOrder, nextActive, isJoker, rankOf } from './baba.js?v=mxnfibnc';
-import { $, esc, arr, QTYPES, loginKey, normPass, idOf, passOf, pad2, normalizeAnswer, isCorrectText, speedScore, bingoCard, bingoStatus, bingoLetter, keepAwake } from './common.js?v=mxnfibnc';
-import { SCR_LAYOUTS, scrLayout, SCR_AREAS, SHAPES, TYPE_SHORT, connBanner, toast, minhayaShown, startTicker, pageURL, withParams, rosterList, ranking, choiceHTML, dispName as pubDispName, stateKey, phoneMode, fuwa, SCREEN_NAMES, drawTimer, drawEnd, teamScores, teamName, TEAM_COLORS, shrinkImage, qimgLoader , barAttrs, secAttrs, qTimerSource } from './ui.js?v=mxnfibnc';
+import { initDB } from './db.js?v=mxnfn8bu';
+import { parse, check, has8, sortHand, TITLES } from './dfg.js?v=mxnfn8bu';
+import { SAMPLE_QS } from './samples.js?v=mxnfn8bu';
+import { initMemo } from './memo.js?v=mxnfn8bu';
+import { cardHTML, deck, deckCount, shuffle, dropPairs, splitTables, seatOrder, nextActive, isJoker, rankOf } from './baba.js?v=mxnfn8bu';
+import { $, esc, arr, QTYPES, loginKey, normPass, idOf, passOf, pad2, normalizeAnswer, isCorrectText, speedScore, bingoCard, bingoStatus, bingoLetter, keepAwake } from './common.js?v=mxnfn8bu';
+import { SCR_LAYOUTS, scrLayout, SCR_AREAS, SHAPES, TYPE_SHORT, connBanner, toast, minhayaShown, startTicker, pageURL, withParams, rosterList, ranking, choiceHTML, dispName as pubDispName, stateKey, phoneMode, fuwa, SCREEN_NAMES, drawTimer, drawEnd, teamScores, teamName, TEAM_COLORS, shrinkImage, qimgLoader , barAttrs, secAttrs, qTimerSource } from './ui.js?v=mxnfn8bu';
 qTimerSource(() => S.game?.q);
 
 const S = { admins: undefined, settings: null, roster: null, claims: null, qbank: null, game: null, scores: null, bingo: null, invites: null, secrets: null, results: null, answers: {}, buzz: {} };
@@ -1777,9 +1777,16 @@ const babaDraw = busyWrap(async (tk, idx) => {
   u[`game/baba/tables/${tk}`] = nt;
   await db.update('', u);
 });
+// シャッフル。狙われている（引く人がカードを選んでいる）間はできない。ほかの人の画面でも混ぜる動きを出すため、テーブルに shuf を残す
 const babaShuffle = busyWrap(async (pid) => {
   const b = S.game?.baba; const h = arr(BB.hands[pid]?.c);
-  await db.update('', { [`babaHands/${b.key}/${pid}/c`]: shuffle(h), [`babaAct/${b.key}/${pid}`]: null });
+  const tk = Object.keys(b.tables || {}).find((k) => arr(b.tables[k].seats).includes(pid));
+  const t = tk && b.tables[tk];
+  const aimed = t && t.turn && t.from === pid && BB.acts[t.turn]?.t === 'aim' && BB.acts[t.turn].i >= 0;
+  if (aimed) return db.set(`babaAct/${b.key}/${pid}`, null);
+  const u = { [`babaHands/${b.key}/${pid}/c`]: shuffle(h), [`babaAct/${b.key}/${pid}`]: null };
+  if (tk) u[`game/baba/tables/${tk}/shuf`] = { pid, at: db.TS };
+  await db.update('', u);
 });
 function driveBaba() {
   const b = S.game?.baba; if (!b?.tables || BB.key !== b.key) return;
