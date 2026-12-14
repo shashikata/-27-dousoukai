@@ -1,6 +1,6 @@
 // 大富豪：ルールの判定（司会もスマホも同じ関数で確かめる）
 // 強さ 3 < 4 < … < K < A < 2 < ジョーカー。ルール：8切り・革命（4枚以上）・階段（同じマーク3枚以上の連番）・ジョーカーは何にでもなる・スペ3返し
-import { isJoker } from './baba.js?v=mxnfibnc';
+import { isJoker } from './baba.js?v=mxnfn8bu';
 
 const ORDER = '3456789TJQKA2';
 export const sv = (c) => (isJoker(c) ? 13 : ORDER.indexOf(c[1]));

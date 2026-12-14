@@ -1,10 +1,10 @@
 // 参加者画面（スマホ）。answers / buzz に書くだけで、判定は司会画面が行う。
-import { initDB } from './db.js?v=mxnfibnc';
-import { $, esc, arr, loginKey, normPass, bingoCard, bingoStatus, bingoLetter, keepAwake } from './common.js?v=mxnfibnc';
-import { SHAPES, TYPE_SHORT, connBanner, toast, minhayaShown, startTicker, view, ranking, rosterList, visibleDrawn, choiceHTML, dispName, stateKey, phoneMode, drawTimer, drawEnd, teamScores, teamName, TEAM_COLORS, shrinkImage, qimgLoader , barAttrs, secAttrs, qTimerSource } from './ui.js?v=mxnfibnc';
+import { initDB } from './db.js?v=mxnfn8bu';
+import { $, esc, arr, loginKey, normPass, bingoCard, bingoStatus, bingoLetter, keepAwake } from './common.js?v=mxnfn8bu';
+import { SHAPES, TYPE_SHORT, connBanner, toast, minhayaShown, startTicker, view, ranking, rosterList, visibleDrawn, choiceHTML, dispName, stateKey, phoneMode, drawTimer, drawEnd, teamScores, teamName, TEAM_COLORS, shrinkImage, qimgLoader , barAttrs, secAttrs, qTimerSource } from './ui.js?v=mxnfn8bu';
 qTimerSource(() => S.game?.q);
-import { cardHTML, SUITS, rankLabel } from './baba.js?v=mxnfibnc';
-import { check, canPlay, TITLES } from './dfg.js?v=mxnfibnc';
+import { cardHTML, SUITS, rankLabel } from './baba.js?v=mxnfn8bu';
+import { check, canPlay, TITLES } from './dfg.js?v=mxnfn8bu';
 
 const S = { roster: undefined, claims: undefined, game: undefined, settings: undefined, scores: undefined, bingo: undefined };
 const main = $('#main');
@@ -376,7 +376,7 @@ function watchBaba(pid) {
   const k = pid && (phoneMode(S.game, pid) === 'baba' || S.game?.baba?.sep) ? S.game?.baba?.key : null;
   const id = k && pid ? `${k}:${pid}` : null;
   if (id === BP.id) return;
-  BP.unsubs.forEach((u) => u()); BP.unsubs = []; BP.id = id; BP.handObj = undefined; BP.acts = {}; BP.sel = null; BP.seenN = {}; BP.seenH = undefined;
+  BP.unsubs.forEach((u) => u()); BP.unsubs = []; BP.id = id; BP.handObj = undefined; BP.acts = {}; BP.sel = null; BP.seenN = {}; BP.seenH = undefined; BP.shufSeen = undefined;
   if (!id) return;
   BP.unsubs.push(db.sub(`babaHands/${k}/${pid}`, (v) => { BP.handObj = v; render(); }));
   BP.unsubs.push(db.sub(`babaAct/${k}`, (v) => { BP.acts = v || {}; render(); }));
@@ -450,11 +450,27 @@ function renderBaba(pid) {
       <div class="bb-round ${ring.length > 5 ? 'crowd' : ''}"><div class="bb-oval"></div>${seatHTML}
         <div class="bb-center"><div class="bb-pile" data-pile>${discard > 0 ? '<span class="pc back"></span><span class="pc back"></span>' : ''}</div><small>捨て札 ${discard}枚</small></div></div>
       ${pick}
-      <div class="bb-me" data-seat="${pid}"><div class="bb-mehead"><span class="bb-av">${esc(initial(pid))}</span>${esc(nameOf(pid))}<small>${hand.length}枚</small>${hand.length > 1 && !myTurn ? '<button class="btn sm ghost" data-act="baba-shuf">シャッフル</button>' : ''}</div>${mine}</div>
+      <div class="bb-me" data-seat="${pid}"><div class="bb-mehead"><span class="bb-av">${esc(initial(pid))}</span>${esc(nameOf(pid))}<small>${hand.length}枚</small>${hand.length > 1 && !myTurn ? (aim != null && aim >= 0 ? '<button class="btn sm ghost" disabled>狙われ中はシャッフルでけへん</button>' : '<button class="btn sm ghost" data-act="baba-shuf">シャッフル</button>') : ''}</div>${mine}</div>
     </div>`;
   });
   // 動き
   if (mv) requestAnimationFrame(() => babaMotion(mv, pid, { lostCard, lostRect, gotCard }));
+  // だれかがシャッフルした：引く人の画面では相手の扇、本人の画面では自分の手札が混ざる動き
+  const sh = t.shuf; const shKey = sh ? `${tk}:${sh.at}` : '';
+  if (BP.shufSeen === undefined) BP.shufSeen = shKey;
+  else if (shKey && shKey !== BP.shufSeen) {
+    BP.shufSeen = shKey;
+    const sel = sh.pid === pid ? '.bb-me .bb-hc' : myTurn && sh.pid === t.from ? '.bb-pick-fan .bb-pc' : null;
+    if (sel) requestAnimationFrame(() => shuffleMotion(sel));
+    else { const seat = main.querySelector(`.bb-seat[data-seat="${sh.pid}"]`); if (seat) { seat.classList.remove('shuf'); void seat.offsetWidth; seat.classList.add('shuf'); setTimeout(() => seat.classList.remove('shuf'), 1000); } }
+    if (myTurn && sh.pid === t.from) { BP.sel = null; toast(`${nameOf(sh.pid)} さんがシャッフルした`); }
+  }
+}
+function shuffleMotion(sel) {
+  const els = [...main.querySelectorAll(sel)]; if (els.length < 2) return;
+  els.forEach((e) => { e.style.setProperty('--sx', `${Math.round((Math.random() - 0.5) * 160)}px`); e.style.setProperty('--sy', `${Math.round(-10 - Math.random() * 22)}px`); e.classList.remove('shuffling'); void e.offsetWidth; e.classList.add('shuffling'); });
+  navigator.vibrate?.(30);
+  setTimeout(() => els.forEach((e) => e.classList.remove('shuffling')), 950);
 }
 // カードを飛ばす（3Dで裏返しながら）。from/to は DOMRect
 function flyCard(from, to, { face = null, flip = false, delay = 0, dur = 750 } = {}) {
