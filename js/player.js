@@ -521,7 +521,7 @@ function babaMotion(mv, pid, { lostCard, lostRect, gotCard }) {
 }
 
 // ---------- 大富豪 ----------
-const DP = { id: null, handObj: undefined, unsubs: [], sel: new Set(), seenN: {}, myRects: null, flashN: null };
+const DP = { id: null, handObj: undefined, unsubs: [], sel: new Set(), seenN: {}, myRects: null, flashN: null, dealSeen: null };
 function watchDfg(pid) {
   const k = pid && (phoneMode(S.game, pid) === 'dfg' || S.game?.dfg?.sep) ? S.game?.dfg?.key : null;
   const id = k && pid ? `${k}:${pid}` : null;
@@ -589,6 +589,23 @@ function renderDfg(pid) {
     </div>`;
   });
   if (mv) requestAnimationFrame(() => dfgMotion(mv, pid, myRects));
+  // 配った直後：手札が真ん中から配られてくる。身分の交換があれば、渡したカードが出ていき、もらったカードが入ってくる
+  const dk = `${g.key}:${tk}:${t.round || 1}`;
+  if (DP.dealSeen !== dk && hand.length && !t.n) {
+    DP.dealSeen = dk;
+    requestAnimationFrame(() => {
+      const pile = rectOf('[data-pile]');
+      main.querySelectorAll('.dfg-hand .bb-hc').forEach((e, i) => { e.style.setProperty('--k', i); e.classList.remove('dealing'); void e.offsetWidth; e.classList.add('dealing'); });
+      main.querySelectorAll('.bb-seat .bb-mini').forEach((e, i) => { e.style.setProperty('--k', i); e.classList.remove('dealing'); void e.offsetWidth; e.classList.add('dealing'); });
+      setTimeout(() => main.querySelectorAll('.dealing').forEach((e) => e.classList.remove('dealing')), 1800);
+      if (ex && pile) {
+        const me = rectOf('.bb-me .bb-mehead');
+        arr(ex.gave).forEach((c, k) => flyCard(me, pile, { face: c, delay: 900 + k * 120, dur: 700 }));
+        arr(ex.got).forEach((c, k) => flyCard(pile, rectOf(`.dfg-hand [data-c="${c}"]`) || me, { face: c, delay: 1500 + k * 120, dur: 700 }));
+      }
+      vib(15);
+    });
+  } else if (t.n) DP.dealSeen = dk;
 }
 function dfgMotion(mv, pid, myRects) {
   const seat = (p) => (p === pid ? rectOf('.bb-me .bb-mehead') : rectOf(`.bb-seat[data-seat="${p}"]`));

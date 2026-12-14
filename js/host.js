@@ -1310,6 +1310,14 @@ document.addEventListener('click', async (e) => {
     case 'vote-close': return db.update('game/vote', { phase: 'closed' });
     case 'vote-reveal': return voteReveal();
     case 'vote-award': return voteAward(+d.p);
+    case 'hist-del': {
+      const h = S.results?.[d.k]; if (!h) return;
+      const back = confirm(`第${(h.i ?? 0) + 1}問「${h.title || ''}」の履歴を消す？\n\nOK＝この問題で入った点も取り消す／キャンセル＝点はそのまま（次で確認）`);
+      if (back) { const u = { [`results/${d.k}`]: null }; for (const [p, g] of Object.entries(h.g || {})) if (g) u[`scores/${p}`] = (S.scores?.[p] || 0) - g; await db.update('', u); toast('履歴と点を取り消しました'); return; }
+      if (!confirm('点はそのままで、履歴だけ消す？')) return;
+      await db.remove(`results/${d.k}`); toast('履歴を消しました'); return;
+    }
+    case 'hist-clear': { if (!confirm('回答履歴を全部消す？（点数はそのまま。点数も0にしたいときは「点数調整」でリセットしてね）')) return; await db.remove('results'); toast('回答履歴を全部消しました'); return; }
     case 'vote-new': return db.update('game/vote', { phase: 'done' });
     case 'vote-clear': { const v = S.game?.vote; if (!v?.key || !confirm('いま出てる投票結果を消す？（大画面とスマホからも消える。履歴と票も消える。配った点はそのまま）')) return; return db.update('', { 'game/vote': null, [`ballots/${v.key}`]: null, [`voteLog/${v.key}`]: null }); }
     case 'vlog-del': { const x = S.voteLog?.[d.k]; if (!x || !confirm(`「${x.title}」の結果を消す？`)) return; const u = { [`voteLog/${d.k}`]: null, [`ballots/${d.k}`]: null }; if (S.game?.vote?.key === d.k) u['game/vote'] = null; return db.update('', u); }
@@ -1574,10 +1582,11 @@ function renderHistory() {
     if (a != null) return `<td class="x" ${at} title="${tip}">×</td>`;
     return `<td class="n" ${at}>·</td>`;
   };
-  el.innerHTML = `<div class="hist-wrap"><table class="hist"><thead><tr><th></th>${hist.map((h) => `<th title="${esc(h.title)}">${h.i + 1}<small>${esc(TYPE_SHORT[h.t] || '')}</small></th>`).join('')}<th>計</th></tr></thead>
+  el.innerHTML = `<div class="hist-wrap"><table class="hist"><thead><tr><th></th>${hist.map((h) => `<th title="${esc(h.title)}">${h.i + 1}<small>${esc(TYPE_SHORT[h.t] || '')}</small><button class="hist-del" data-act="hist-del" data-k="${h.k}" aria-label="この問題の履歴を消す" title="この問題の履歴を消す">×</button></th>`).join('')}<th>計</th></tr></thead>
     <tbody>${people.map((r) => `<tr><th>${esc(dispName(r))}</th>${hist.map((h) => cell(h, r.pid)).join('')}<td class="tot">${S.scores?.[r.pid] || 0}</td></tr>`).join('')}</tbody>
     <tfoot><tr><th>正解数</th>${hist.map((h) => `<td>${Object.values(h.g || {}).filter((v) => v > 0).length}</td>`).join('')}<td></td></tr></tfoot></table></div>
-    <p class="hint">○＝点が入った、×＝答えたけど0点。マスにカーソルを当てると答えが出る。<b>マスをタップすると○×を切り替えて点も直す</b>（最終判定は司会）。</p>`;
+    <p class="hint">○＝点が入った、×＝答えたけど0点。マスにカーソルを当てると答えが出る。<b>マスをタップすると○×を切り替えて点も直す</b>（最終判定は司会）。番号の横の×でその問題の履歴を消せる。</p>
+    <div class="row wrap gap"><button class="btn sm ghost ngt" data-act="hist-clear">回答履歴を全部消す</button></div>`;
 }
 
 // ---------- 参加者の画面を見る（index.html?as=pid を埋め込む。見るだけ） ----------

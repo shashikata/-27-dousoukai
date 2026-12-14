@@ -1175,3 +1175,11 @@ body.screen .upd { font-size: 1.1vw; }
 @keyframes bbSeatShuf { 0%, 100% { rotate: 0deg; } 20% { rotate: -6deg; } 40% { rotate: 6deg; } 60% { rotate: -4deg; } 80% { rotate: 3deg; } }
 .bb-seat.shuf .bb-mini { animation: bbSeatShuf .9s ease-in-out; }
 @media (prefers-reduced-motion: reduce) { .bb-pc.shuffling, .bb-hc.shuffling, .bb-seat.shuf .bb-mini { animation: none; } }
+/* 大富豪：配る動き（真ん中から手札へ） */
+@keyframes dfgDeal { 0% { translate: 0 -38vh; scale: .4; opacity: 0; } 60% { opacity: 1; } 100% { translate: 0 0; scale: 1; opacity: 1; } }
+.bb-hc.dealing, .bb-mini.dealing { animation: dfgDeal .6s cubic-bezier(.2, .8, .2, 1) backwards; animation-delay: calc(var(--k, 0) * 45ms); }
+.bb-mini.dealing { animation-name: bbPop; }
+@keyframes bbPop { 0% { scale: .2; opacity: 0; } 100% { scale: 1; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .bb-hc.dealing, .bb-mini.dealing { animation: none; } }
+.hist th .hist-del { display: block; margin: 2px auto 0; width: 18px; height: 18px; border: 0; border-radius: 50%; background: var(--fill-2); color: var(--text-2); font-size: .7rem; line-height: 1; cursor: pointer; padding: 0; }
+.hist th .hist-del:hover { background: var(--ng); color: #fff; }
