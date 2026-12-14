@@ -748,6 +748,17 @@ body.screen.withimg #stage { inset: 0 auto auto 0; width: calc(50vw / .6); heigh
 .vc { min-height: 52px; padding: 8px 10px; border-radius: 12px; border: 0; background: var(--fill); color: var(--text); font: inherit; font-weight: 600; cursor: pointer; text-align: left; }
 .vc small { display: block; font-weight: 400; font-size: .75rem; color: var(--text-2); }
 .vc:active { background: var(--accent); color: var(--on-accent); }
+.vc { position: relative; }
+.vc.vpk { background: var(--accent); color: var(--on-accent); }
+.vc.vpk small { color: inherit; opacity: .75; }
+.vc .vrk { position: absolute; top: 5px; right: 8px; font-style: normal; font-size: .7rem; font-weight: 600; }
+.vc.vpk { padding-right: 34px; }
+.vpick { position: sticky; bottom: 8px; margin-top: 12px; padding: 10px 12px; border-radius: 14px; background: rgba(28, 28, 30, .82); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); border: 1px solid var(--sep); display: grid; gap: 8px; }
+.vpicks { margin: 0; display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: .9rem; }
+.vpicks em { font-style: normal; color: var(--text-2); }
+.vmine { line-height: 1.8; }
+.vaward { margin: 6px 0; gap: 6px; }
+.vaward > .muted { flex-basis: 100%; }
 .vres { list-style: none; padding: 0; margin: 12px 0; display: grid; gap: 8px; text-align: left; }
 .vres li { display: grid; grid-template-columns: 3em 1fr auto; align-items: center; padding: 10px 14px; border-radius: 12px; background: var(--fill); }
 .vres li.me { box-shadow: inset 0 0 0 2px var(--accent); }

@@ -1,11 +1,11 @@
 // 司会画面。判定・集計・得点計算はすべてここで行う。
-import { initDB } from './db.js?v=mxng0jgl';
-import { parse, check, has8, sortHand, TITLES } from './dfg.js?v=mxng0jgl';
-import { SAMPLE_QS } from './samples.js?v=mxng0jgl';
-import { initMemo } from './memo.js?v=mxng0jgl';
-import { cardHTML, deck, deckCount, shuffle, dropPairs, splitTables, seatOrder, nextActive, isJoker, rankOf } from './baba.js?v=mxng0jgl';
-import { $, esc, arr, QTYPES, loginKey, normPass, idOf, passOf, pad2, normalizeAnswer, isCorrectText, speedScore, bingoCard, bingoStatus, bingoLetter, keepAwake } from './common.js?v=mxng0jgl';
-import { SCR_LAYOUTS, scrLayout, SCR_AREAS, SHAPES, TYPE_SHORT, connBanner, toast, minhayaShown, startTicker, pageURL, withParams, rosterList, ranking, choiceHTML, dispName as pubDispName, stateKey, phoneMode, fuwa, SCREEN_NAMES, drawTimer, drawEnd, teamScores, teamName, TEAM_COLORS, shrinkImage, qimgLoader , barAttrs, secAttrs, qTimerSource } from './ui.js?v=mxng0jgl';
+import { initDB } from './db.js?v=mxnx4fcg';
+import { parse, check, has8, sortHand, TITLES } from './dfg.js?v=mxnx4fcg';
+import { SAMPLE_QS } from './samples.js?v=mxnx4fcg';
+import { initMemo } from './memo.js?v=mxnx4fcg';
+import { cardHTML, deck, deckCount, shuffle, dropPairs, splitTables, seatOrder, nextActive, isJoker, rankOf } from './baba.js?v=mxnx4fcg';
+import { $, esc, arr, QTYPES, loginKey, normPass, idOf, passOf, pad2, normalizeAnswer, isCorrectText, speedScore, bingoCard, bingoStatus, bingoLetter, keepAwake } from './common.js?v=mxnx4fcg';
+import { SCR_LAYOUTS, scrLayout, SCR_AREAS, SHAPES, TYPE_SHORT, connBanner, toast, minhayaShown, startTicker, pageURL, withParams, rosterList, ranking, choiceHTML, dispName as pubDispName, stateKey, phoneMode, fuwa, SCREEN_NAMES, drawTimer, drawEnd, teamScores, teamName, TEAM_COLORS, shrinkImage, qimgLoader , barAttrs, secAttrs, qTimerSource } from './ui.js?v=mxnx4fcg';
 qTimerSource(() => S.game?.q);
 
 const S = { admins: undefined, settings: null, roster: null, claims: null, qbank: null, game: null, scores: null, bingo: null, invites: null, secrets: null, results: null, answers: {}, buzz: {} };
@@ -373,8 +373,8 @@ function lobbyPanel() {
 }
 
 // ---------- 進行：投票 ----------
-// game/vote = { key, title, phase: 'open'|'closed'|'reveal', noSelf, count, result: { top: [[pid, 票]], total } }
-// ballots/{key}/{pid} = 投票先の pid（司会しか読めない）
+// game/vote = { key, title, phase: 'open'|'closed'|'reveal', noSelf, rank: 何位まで選ぶか(1=1人1票), count, result: { top: [[pid, 票 or 点, 1位の票]], total } }
+// ballots/{key}/{pid} = 投票先の pid、順位つきなら [1位pid, 2位pid, …]（司会しか読めない。締め切りまで入れ直せる）
 let voteKey = null; let unsubV = null;
 function watchVote() {
   const k = S.game?.vote?.key || null; if (k === voteKey) return;
@@ -382,50 +382,65 @@ function watchVote() {
   if (k) unsubV = db.sub(`ballots/${k}`, (v) => { S.ballots = v || {}; onChange('ballots'); });
 }
 const VOTE_PRESETS = ['一番変わってない人', '一番変わった人', 'ベストドレッサー', '一番出世しそうな人', '学生時代一番モテてた人', '一番面白かった人'];
+// 順位つきは 1位=N点・2位=N-1点…（N=選ぶ人数）。同点なら1位の票が多い方が上
 function voteTally() {
-  const got = {}; for (const t of Object.values(S.ballots || {})) got[t] = (got[t] || 0) + 1;
-  return Object.entries(got).sort((a, b) => b[1] - a[1]);
+  const R = Math.max(1, S.game?.vote?.rank || 1); const got = {}; const first = {};
+  for (const b of Object.values(S.ballots || {})) {
+    const list = typeof b === 'string' ? [b] : [...new Set(arr(b).filter(Boolean))].slice(0, R);
+    list.forEach((t, i) => { got[t] = (got[t] || 0) + (R - i); if (!i) first[t] = (first[t] || 0) + 1; });
+  }
+  return Object.entries(got).map(([p, c]) => [p, c, first[p] || 0]).sort((a, b) => b[1] - a[1] || b[2] - a[2]);
 }
+const vUnit = (v) => ((v?.rank || 1) > 1 ? '点' : '票');
+// 同じ点なら同じ順位
+const vRank = (top, i) => top.findIndex((x) => x[1] === top[i][1]) + 1;
 function votePanel() {
   const v = S.game?.vote || {}; const n = Object.keys(S.ballots || {}).length;
   const log = Object.entries(S.voteLog || {}).sort((a, b) => (b[1].at || 0) - (a[1].at || 0));
-  const logHTML = log.length ? `<details class="qjump"><summary>これまでの投票（${log.length}）</summary><div class="row gap" style="margin:6px 0"><button class="btn sm ghost ngt" data-act="vlog-clear">これまでの結果を全部消す</button></div>${log.map(([k, x]) => `<div class="qrow"><span class="qt">${esc(x.title)}<small>${arr(x.top).slice(0, 3).map(([p, c], i) => `${i + 1}位 ${esc(nameOf(p))}（${c}票）`).join('　')}</small></span><span class="qbtns"><button class="btn sm ghost" data-act="vlog-del" data-k="${k}">消す</button></span></div>`).join('')}</details>` : '';
+  const logHTML = log.length ? `<details class="qjump"><summary>これまでの投票（${log.length}）</summary><div class="row gap" style="margin:6px 0"><button class="btn sm ghost ngt" data-act="vlog-clear">これまでの結果を全部消す</button></div>${log.map(([k, x]) => { const t = arr(x.top); return `<div class="qrow"><span class="qt">${esc(x.title)}<small>${t.slice(0, 3).map(([p, c], i) => `${vRank(t, i)}位 ${esc(nameOf(p))}（${c}${vUnit(x)}）`).join('　')}</small></span><span class="qbtns"><button class="btn sm ghost" data-act="vlog-del" data-k="${k}">消す</button></span></div>`; }).join('')}</details>` : '';
   if (!v.key || v.phase === 'done') {
+    const R = +(localStorage.getItem('voteRank') || 1);
     return `<div class="card"><h2>投票</h2>
-      <p class="hint">お題を決めて始めると、全員のスマホに名簿の名前が出て、1人1票で投票できる。誰が誰に入れたかは司会にも出さない。</p>
+      <p class="hint">お題を決めて始めると、全員のスマホに名簿の名前が出て投票できる。締め切るまでは入れ直せる。誰が誰に入れたかは司会にも出さない。</p>
       <input id="voteTitle" maxlength="30" placeholder="お題（例: 一番変わってない人）">
       <div class="chips">${VOTE_PRESETS.map((t) => `<button class="chip" data-act="vote-preset" data-t="${esc(t)}">${esc(t)}</button>`).join('')}</div>
+      <p class="muted" style="margin:10px 0 4px">投票のしかた</p>
+      <div class="seg" id="voteRank">${[[1, '1人に1票'], [2, '1位・2位'], [3, '1〜3位']].map(([k, t]) => `<button class="btn sm ${R === k ? 'on' : ''}" data-act="vote-rank" data-r="${k}">${t}</button>`).join('')}</div>
+      <p class="hint">${R > 1 ? `順位をつけて${R}人選ぶ。${Array.from({ length: R }, (_, i) => `${i + 1}位=${R - i}点`).join('・')}で集計` : '1人だけ選ぶ。票の多い順'}</p>
       <label class="chk"><input type="checkbox" id="voteNoSelf" checked> 自分には投票できない</label>
       <p class="hint">投票の候補: ${voteCands().length}人（名簿タブで候補から外せる）</p>
       <button class="btn primary big" data-act="vote-start">投票を始める</button>${logHTML}</div>`;
   }
-  const tally = voteTally();
-  const live = tally.slice(0, 10).map(([p, c], i) => `<div class="vrow"><span class="rk">${i + 1}</span><span class="nm">${esc(nameOf(p))}</span><span class="bar"><i style="--w:${c / (tally[0]?.[1] || 1)}"></i></span><b>${c}</b></div>`).join('') || '<p class="muted">まだ票がありません</p>';
+  const tally = voteTally(); const u = vUnit(v);
+  const live = tally.slice(0, 10).map(([p, c], i) => `<div class="vrow"><span class="rk">${vRank(tally, i)}</span><span class="nm">${esc(nameOf(p))}</span><span class="bar"><i style="--w:${c / (tally[0]?.[1] || 1)}"></i></span><b>${c}</b></div>`).join('') || '<p class="muted">まだ票がありません</p>';
+  const top = arr(v.result?.top); const ranks = [...new Set(top.map((_, i) => vRank(top, i)))].filter((r) => r <= 3);
   const btn = v.phase === 'open' ? `<button class="btn primary big" data-act="vote-close">締め切る</button>`
-    : v.phase === 'closed' ? `<button class="btn primary big" data-act="vote-reveal">結果を発表（大画面に出す）</button>`
-    : `<div class="row wrap gap"><span class="muted">1位に</span>${[50, 100, 200].map((p) => `<button class="btn sm" data-act="vote-award" data-p="${p}">${p}点</button>`).join('')}</div>
+    : v.phase === 'closed' ? `<button class="btn primary big" data-act="vote-reveal">結果を発表（大画面に出す）</button><button class="btn sm ghost" data-act="vote-reopen">受付に戻す</button>`
+    : `${ranks.map((r) => `<div class="row wrap gap vaward"><span class="muted">${r}位（${top.filter((_, i) => vRank(top, i) === r).map(([p]) => esc(nameOf(p))).join('・')}）に</span>${[30, 50, 100, 200].map((p) => `<button class="btn sm" data-act="vote-award" data-r="${r}" data-p="${p}">${p}点</button>`).join('')}</div>`).join('')}
        <button class="btn primary big" data-act="vote-new">次の投票へ</button><button class="btn sm ghost ngt" data-act="vote-clear">この結果を消す</button>`;
-  return `<div class="card"><div class="qhead"><span class="qno">投票</span><span class="phase">${{ open: '受付中', closed: '締め切り', reveal: '発表中' }[v.phase] || ''}</span></div>
+  return `<div class="card"><div class="qhead"><span class="qno">投票${(v.rank || 1) > 1 ? `（1〜${v.rank}位）` : ''}</span><span class="phase">${{ open: '受付中（入れ直しOK）', closed: '締め切り', reveal: '発表中' }[v.phase] || ''}</span></div>
     <p class="qtext">${esc(v.title)}</p><p>投票 <b>${n}</b> / ${claimedPids().length}人</p>
-    ${btn}<h3>途中経過（司会だけに見えてる）</h3><div class="vlist">${live}</div>
+    ${btn}<h3>途中経過（司会だけに見えてる・${u}）</h3><div class="vlist">${live}</div>
     ${v.phase !== 'reveal' ? '<button class="btn sm ghost" data-act="vote-cancel">この投票をやめる</button>' : ''}${logHTML}</div>`;
 }
 const voteStart = busyWrap(async () => {
   const title = $('#voteTitle')?.value.trim().slice(0, 30);
   if (!title) return toast('お題を入れてね');
-  await db.update('game', { mode: 'vote', driver: db.uid, vote: { key: db.key(), title, phase: 'open', noSelf: $('#voteNoSelf')?.checked !== false, count: 0 } });
+  const rank = +(localStorage.getItem('voteRank') || 1);
+  await db.update('game', { mode: 'vote', driver: db.uid, vote: { key: db.key(), title, phase: 'open', noSelf: $('#voteNoSelf')?.checked !== false, rank, count: 0 } });
 });
 const voteReveal = busyWrap(async () => {
   const v = S.game?.vote; if (!v?.key) return;
   const tally = voteTally(); const top = tally.slice(0, 10);
   const total = Object.keys(S.ballots || {}).length;
-  await db.update('', { 'game/vote/phase': 'reveal', 'game/vote/result': { top: top.length ? top : null, total }, 'game/vote/count': total, [`voteLog/${v.key}`]: { title: v.title, at: db.now(), top: top.length ? top : null, total } });
+  await db.update('', { 'game/vote/phase': 'reveal', 'game/vote/result': { top: top.length ? top : null, total }, 'game/vote/count': total, [`voteLog/${v.key}`]: { title: v.title, at: db.now(), rank: v.rank || 1, top: top.length ? top : null, total } });
 });
-const voteAward = busyWrap(async (pts) => {
+const voteAward = busyWrap(async (r, pts) => {
   const top = arr(S.game?.vote?.result?.top); if (!top.length) return toast('票がありません');
-  const winners = top.filter(([, c]) => c === top[0][1]).map(([p]) => p);
-  if (!confirm(`${winners.map(nameOf).join('、')} さんに ${pts}点 付与しますか？`)) return;
-  const u = { 'game/award': { key: db.key(), at: db.TS, pts, note: `投票「${S.game.vote.title}」1位`, pids: Object.fromEntries(winners.map((p) => [p, true])) } };
+  const winners = top.filter((_, i) => vRank(top, i) === r).map(([p]) => p);
+  if (!winners.length) return;
+  if (!confirm(`${r}位の ${winners.map(nameOf).join('、')} さんに ${pts}点 付与しますか？`)) return;
+  const u = { 'game/award': { key: db.key(), at: db.TS, pts, note: `投票「${S.game.vote.title}」${r}位`, pids: Object.fromEntries(winners.map((p) => [p, true])) } };
   for (const p of winners) u[`scores/${p}`] = (S.scores?.[p] || 0) + pts;
   await db.update('', u); toast('付与しました');
 });
@@ -1309,7 +1324,9 @@ document.addEventListener('click', async (e) => {
     case 'vote-start': return voteStart();
     case 'vote-close': return db.update('game/vote', { phase: 'closed' });
     case 'vote-reveal': return voteReveal();
-    case 'vote-award': return voteAward(+d.p);
+    case 'vote-award': return voteAward(+d.r || 1, +d.p);
+    case 'vote-rank': localStorage.setItem('voteRank', d.r); { const t = $('#voteTitle')?.value; const ns = $('#voteNoSelf')?.checked; renderRun(); const e = $('#voteTitle'); if (e && t) e.value = t; if ($('#voteNoSelf') && ns != null) $('#voteNoSelf').checked = ns; } return;
+    case 'vote-reopen': return db.update('game/vote', { phase: 'open' });
     case 'hist-del': {
       const h = S.results?.[d.k]; if (!h) return;
       const back = confirm(`第${(h.i ?? 0) + 1}問「${h.title || ''}」の履歴を消す？\n\nOK＝この問題で入った点も取り消す／キャンセル＝点はそのまま（次で確認）`);

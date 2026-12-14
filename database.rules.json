@@ -172,8 +172,11 @@
       ".write": "auth != null && root.child('admins/' + auth.uid).exists()",
       "$vk": {
         "$pid": {
-          ".write": "auth != null && !data.exists() && root.child('claims/' + $pid).val() === auth.uid && root.child('game/vote/key').val() === $vk && root.child('game/vote/phase').val() === 'open'",
-          ".validate": "newData.isString() && root.child('roster/' + newData.val()).exists() && root.child('roster/' + newData.val() + '/noVote').val() !== true && (root.child('game/vote/noSelf').val() !== true || newData.val() !== $pid)"
+          ".write": "auth != null && root.child('claims/' + $pid).val() === auth.uid && root.child('game/vote/key').val() === $vk && root.child('game/vote/phase').val() === 'open'",
+          ".validate": "(newData.isString() && root.child('roster/' + newData.val()).exists() && root.child('roster/' + newData.val() + '/noVote').val() !== true && (root.child('game/vote/noSelf').val() !== true || newData.val() !== $pid)) || (newData.hasChildren() && root.child('game/vote/rank').val() > 1)",
+          "$i": {
+            ".validate": "($i === '0' || $i === '1' || $i === '2') && newData.isString() && root.child('roster/' + newData.val()).exists() && root.child('roster/' + newData.val() + '/noVote').val() !== true && (root.child('game/vote/noSelf').val() !== true || newData.val() !== $pid)"
+          }
         }
       }
     },

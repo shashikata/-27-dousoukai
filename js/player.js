@@ -1,10 +1,10 @@
 // 参加者画面（スマホ）。answers / buzz に書くだけで、判定は司会画面が行う。
-import { initDB } from './db.js?v=mxng0jgl';
-import { $, esc, arr, loginKey, normPass, bingoCard, bingoStatus, bingoLetter, keepAwake } from './common.js?v=mxng0jgl';
-import { SHAPES, TYPE_SHORT, connBanner, toast, minhayaShown, startTicker, view, ranking, rosterList, visibleDrawn, choiceHTML, dispName, stateKey, phoneMode, drawTimer, drawEnd, teamScores, teamName, TEAM_COLORS, shrinkImage, qimgLoader , barAttrs, secAttrs, qTimerSource } from './ui.js?v=mxng0jgl';
+import { initDB } from './db.js?v=mxnx4fcg';
+import { $, esc, arr, loginKey, normPass, bingoCard, bingoStatus, bingoLetter, keepAwake } from './common.js?v=mxnx4fcg';
+import { SHAPES, TYPE_SHORT, connBanner, toast, minhayaShown, startTicker, view, ranking, rosterList, visibleDrawn, choiceHTML, dispName, stateKey, phoneMode, drawTimer, drawEnd, teamScores, teamName, TEAM_COLORS, shrinkImage, qimgLoader , barAttrs, secAttrs, qTimerSource } from './ui.js?v=mxnx4fcg';
 qTimerSource(() => S.game?.q);
-import { cardHTML, SUITS, rankLabel } from './baba.js?v=mxng0jgl';
-import { check, canPlay, TITLES } from './dfg.js?v=mxng0jgl';
+import { cardHTML, SUITS, rankLabel } from './baba.js?v=mxnx4fcg';
+import { check, canPlay, TITLES } from './dfg.js?v=mxnx4fcg';
 
 const S = { roster: undefined, claims: undefined, game: undefined, settings: undefined, scores: undefined, bingo: undefined };
 const main = $('#main');
@@ -168,30 +168,54 @@ function drawQimg(g) {
 }
 
 // ---------- 投票 ----------
+// 締め切るまで入れ直せる。順位つき（v.rank>1）はタップした順に1位・2位…
+const VP = { key: null, picks: [], edit: false };
+const vName = (p) => esc(nameOf(p));
+const myBallot = (v) => mem.get(`vote:${v.key}`);
+const ballotText = (b) => (Array.isArray(b) ? b.map((p, i) => `${i + 1}位 <b>${vName(p)}</b>`).join('<br>') : `<b>${vName(b)}</b> さん`);
 function renderVote(pid, v) {
   if (!v.key || v.phase === 'done') return show('vote:none', () => `<div class="card center"><p class="big">投票</p><p class="muted">まもなくお題が出るよ</p></div>`);
-  const mine = mem.get(`vote:${v.key}`);
-  const title = `<p class="muted">投票</p><p class="big">${esc(v.title)}</p>`;
+  if (VP.key !== v.key) { VP.key = v.key; VP.picks = []; VP.edit = false; }
+  const R = Math.max(1, v.rank || 1); const unit = R > 1 ? '点' : '票';
+  const mine = myBallot(v);
+  const title = `<p class="muted">投票${R > 1 ? `（1〜${R}位を選ぶ）` : ''}</p><p class="big">${esc(v.title)}</p>`;
   if (v.phase === 'reveal') {
-    const top = arr(v.result?.top);
+    const top = arr(v.result?.top); const rk = (i) => top.findIndex((x) => x[1] === top[i][1]) + 1;
     return show(`vote:${v.key}:reveal:${top.length}`, () => `<div class="card center">${title}
-      ${top.length ? `<ol class="vres">${top.slice(0, 3).map(([p, c], i) => `<li class="${p === pid ? 'me' : ''}"><span class="rk">${i + 1}位</span><span class="nm">${esc(nameOf(p))}</span><b>${c}票</b></li>`).join('')}</ol>` : '<p class="muted">票がありませんでした</p>'}
-      ${mine ? `<p class="muted">あなたは ${esc(nameOf(mine))} さんに投票</p>` : ''}</div>`);
+      ${top.length ? `<ol class="vres">${top.slice(0, 3).map(([p, c], i) => `<li class="${p === pid ? 'me' : ''}"><span class="rk">${rk(i)}位</span><span class="nm">${vName(p)}</span><b>${c}${unit}</b></li>`).join('')}</ol>` : '<p class="muted">票がありませんでした</p>'}
+      ${mine ? `<p class="muted">あなたの投票: ${ballotText(mine).replace(/<br>/g, '　')}</p>` : ''}</div>`);
   }
-  if (v.phase === 'closed' || mine) {
-    return show(`vote:${v.key}:${v.phase}:${mine}`, () => `<div class="card center">${title}
-      ${mine ? `<p>あなたの投票: <b>${esc(nameOf(mine))}</b> さん</p>` : '<p class="muted">（投票なし）</p>'}<p>${v.phase === 'closed' ? '締め切り！ 発表を待ってね' : '締め切りまで待ってね'}</p></div>`);
+  if (v.phase === 'closed' || (mine && !VP.edit)) {
+    return show(`vote:${v.key}:${v.phase}:${JSON.stringify(mine)}`, () => `<div class="card center">${title}
+      ${mine ? `<p>あなたの投票</p><p class="vmine">${ballotText(mine)}</p>` : '<p class="muted">（投票なし）</p>'}
+      ${v.phase === 'closed' ? '<p>締め切り！ 発表を待ってね</p>' : `<p class="muted">締め切りまでは入れ直せるよ</p><button class="btn" data-act="vote-edit">入れ直す</button>`}</div>`);
   }
   const cands = rosterList(S.roster).filter((r) => !r.noVote && !(v.noSelf && r.pid === pid));
-  return show(`vote:${v.key}:open:${cands.length}`, () => `<div class="card">${title.replace('class="muted"', 'class="muted center"')}
+  const html = show(`vote:${v.key}:open:${cands.length}:${R}`, () => `<div class="card">${title.replace('class="muted"', 'class="muted center"')}
     <input class="vsearch" type="search" placeholder="名前でしぼりこむ" autocomplete="off" data-vsearch>
-    <div class="vcands">${cands.map((r) => `<button class="vc" data-act="vote" data-pid="${r.pid}" data-k="${esc((r.name + (r.nick || '') + r.pid).toLowerCase())}">${esc(dispName(r))}${r.nick ? `<small>${esc(r.name)}</small>` : ''}</button>`).join('')}</div>
-    <p class="hint">1人1票。投票したら変えられないよ。</p></div>`);
+    <div class="vcands">${cands.map((r) => `<button class="vc" data-act="vote" data-pid="${r.pid}" data-k="${esc((r.name + (r.nick || '') + r.pid).toLowerCase())}"><i class="vrk"></i>${esc(dispName(r))}${r.nick ? `<small>${esc(r.name)}</small>` : ''}</button>`).join('')}</div>
+    ${R > 1 ? `<div class="vpick"><p class="vpicks"></p><button class="btn primary" data-act="vote-send" disabled>この順位で投票</button></div>
+    <p class="hint">タップした順に1位・2位${R > 2 ? '・3位' : ''}。もう一度タップで外せる。締め切りまで入れ直せるよ。</p>` : '<p class="hint">1人1票。締め切りまでは入れ直せるよ。</p>'}
+    ${mine ? '<button class="btn sm ghost" data-act="vote-keep">やっぱりそのまま</button>' : ''}</div>`);
+  if (R > 1) paintPicks(R);
+  return html;
+}
+function paintPicks(R) {
+  for (const b of main.querySelectorAll('.vc')) { const i = VP.picks.indexOf(b.dataset.pid); b.classList.toggle('vpk', i >= 0); const t = b.querySelector('.vrk'); if (t) t.textContent = i >= 0 ? `${i + 1}位` : ''; }
+  const p = main.querySelector('.vpicks'); if (p) p.innerHTML = Array.from({ length: R }, (_, i) => `<span>${i + 1}位 ${VP.picks[i] ? vName(VP.picks[i]) : '<em>未選択</em>'}</span>`).join('');
+  const s = main.querySelector('[data-act="vote-send"]'); if (s) s.disabled = VP.picks.length < Math.min(R, main.querySelectorAll('.vc').length);
+}
+function pickVote(target) {
+  const R = Math.max(1, S.game?.vote?.rank || 1);
+  const i = VP.picks.indexOf(target);
+  if (i >= 0) VP.picks.splice(i, 1); else if (VP.picks.length < R) VP.picks.push(target); else { VP.picks[R - 1] = target; }
+  vib(15); paintPicks(R);
 }
 async function sendVote(pid, target) {
   const v = S.game?.vote; if (!v?.key || v.phase !== 'open') return;
-  if (!confirm(`${nameOf(target)} さんに投票しますか？`)) return;
-  try { await db.set(`ballots/${v.key}/${pid}`, target); mem.set(`vote:${v.key}`, target); vib(30); } catch { toast('投票できませんでした（締め切られたかも）'); }
+  const ranked = Array.isArray(target);
+  if (!confirm(ranked ? `${target.map((p, i) => `${i + 1}位 ${nameOf(p)}`).join('\n')}\nで投票しますか？` : `${nameOf(target)} さんに投票しますか？`)) return;
+  try { await db.set(`ballots/${v.key}/${pid}`, target); mem.set(`vote:${v.key}`, target); VP.edit = false; VP.picks = []; vib(30); } catch { toast('投票できませんでした（締め切られたかも）'); }
   show.reset(); render();
 }
 
@@ -673,7 +697,10 @@ main.addEventListener('click', async (e) => {
     if (pid && confirm(`${S.roster[pid].name} さんの画面からログアウトしますか？\n（IDとパスワードを入れ直せば、また入れます）`)) { await db.remove(`claims/${pid}`).catch(() => toast('ログアウトできませんでした')); menu = false; }
   } else if (d.act === 'answer') { for (const x of main.querySelectorAll('.choice')) x.disabled = true; b.classList.add('chosen'); sendAnswer(+d.v); }
   else if (d.act === 'buzz') { b.disabled = true; buzz(); }
-  else if (d.act === 'vote' && pid) sendVote(pid, d.pid);
+  else if (d.act === 'vote' && pid) { if ((S.game?.vote?.rank || 1) > 1) pickVote(d.pid); else sendVote(pid, d.pid); }
+  else if (d.act === 'vote-send' && pid) sendVote(pid, [...VP.picks]);
+  else if (d.act === 'vote-edit') { const m = myBallot(S.game?.vote || {}); VP.edit = true; VP.picks = Array.isArray(m) ? [...m] : []; show.reset(); render(); }
+  else if (d.act === 'vote-keep') { VP.edit = false; VP.picks = []; show.reset(); render(); }
   else if (d.act === 'baba-sel' && pid) {
     const i = +d.i; BP.sel = BP.sel === i ? null : i; render();
     const k = S.game?.baba?.key; if (k) db.set(`babaAct/${k}/${pid}`, { t: 'aim', i: BP.sel ?? -1, at: db.TS }).catch((e) => { if (/permission/i.test(String(e?.message || e))) toast('カードを選べませんでした（司会に「Firebaseのルールを更新して」と伝えてね）', 6000); });
