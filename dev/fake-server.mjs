@@ -1,6 +1,11 @@
 // テスト用の簡易データベースサーバー（本番では使わない）。
 // 使い方: node dev/fake-server.mjs 8787  （ws パッケージが必要）
 import { WebSocketServer } from 'ws';
+import { loadRules } from './rules.mjs';
+import { fileURLToPath } from 'node:url';
+// 本番と同じ database.rules.json を効かせる（NORULES=1 で切れる）。はじいたものは標準出力に DENIED と出す
+const RULES = process.env.NORULES ? null : loadRules(fileURLToPath(new URL('../database.rules.json', import.meta.url)));
+const clone = (v) => (v == null ? null : JSON.parse(JSON.stringify(v)));
 const port = Number(process.argv[2] || 8787);
 let tree = {};
 const split = (p) => p.split('/').filter(Boolean);
@@ -29,14 +34,22 @@ wss.on('connection', (ws) => {
     const m = JSON.parse(raw); const now = Date.now();
     if (m.op === 'update') {
       const changes = {};
-      for (const [p, v] of Object.entries(m.changes)) {
-        const full = [...split(m.base), ...split(p)].join('/');
-        const val = resolveTS(v, now);
-        setAt(split(full), val); changes[full] = val ?? null;
+      for (const [p, v] of Object.entries(m.changes)) changes[[...split(m.base), ...split(p)].join('/')] = resolveTS(v, now) ?? null;
+      if (RULES) {
+        const old = tree; const next = clone(tree) || {};
+        tree = next; for (const [p, v] of Object.entries(changes)) setAt(split(p), clone(v)); tree = old;
+        const why = RULES.checkWrite(old, next, changes, m.uid, now);
+        if (why) { console.log(`DENIED ${why} uid=${m.uid}`); ws.send(JSON.stringify({ op: 'ack', id: m.id, ok: false, err: `PERMISSION_DENIED: ${why}` })); return; }
       }
+      for (const [p, v] of Object.entries(changes)) setAt(split(p), v);
       broadcast(changes); ws.send(JSON.stringify({ op: 'ack', id: m.id, ok: true }));
+    } else if (m.op === 'canRead') {
+      const ok = !RULES || RULES.canRead(tree, m.path, m.uid, now);
+      if (!ok) console.log(`DENIED read ${m.path} uid=${m.uid}`);
+      ws.send(JSON.stringify({ op: 'ack', id: m.id, ok }));
     } else if (m.op === 'setIfAbsent') {
-      const ok = getAt(split(m.path)) == null;
+      let ok = getAt(split(m.path)) == null;
+      if (ok && RULES) { const next = clone(tree) || {}; const old = tree; tree = next; setAt(split(m.path), resolveTS(m.value, now)); tree = old; const why = RULES.checkWrite(old, next, { [m.path]: resolveTS(m.value, now) }, m.uid, now); if (why) { console.log(`DENIED ${why} uid=${m.uid}`); ok = false; } }
       if (ok) { const val = resolveTS(m.value, now); setAt(split(m.path), val); broadcast({ [m.path]: val }); }
       ws.send(JSON.stringify({ op: 'ack', id: m.id, ok }));
     }

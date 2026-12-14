@@ -51,7 +51,9 @@ export function connect(host) {
         if (v !== l.last) { l.last = v; l.cb(clone(JSON.parse(v))); }
       }
     };
-    const send = (msg) => new Promise((res) => { msg.id = ++seq; pending.set(msg.id, res); ws.send(JSON.stringify(msg)); });
+    // uid も送る（サーバーが本番と同じルールで読み書きを確かめる）。はじかれた書き込みは本番と同じく PERMISSION_DENIED で失敗する
+    const send = (msg) => new Promise((res) => { msg.id = ++seq; msg.uid = uid; pending.set(msg.id, res); ws.send(JSON.stringify(msg)); });
+    const write = (msg) => send(msg).then((r) => { if (r && r.ok === false) { const e = new Error(r.err || 'PERMISSION_DENIED'); e.code = 'PERMISSION_DENIED'; throw e; } });
     ws.onmessage = (ev) => {
       const m = JSON.parse(ev.data);
       if (m.op === 'hello') {
@@ -62,23 +64,29 @@ export function connect(host) {
       } else if (m.op === 'patch') {
         for (const [p, v] of Object.entries(m.changes)) tree = setAt(tree, split(p), clone(v));
         for (const p of Object.keys(m.changes)) fire(p);
-      } else if (m.op === 'ack') { pending.get(m.id)?.(m.ok); pending.delete(m.id); }
+      } else if (m.op === 'ack') { const r = pending.get(m.id); pending.delete(m.id); r?.(m.err ? { ok: false, err: m.err } : m.ok); }
     };
     const api = {
       get uid() { return uid; },
       TS: { '.sv': 'timestamp' },
       now: () => Date.now() + offset,
       sub(path, cb) {
-        const l = { path, cb, last: undefined }; listeners.add(l);
-        const v = JSON.stringify(norm(getAt(tree, split(path))) ?? null); l.last = v; setTimeout(() => cb(clone(JSON.parse(v))), 0);
-        return () => listeners.delete(l);
+        const l = { path, cb, last: undefined }; let on = true;
+        // 本番と同じく、読む権限がなければ何も返さない（console.warn だけ）
+        send({ op: 'canRead', path }).then((ok) => {
+          if (!on) return;
+          if (!ok) { console.warn('read denied', path); return; }
+          listeners.add(l);
+          const v = JSON.stringify(norm(getAt(tree, split(path))) ?? null); l.last = v; cb(clone(JSON.parse(v)));
+        });
+        return () => { on = false; listeners.delete(l); };
       },
-      async get(path) { return clone(norm(getAt(tree, split(path)))); },
-      set: (path, v) => { checkPath(path, 'set'); checkValue(v, path); return send({ op: 'update', base: '', changes: { [path]: v } }); },
-      update: (path, obj) => { checkUpdate(path, obj); return send({ op: 'update', base: path, changes: obj }); },
-      remove: (path) => { checkPath(path, 'remove'); return send({ op: 'update', base: '', changes: { [path]: null } }); },
+      async get(path) { const ok = await send({ op: 'canRead', path }); if (!ok) { const e = new Error('PERMISSION_DENIED: read ' + path); throw e; } return clone(norm(getAt(tree, split(path)))); },
+      set: (path, v) => { checkPath(path, 'set'); checkValue(v, path); return write({ op: 'update', base: '', changes: { [path]: v } }); },
+      update: (path, obj) => { checkUpdate(path, obj); return write({ op: 'update', base: path, changes: obj }); },
+      remove: (path) => { checkPath(path, 'remove'); return write({ op: 'update', base: '', changes: { [path]: null } }); },
       key: () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8),
-      setIfAbsent: (path, v) => send({ op: 'setIfAbsent', path, value: v }),
+      setIfAbsent: (path, v) => send({ op: 'setIfAbsent', path, value: v }).then((r) => r === true),
       onConnected(cb) { setTimeout(() => cb(true), 0); return () => {}; },
     };
   });
