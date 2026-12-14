@@ -1,11 +1,11 @@
 // 司会画面。判定・集計・得点計算はすべてここで行う。
-import { initDB } from './db.js?v=mxnf8wn4';
-import { parse, check, has8, sortHand, TITLES } from './dfg.js?v=mxnf8wn4';
-import { SAMPLE_QS } from './samples.js?v=mxnf8wn4';
-import { initMemo } from './memo.js?v=mxnf8wn4';
-import { cardHTML, deck, deckCount, shuffle, dropPairs, splitTables, seatOrder, nextActive, isJoker, rankOf } from './baba.js?v=mxnf8wn4';
-import { $, esc, arr, QTYPES, loginKey, normPass, idOf, passOf, pad2, normalizeAnswer, isCorrectText, speedScore, bingoCard, bingoStatus, bingoLetter, keepAwake } from './common.js?v=mxnf8wn4';
-import { SCR_LAYOUTS, scrLayout, SCR_AREAS, SHAPES, TYPE_SHORT, connBanner, toast, minhayaShown, startTicker, pageURL, withParams, rosterList, ranking, choiceHTML, dispName as pubDispName, stateKey, phoneMode, fuwa, SCREEN_NAMES, drawTimer, drawEnd, teamScores, teamName, TEAM_COLORS, shrinkImage, qimgLoader , barAttrs, secAttrs, qTimerSource } from './ui.js?v=mxnf8wn4';
+import { initDB } from './db.js?v=mxnfibnc';
+import { parse, check, has8, sortHand, TITLES } from './dfg.js?v=mxnfibnc';
+import { SAMPLE_QS } from './samples.js?v=mxnfibnc';
+import { initMemo } from './memo.js?v=mxnfibnc';
+import { cardHTML, deck, deckCount, shuffle, dropPairs, splitTables, seatOrder, nextActive, isJoker, rankOf } from './baba.js?v=mxnfibnc';
+import { $, esc, arr, QTYPES, loginKey, normPass, idOf, passOf, pad2, normalizeAnswer, isCorrectText, speedScore, bingoCard, bingoStatus, bingoLetter, keepAwake } from './common.js?v=mxnfibnc';
+import { SCR_LAYOUTS, scrLayout, SCR_AREAS, SHAPES, TYPE_SHORT, connBanner, toast, minhayaShown, startTicker, pageURL, withParams, rosterList, ranking, choiceHTML, dispName as pubDispName, stateKey, phoneMode, fuwa, SCREEN_NAMES, drawTimer, drawEnd, teamScores, teamName, TEAM_COLORS, shrinkImage, qimgLoader , barAttrs, secAttrs, qTimerSource } from './ui.js?v=mxnfibnc';
 qTimerSource(() => S.game?.q);
 
 const S = { admins: undefined, settings: null, roster: null, claims: null, qbank: null, game: null, scores: null, bingo: null, invites: null, secrets: null, results: null, answers: {}, buzz: {} };
@@ -68,8 +68,20 @@ function showSide(name) {
 $('#sideTabs').addEventListener('click', (e) => { const b = e.target.closest('[data-side]'); if (b) showSide(b.dataset.side); });
 showSide();
 WIDE.addEventListener?.('change', openWide);
+// Firebase のルールが古いと、新しい機能の書き込みが全部はじかれる。起動時に確かめて、古ければ上に大きく出す
+async function checkRules() {
+  const paths = ['babaAct', 'babaHands', 'dfgAct', 'dfgHands', 'memos', 'memoFiles', 'memoThumbs', 'results', 'hintWord', 'qimg', 'ballots', 'voteLog'];
+  const ng = [];
+  for (const p of paths) { try { await db.set(`${p}/_rulecheck`, null); } catch (e) { if (/permission|denied/i.test(String(e?.message || e))) ng.push(p); } }
+  if (!ng.length) return;
+  const el = document.createElement('div'); el.className = 'rule-warn';
+  el.innerHTML = `<b>Firebase のルールが古いままです</b>（${ng.join('・')} が書けない）。ババ抜き・大富豪・メモなどが動きません。<br>
+    <a href="https://raw.githubusercontent.com/shashikata/-27-dousoukai/main/database.rules.json" target="_blank" rel="noopener">① ここを全部コピー</a>　<a href="https://console.firebase.google.com/project/dousoukai-d748e/database/dousoukai-d748e-default-rtdb/rules" target="_blank" rel="noopener">② ここに貼って「公開」</a>　→ この画面を更新`;
+  document.body.prepend(el);
+}
 function startAdmin() {
   started = true;
+  if (!new URLSearchParams(location.search).get('fake')) checkRules();
   openWide();
   keepAwake();
   main.hidden = true;
@@ -85,7 +97,12 @@ function startAdmin() {
   }
   startTicker(db, tick);
   initMemo(db);
-  setInterval(drive, 150);
+  // 司会の画面が裏のタブ（大画面を前に出してる等）だと、ブラウザがタイマーを1分に1回まで落とす。
+  // 処理が止まらんように、タイマーは Worker で回す（Worker のタイマーは落とされへん）。使えなければ普通のタイマー
+  try {
+    const w = new Worker(URL.createObjectURL(new Blob(['setInterval(() => postMessage(0), 150);'], { type: 'text/javascript' })));
+    w.onmessage = () => { try { drive(); } catch (e) { console.error(e); } };
+  } catch { setInterval(drive, 150); }
 }
 
 function watchRound() {
@@ -1594,14 +1611,17 @@ $('#peekReload').addEventListener('click', () => { const fr = $('#peekFrame'); f
 db.sub('roster', () => setTimeout(drawPeekSel, 0));
 
 // ---------- ババ抜き（手札は司会が全員分を持って、引く操作を処理する） ----------
-const BB = { key: null, hands: {}, acts: {}, unsubs: [] };
+const BB = { key: null, sig: null, hands: {}, hs: {}, acts: {}, unsubs: [] };
+// 手札は1人ずつ読む（本番のルールは babaHands/{key}/{pid} の単位でしか司会に読ませへん。まとめて読むと拒否される）
+function seatsOf(g) { const o = new Set(); for (const t of Object.values(g?.tables || {})) for (const p of arr(t.seats)) o.add(p); return [...o]; }
 function watchBaba() {
-  const k = S.game?.baba?.key || null;
-  if (k === BB.key) return;
-  BB.unsubs.forEach((u) => u()); BB.unsubs = []; BB.key = k; BB.hands = {}; BB.acts = {};
-  if (!k) return;
-  BB.unsubs.push(db.sub(`babaHands/${k}`, (v) => { BB.hands = v || {}; renderRun(); }));
-  BB.unsubs.push(db.sub(`babaAct/${k}`, (v) => { BB.acts = v || {}; renderRun(); }));
+  const k = S.game?.baba?.key || null; const seats = k ? seatsOf(S.game.baba) : [];
+  const sig = k ? `${k}:${seats.join(',')}` : null;
+  if (sig === BB.sig) return;
+  if (k !== BB.key) { BB.unsubs.forEach((u) => u()); BB.unsubs = []; BB.key = k; BB.hands = {}; BB.acts = {}; BB.hs = {}; if (k) BB.unsubs.push(db.sub(`babaAct/${k}`, (v) => { BB.acts = v || {}; renderRun(); setTimeout(drive, 0); })); }
+  BB.sig = sig; if (!k) return;
+  for (const p of seats) if (!BB.hs[p]) BB.hs[p] = db.sub(`babaHands/${k}/${p}`, (v) => { if (BB.key !== k) return; if (v) BB.hands[p] = v; else delete BB.hands[p]; renderRun(); setTimeout(drive, 0); });
+  BB.unsubs.push(...Object.values(BB.hs).filter((u) => !BB.unsubs.includes(u)));
 }
 const babaPids = () => rosterList(S.roster).filter((r) => S.claims?.[r.pid] && !r.noBaba).map((r) => r.pid);
 // 別進行：選んだ人だけで遊ぶ（ほかの人は今のモードのまま）。sep のテーブルに座っている人のスマホはババ抜きを優先して出す
@@ -1793,14 +1813,15 @@ function seatPanel(pool) {
 const seatTap = (pid) => { const o = arr(S.game?.seatOrder); const i = o.indexOf(pid); if (i >= 0) o.splice(i, 1); else o.push(pid); return db.set('game/seatOrder', o.length ? o : null); };
 
 // ---------- 大富豪（手札は司会が全員分を持って、出す・パスを処理する） ----------
-const DF = { key: null, hands: {}, acts: {}, unsubs: [] };
+const DF = { key: null, sig: null, hands: {}, hs: {}, acts: {}, unsubs: [] };
 function watchDfg() {
-  const k = S.game?.dfg?.key || null;
-  if (k === DF.key) return;
-  DF.unsubs.forEach((u) => u()); DF.unsubs = []; DF.key = k; DF.hands = {}; DF.acts = {};
-  if (!k) return;
-  DF.unsubs.push(db.sub(`dfgHands/${k}`, (v) => { DF.hands = v || {}; renderRun(); }));
-  DF.unsubs.push(db.sub(`dfgAct/${k}`, (v) => { DF.acts = v || {}; }));
+  const k = S.game?.dfg?.key || null; const seats = k ? seatsOf(S.game.dfg) : [];
+  const sig = k ? `${k}:${seats.join(',')}` : null;
+  if (sig === DF.sig) return;
+  if (k !== DF.key) { DF.unsubs.forEach((u) => u()); DF.unsubs = []; DF.key = k; DF.hands = {}; DF.acts = {}; DF.hs = {}; if (k) DF.unsubs.push(db.sub(`dfgAct/${k}`, (v) => { DF.acts = v || {}; setTimeout(drive, 0); })); }
+  DF.sig = sig; if (!k) return;
+  for (const p of seats) if (!DF.hs[p]) DF.hs[p] = db.sub(`dfgHands/${k}/${p}`, (v) => { if (DF.key !== k) return; if (v) DF.hands[p] = v; else delete DF.hands[p]; renderRun(); setTimeout(drive, 0); });
+  DF.unsubs.push(...Object.values(DF.hs).filter((u) => !DF.unsubs.includes(u)));
 }
 const DFG_WAIT = 45000;
 const dfgSize = () => +(S.game?.dfgOpt?.size ?? 5);
