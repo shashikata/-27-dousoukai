@@ -1,10 +1,10 @@
 // 大画面（プロジェクター用）。読むだけで、何も書き込まない。
-import { initDB } from './db.js?v=mxng0jgl';
-import { $, esc, arr, bingoLetter, keepAwake, normalizeAnswer } from './common.js?v=mxng0jgl';
-import { SCR_LAYOUTS, scrLayout, SCR_AREAS, SHAPES, TYPE_SHORT, connBanner, minhayaShown, startTicker, view, ranking, rosterList, visibleDrawn, pageURL, choiceHTML, dispName, stateKey, drawTimer, drawEnd, teamScores, TEAM_COLORS, qimgLoader , barAttrs, secAttrs, qTimerSource } from './ui.js?v=mxng0jgl';
+import { initDB } from './db.js?v=mxnx4fcg';
+import { $, esc, arr, bingoLetter, keepAwake, normalizeAnswer } from './common.js?v=mxnx4fcg';
+import { SCR_LAYOUTS, scrLayout, SCR_AREAS, SHAPES, TYPE_SHORT, connBanner, minhayaShown, startTicker, view, ranking, rosterList, visibleDrawn, pageURL, choiceHTML, dispName, stateKey, drawTimer, drawEnd, teamScores, TEAM_COLORS, qimgLoader , barAttrs, secAttrs, qTimerSource } from './ui.js?v=mxnx4fcg';
 qTimerSource(() => S.game?.q);
-import { TITLES } from './dfg.js?v=mxng0jgl';
-import { cardHTML } from './baba.js?v=mxng0jgl';
+import { TITLES } from './dfg.js?v=mxnx4fcg';
+import { cardHTML } from './baba.js?v=mxnx4fcg';
 
 const S = { roster: undefined, claims: undefined, game: undefined, settings: undefined, scores: undefined, bingo: undefined };
 const stage = $('#stage');
@@ -235,13 +235,14 @@ function renderVote(v) {
   const nClaim = Object.keys(S.claims || {}).length;
   if (v.phase !== 'reveal') {
     return show(`vote:${v.key}:${v.phase}:${v.count}`, () => `<div class="s-center pop"><p class="s-sub">投票</p><h1 class="s-vtitle">${esc(v.title)}</h1>
-      <p class="s-sub">${v.phase === 'open' ? 'スマホで1人1票、投票してね' : '締め切り！'}</p>
+      <p class="s-sub">${v.phase === 'open' ? ((v.rank || 1) > 1 ? `スマホで1位〜${v.rank}位を選んで投票してね` : 'スマホで1人1票、投票してね') : '締め切り！'}</p>
       <p class="s-count">投票 <b>${v.count || 0}</b><small> / ${nClaim}人</small></p></div>`);
   }
   const top = arr(v.result?.top).slice(0, 5); const max = top[0]?.[1] || 1;
+  const unit = (v.rank || 1) > 1 ? '点' : '票'; const rk = (i) => top.findIndex((x) => x[1] === top[i][1]) + 1;
   // 下の順位から1つずつ出して、1位は少しためる
   return show(`vote:${v.key}:reveal`, () => `<div class="s-vote"><p class="s-sub">投票結果</p><h1 class="s-vtitle sm">${esc(v.title)}</h1>
-    ${top.length ? `<ol class="s-vres">${top.map(([p, c], i) => `<li class="r${i + 1}" style="animation-delay:${(top.length - 1 - i) * 1.1 + (i === 0 ? 1.6 : 0)}s"><span class="rk">${i + 1}</span><span class="nm">${esc(nameOf(p))}</span><span class="bar"><i style="--w:${c / max}"></i></span><b>${c}<small>票</small></b></li>`).join('')}</ol>` : '<p class="s-sub">票がありませんでした</p>'}
+    ${top.length ? `<ol class="s-vres">${top.map(([p, c], i) => `<li class="r${i + 1}" style="animation-delay:${(top.length - 1 - i) * 1.1 + (i === 0 ? 1.6 : 0)}s"><span class="rk">${rk(i)}</span><span class="nm">${esc(nameOf(p))}</span><span class="bar"><i style="--w:${c / max}"></i></span><b>${c}<small>${unit}</small></b></li>`).join('')}</ol>` : '<p class="s-sub">票がありませんでした</p>'}
     <p class="s-vtotal">投票 ${v.result?.total || 0}人</p></div>`);
 }
 
