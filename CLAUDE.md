@@ -91,6 +91,12 @@ game/baba.sep / game/dfg.sep: true   別進行（選んだ人だけ。モード�
 hintWord/{rk}: "お題"                     ヒント当てのお題。司会と、game/q/key が一致・ready 以外・game/q/guesserUids/{uid} に入っていない人が読める
 game/q（hint）: guessers/{pid}: グループ番号, guesserUids/{uid}: true, hg: [{n: グループ名, g: 当てる人pid, m: [メンバーpid]}], done/{k}: 正解時刻
 game/photo: { id, at, cap, by, i, n }    大画面に映す写真。game/photoOpt: { by: 名前を出すか, auto: 自動送り秒 }
+game/ww: ワード人狼の進行（全員読み・司会書き）{ key, kind:'word', players[], phase: talk|vote|guess|ended, step, actKey: v1|v1b|g, actors/{pid}: true, cands[], endsAt, paused（止めている間の残りms）, topic, topicCat, voted, done/{pid}（済ませた人。中身は出さない）, result{winner: major|minor, text, voted}, reveal/{pid}: お題, minors[], settled/{pid}: 点, log[], opts }
+game/nm: 数字ならべの進行 { key, kind:'num', players[], phase: play|rank|result|ended, round, theme, endsAt, paused, actKey: p{回}, actors, board/{pid}: 段（司会が書き写す）, done, reveal/{pid}: 数字, judge/{pid}: {pos, guess}, hist[], result{text}, log[], opts }
+wwSec|nmSec/{key}/{pid}: { word } | { number, round }   本人と司会だけ読める（司会は親で読める）
+wwAct|nmAct/{key}/{pid}: { k: actKey, v: 投票先pid・お題の答え | 段(0=外す), at }   本人が書く（game/xx/key 一致・actors に入っている・k が今の actKey）。締め切りまで入れ直せる。本人と司会だけ読める
+wnUndo/{word|num}: [ { at, g: game の JSON, rem, sec? } ]   1つ前の場面に戻す記録（最大5）。司会だけ
+wnWords/word/{id}: { a, b }   司会が足した言葉の組。司会だけ
 game/flash: { ok, pid, at }        早押し・みんはや・リレーの ○/× 演出の合図
 game/timer: { end, total, label }  みんなで見るタイマー（サーバー時刻）
 game/teams: { on, n, names[], members/{pid}: チーム番号 }   チーム戦。チームの点はメンバーの合計
@@ -149,6 +155,7 @@ bingo: { seed, drawn{0..n}: 番号, winners/{pid}: 何番目の抽選で揃っ�
 - 大富豪の動き: 出したカードが場へ飛ぶ・8切り/革命/流れた・配ったときに手札が真ん中から配られる・身分の交換で渡したカードが出ていき、もらったカードが入ってくる
 - 回答履歴の削除: 履歴表の問題番号の×で1問ずつ（点も取り消すか選べる）、「回答履歴を全部消す」（点数はそのまま）
 - 投票結果の削除: 投票の発表後に「この結果を消す」、これまでの投票の一覧で1件ずつ「消す」と「全部消す」（game/vote・ballots・voteLog を消す。配った点はそのまま）
+- ワード人狼・数字ならべ（27旅行のアプリ from27trip-portal から移植。データ・判定・文言はそちらの app.js と同じ）: `js/wn.js`（言葉の組248・話題・数字のお題18・進行の計算）、`js/wnhost.js`（司会：設定・進行・場面の操作・言葉集）、`js/wnview.js`（スマホ・大画面・司会で共通の表示）。モード「ワード人狼」「数字ならべ」。遊ぶ人（ログイン中から外せる）を選んで「配って始める」と、その人のスマホがその画面になる。司会の自動進行（全員そろって3秒・時間切れ）は driver が回す。場面の操作＝1つ前に戻す（最大5回。点を配ったあとは不可）・進める・+10秒/+30秒/+1分・止める/再開・ここで終える。ワード人狼は勝った人・負けた人に点（設定）。移植していないもの：デモ（CPU）、参加の申請（受付）、ログの参加者への公開設定（ログは司会だけ＝元の初期値）、読み上げ、管理者も遊ぶ、チームのポイント
 - 司会の右列: 「大画面・ポイント付与・チーム戦・タイマー・回答履歴・点数調整」（別進行中はババ抜き・大富豪も）を上のボタンで切り替え、下だけ書き換わる（この端末の localStorage `hostSide`）
 - いまの画面: 参加者の状況の下に、大画面のプレビューと参加者のスマホ（`index.html?as=pid` の見るだけモード、390px幅で描いて縮小）を並べる。「大画面を大きく」「テーブルを大きく見る」で司会端末に16:9で開ける
 

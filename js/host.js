@@ -1,11 +1,12 @@
 // 司会画面。判定・集計・得点計算はすべてここで行う。
-import { initDB } from './db.js?v=mxnx4fcg';
-import { parse, check, has8, sortHand, TITLES } from './dfg.js?v=mxnx4fcg';
-import { SAMPLE_QS } from './samples.js?v=mxnx4fcg';
-import { initMemo } from './memo.js?v=mxnx4fcg';
-import { cardHTML, deck, deckCount, shuffle, dropPairs, splitTables, seatOrder, nextActive, isJoker, rankOf } from './baba.js?v=mxnx4fcg';
-import { $, esc, arr, QTYPES, loginKey, normPass, idOf, passOf, pad2, normalizeAnswer, isCorrectText, speedScore, bingoCard, bingoStatus, bingoLetter, keepAwake } from './common.js?v=mxnx4fcg';
-import { SCR_LAYOUTS, scrLayout, SCR_AREAS, SHAPES, TYPE_SHORT, connBanner, toast, minhayaShown, startTicker, pageURL, withParams, rosterList, ranking, choiceHTML, dispName as pubDispName, stateKey, phoneMode, fuwa, SCREEN_NAMES, drawTimer, drawEnd, teamScores, teamName, TEAM_COLORS, shrinkImage, qimgLoader , barAttrs, secAttrs, qTimerSource } from './ui.js?v=mxnx4fcg';
+import { initDB } from './db.js?v=mxnyt94s';
+import { parse, check, has8, sortHand, TITLES } from './dfg.js?v=mxnyt94s';
+import { SAMPLE_QS } from './samples.js?v=mxnyt94s';
+import { initMemo } from './memo.js?v=mxnyt94s';
+import { initWN } from './wnhost.js?v=mxnyt94s';
+import { cardHTML, deck, deckCount, shuffle, dropPairs, splitTables, seatOrder, nextActive, isJoker, rankOf } from './baba.js?v=mxnyt94s';
+import { $, esc, arr, QTYPES, loginKey, normPass, idOf, passOf, pad2, normalizeAnswer, isCorrectText, speedScore, bingoCard, bingoStatus, bingoLetter, keepAwake } from './common.js?v=mxnyt94s';
+import { SCR_LAYOUTS, scrLayout, SCR_AREAS, SHAPES, TYPE_SHORT, connBanner, toast, minhayaShown, startTicker, pageURL, withParams, rosterList, ranking, choiceHTML, dispName as pubDispName, stateKey, phoneMode, fuwa, SCREEN_NAMES, drawTimer, drawEnd, teamScores, teamName, TEAM_COLORS, shrinkImage, qimgLoader , barAttrs, secAttrs, qTimerSource } from './ui.js?v=mxnyt94s';
 qTimerSource(() => S.game?.q);
 
 const S = { admins: undefined, settings: null, roster: null, claims: null, qbank: null, game: null, scores: null, bingo: null, invites: null, secrets: null, results: null, answers: {}, buzz: {} };
@@ -19,6 +20,7 @@ try {
   throw e;
 }
 connBanner(db);
+const wn = initWN({ db, S, toast, render: () => renderRun(), nameOf: (p) => nameOf(p), pubName: (p) => pubName(p), claimed: () => rosterList(S.roster).filter((r) => S.claims?.[r.pid]).map((r) => r.pid), isDriver: () => S.game?.driver === db.uid, driverNote: () => (S.game?.driver === db.uid ? '<p class="drv ok">進行はこの端末がしてる（この画面を閉じないでね）</p>' : '<div class="drv ng"><span>進行を別の司会端末がしてる。その端末が閉じてると、自動で進まへん</span><button class="btn sm primary" data-act="take-driver">この端末で進行する</button></div>') });
 
 // ---------- 司会者の登録 ----------
 let started = false;
@@ -70,7 +72,7 @@ showSide();
 WIDE.addEventListener?.('change', openWide);
 // Firebase のルールが古いと、新しい機能の書き込みが全部はじかれる。起動時に確かめて、古ければ上に大きく出す
 async function checkRules() {
-  const paths = ['babaAct', 'babaHands', 'dfgAct', 'dfgHands', 'memos', 'memoFiles', 'memoThumbs', 'results', 'hintWord', 'qimg', 'ballots', 'voteLog'];
+  const paths = ['babaAct', 'babaHands', 'dfgAct', 'dfgHands', 'memos', 'memoFiles', 'memoThumbs', 'results', 'hintWord', 'qimg', 'ballots', 'voteLog', 'wwSec', 'wwAct', 'nmSec', 'nmAct', 'wnUndo', 'wnWords'];
   const ng = [];
   for (const p of paths) { try { await db.set(`${p}/_rulecheck`, null); } catch (e) { if (/permission|denied/i.test(String(e?.message || e))) ng.push(p); } }
   if (!ng.length) return;
@@ -91,7 +93,7 @@ function startAdmin() {
   for (const [k, path] of Object.entries(subs)) {
     db.sub(path, (v) => {
       S[k] = v;
-      if (k === 'game') { watchRound(); watchVote(); watchBaba(); watchDfg(); }
+      if (k === 'game') { watchRound(); watchVote(); watchBaba(); watchDfg(); wn.watch(); }
       onChange(k);
     });
   }
@@ -180,7 +182,7 @@ let judge = { rk: null, ok: {} };
 let award = {}; // ポイント形式の問題で配る点 pid → 点
 
 // ---------- 進行：モード ----------
-const MODES = [['lobby', 'ロビー'], ['quiz', 'クイズ'], ['bingo', 'ビンゴ'], ['photos', '写真'], ['vote', '投票'], ['baba', 'ババ抜き'], ['dfg', '大富豪'], ['ranking', 'ランキング']];
+const MODES = [['lobby', 'ロビー'], ['quiz', 'クイズ'], ['bingo', 'ビンゴ'], ['photos', '写真'], ['vote', '投票'], ['baba', 'ババ抜き'], ['dfg', '大富豪'], ['word', 'ワード人狼'], ['num', '数字ならべ'], ['ranking', 'ランキング']];
 function renderModebar() {
   const m = S.game?.mode || 'lobby';
   $('#modebar').innerHTML = MODES.map(([k, l]) => `<button class="${m === k ? 'on' : ''}" data-act="mode" data-mode="${k}">${l}</button>`).join('');
@@ -197,6 +199,7 @@ function panelHTML(m) {
   if (m === 'vote') return votePanel();
   if (m === 'baba') return babaPanel();
   if (m === 'dfg') return dfgPanel();
+  if (m === 'word' || m === 'num') return wn.panel(m);
   return lobbyPanel();
 }
 const setMode = busyWrap(async (mode) => {
@@ -211,6 +214,8 @@ function renderRun() {
   renderModebar();
   const m = S.game?.mode || 'lobby';
   const el = $('#runPanel');
+  if (wn.editing()) { renderStatus(); return; }
+  const keep = new Set([...document.querySelectorAll('#runPanel details[data-keep][open], #runPanel2 details[data-keep][open]')].map((x) => x.dataset.keep));
   const jumpOpen = el.querySelector('.qjump')?.open;
   el.dataset.state = stateKey(S.game);
   el.innerHTML = panelHTML(m);
@@ -229,6 +234,7 @@ function renderRun() {
   if (jumpOpen) { const j = el.querySelector('.qjump'); if (j) j.open = true; }
   const dp = chipDrag ? null : deliverPanel(); if (dp != null && $('#deliverPanel').dataset.h !== dp) { $('#deliverPanel').dataset.h = dp; $('#deliverPanel').innerHTML = dp; }
   const sp = chipDrag ? null : screenPanel(); if (sp != null && $('#screenPanel').dataset.h !== sp) { $('#screenPanel').dataset.h = sp; $('#screenPanel').innerHTML = sp; }
+  for (const x of document.querySelectorAll('#runPanel details[data-keep], #runPanel2 details[data-keep]')) if (keep.has(x.dataset.keep)) x.open = true;
   drawPeekSel(); loadPeek(); loadLive();
   renderStatus();
 }
@@ -335,6 +341,8 @@ function renderStatus() {
     const got = {}; for (const t of Object.values(b)) got[t] = (got[t] || 0) + 1;
     sum = `投票 <b>${Object.keys(b).length}</b> / ${inn.length}`;
     cell = (r) => ({ cls: b[r.pid] ? 'done' : '', v: `${b[r.pid] ? '投票済み' : v.key ? '未投票' : '—'}${v.phase === 'reveal' && got[r.pid] ? `　${got[r.pid]}票` : ''}` });
+  } else if ((m === 'word' || m === 'num') && wn.status(m)) {
+    ({ title, sum, cell } = wn.status(m));
   } else if (m === 'photos') {
     title = '写真を送った人';
     const cnt = {}; for (const x of Object.values(S.photoMeta || {})) cnt[x.pid] = (cnt[x.pid] || 0) + 1;
@@ -884,6 +892,7 @@ const toggleGain = busyWrap(async (pid) => {
 let pendingSince = null;
 let lastTake = 0;
 function cardStalled() {
+  if (wn.stalled()) return true;
   const now = db.now(); const b = S.game?.baba; const g = S.game?.dfg;
   if (b?.tables && BB.key === b.key) for (const t of Object.values(b.tables)) {
     if (!t.turn) continue; const a = BB.acts[t.turn];
@@ -911,6 +920,7 @@ function drive() {
   }
   if (S.game?.baba?.tables && S.game?.driver === db.uid && !busy) driveBaba();
   if (S.game?.dfg?.tables && S.game?.driver === db.uid && !busy) driveDfg();
+  wn.drive();
   const ph = S.game?.photo; const auto = S.game?.photoOpt?.auto;
   if ((S.game?.mode === 'photos' || mode2 === 'photos' || arr(S.game?.screen?.show).includes('photos')) && S.game?.driver === db.uid && auto && ph?.at && !busy && db.now() - ph.at > auto * 1000) return stepPhoto(1);
   const g = G();
@@ -1474,6 +1484,7 @@ document.addEventListener('click', async (e) => {
         toast('リセットしました');
       }
       return;
+    default: if (d.act?.startsWith('wn-')) { try { await wn.act(d.act, d); } catch (err) { console.error(err); toast('うまくいきませんでした: ' + err.message); } }
   }
 });
 $('#jsonFile').addEventListener('change', async (e) => {
@@ -1655,7 +1666,7 @@ const babaPicked = () => babaPids().filter((p) => S.game?.babaOpt?.pick?.[p]);
 // ---- スマホに配信：司会が人を選んで「始める」と、その人のスマホがこの画面になる（game/assign/{pid}） ----
 const dsel = new Set();
 
-const DLV_ORDER = ['lobby', 'quiz', 'bingo', 'photos', 'vote', 'ranking', 'baba', 'dfg'];
+const DLV_ORDER = ['lobby', 'quiz', 'bingo', 'photos', 'vote', 'ranking', 'baba', 'dfg', 'word', 'num'];
 function deliverPanel() {
   const g = S.game || {};
   const follow = !!g.phoneFollow;
@@ -1683,7 +1694,7 @@ async function deliver(to, pids = [...dsel]) {
 }
 
 // ---- 大画面：出すものを司会が選ぶ（モードには連動しない）。2〜4個は分割 ----
-const PANEL_NAMES = { lobby: 'ロビー（QR）', quiz: 'クイズ', bingo: 'ビンゴ', photos: '写真', vote: '投票', ranking: 'ランキング', baba: 'ババ抜き', dfg: '大富豪' };
+const PANEL_NAMES = { lobby: 'ロビー（QR）', quiz: 'クイズ', bingo: 'ビンゴ', photos: '写真', vote: '投票', ranking: 'ランキング', baba: 'ババ抜き', dfg: '大富豪', word: 'ワード人狼', num: '数字ならべ' };
 const scrShow = () => { const L = arr(S.game?.screen?.show).filter((x) => PANEL_NAMES[x]); return L.length ? L : ['lobby']; };
 function screenPanel() {
   const g = S.game || {}; const sc = g.screen || {}; const follow = !!sc.follow;

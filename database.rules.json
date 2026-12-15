@@ -149,6 +149,54 @@
         }
       }
     },
+    "wwSec": {
+      ".read": "auth != null && root.child('admins/' + auth.uid).exists()",
+      ".write": "auth != null && root.child('admins/' + auth.uid).exists()",
+      "$k": {
+        "$pid": {
+          ".read": "auth != null && root.child('claims/' + $pid).val() === auth.uid"
+        }
+      }
+    },
+    "wwAct": {
+      ".read": "auth != null && root.child('admins/' + auth.uid).exists()",
+      ".write": "auth != null && root.child('admins/' + auth.uid).exists()",
+      "$k": {
+        "$pid": {
+          ".read": "auth != null && root.child('claims/' + $pid).val() === auth.uid",
+          ".write": "auth != null && root.child('claims/' + $pid).val() === auth.uid && root.child('game/ww/key').val() === $k && root.child('game/ww/actors/' + $pid).val() === true",
+          ".validate": "newData.hasChildren(['k', 'v', 'at']) && newData.child('at').val() === now && newData.child('k').val() === root.child('game/ww/actKey').val() && newData.child('v').isString() && newData.child('v').val().length <= 30"
+        }
+      }
+    },
+    "nmSec": {
+      ".read": "auth != null && root.child('admins/' + auth.uid).exists()",
+      ".write": "auth != null && root.child('admins/' + auth.uid).exists()",
+      "$k": {
+        "$pid": {
+          ".read": "auth != null && root.child('claims/' + $pid).val() === auth.uid"
+        }
+      }
+    },
+    "nmAct": {
+      ".read": "auth != null && root.child('admins/' + auth.uid).exists()",
+      ".write": "auth != null && root.child('admins/' + auth.uid).exists()",
+      "$k": {
+        "$pid": {
+          ".read": "auth != null && root.child('claims/' + $pid).val() === auth.uid",
+          ".write": "auth != null && root.child('claims/' + $pid).val() === auth.uid && root.child('game/nm/key').val() === $k && root.child('game/nm/actors/' + $pid).val() === true",
+          ".validate": "newData.hasChildren(['k', 'v', 'at']) && newData.child('at').val() === now && newData.child('k').val() === root.child('game/nm/actKey').val() && newData.child('v').isNumber() && newData.child('v').val() >= 0 && newData.child('v').val() <= 1000"
+        }
+      }
+    },
+    "wnUndo": {
+      ".read": "auth != null && root.child('admins/' + auth.uid).exists()",
+      ".write": "auth != null && root.child('admins/' + auth.uid).exists()"
+    },
+    "wnWords": {
+      ".read": "auth != null && root.child('admins/' + auth.uid).exists()",
+      ".write": "auth != null && root.child('admins/' + auth.uid).exists()"
+    },
     "dfgHands": {
       ".write": "auth != null && root.child('admins/' + auth.uid).exists()",
       "$dk": {

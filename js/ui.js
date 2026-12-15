@@ -1,5 +1,5 @@
 // 3画面で共通の表示まわり
-import { esc, arr } from './common.js?v=mxnx4fcg';
+import { esc, arr } from './common.js?v=mxnyt94s';
 
 // その人のスマホに出す画面。司会が「始める」で配信した画面（game/assign/{pid}）。phoneFollow なら司会のモードに合わせる
 export function phoneMode(game, pid) {
@@ -25,13 +25,14 @@ export function scrLayout(n, key, ratio) {
   return { key: k, dir: d.dir, style: `grid-template-areas:${d.a.map((x) => `'${x}'`).join(' ')};grid-template-columns:${cols};grid-template-rows:${rows}` };
 }
 export const SCR_AREAS = ['a', 'b', 'c', 'd'];
-export const SCREEN_NAMES = { lobby: 'ロビー', quiz: 'クイズ', bingo: 'ビンゴ', photos: '写真', vote: '投票', ranking: 'ランキング', baba: 'ババ抜き', dfg: '大富豪' };
+export const SCREEN_NAMES = { lobby: 'ロビー', quiz: 'クイズ', bingo: 'ビンゴ', photos: '写真', vote: '投票', ranking: 'ランキング', baba: 'ババ抜き', dfg: '大富豪', word: 'ワード人狼', num: '数字ならべ' };
 
 // 画面の「いまの状態」（司会・参加者・大画面で同じになっているかの確認用）
 export function stateKey(game) {
   const g = game || {}; const m = g.mode || 'lobby';
   if (m === 'quiz' && g.q) return `quiz:${g.q.key}:${g.q.phase}`;
   if (m === 'vote') return g.vote?.key ? `vote:${g.vote.key}:${g.vote.phase}` : 'vote';
+  if (m === 'word' || m === 'num') { const w = m === 'word' ? g.ww : g.nm; return w?.key ? `${m}:${w.key}:${w.phase}:${w.round || 1}` : m; }
   return m;
 }
 
