@@ -1340,3 +1340,39 @@ button.num-slot.taken { cursor: default; }
 .sx-set { text-align: center; padding: 1.4vh 1vw; border-radius: 1.4vw; background: rgba(var(--accent-rgb), .1); border: 1px solid rgba(var(--accent-rgb), .35); }
 .sx-set small { letter-spacing: .3em; color: var(--text-2); font-size: 1vw; }
 .sx-set p { margin: .4vh 0 0; font-size: 1.8vw; color: var(--accent); font-weight: 600; }
+
+/* ---------- 開催概要（ログイン前のページ）・費用徴収 ---------- */
+.loginbtn { margin-left: auto; white-space: nowrap; flex: none; }
+.topbar .loginbtn + .reload { margin-left: 6px; }
+.info h2 { font-size: 1.1rem; text-align: center; margin: 0 0 .5em; }
+.info table { width: 100%; border-collapse: collapse; }
+.info-t th, .info-t td { border-bottom: 1px solid var(--sep); padding: .45em .5em; text-align: left; vertical-align: top; font-size: .9rem; line-height: 1.4; }
+.info-t th { color: var(--text-2); font-weight: 600; white-space: nowrap; width: 1%; }
+.info-t a { color: var(--accent); }
+.info-ph { margin: .9em 0 .3em; font-size: .78rem; color: var(--text-2); text-align: center; }
+.info-pw.two { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.info-p th, .info-p td { border-bottom: 1px solid var(--sep); padding: .3em .35em; font-size: .85rem; text-align: center; }
+.info-p th { color: var(--text-2); font-weight: 600; font-size: .72rem; }
+.info-p td:nth-child(2) { text-align: left; }
+.info-p tr.done td { background: rgba(48, 209, 88, .10); }
+.info-p tr.me td { box-shadow: inset 0 0 0 9999px rgba(var(--accent-rgb), .10); }
+.pchk { display: inline-block; width: 1.05em; height: 1.05em; border: 1.5px solid var(--text-3); border-radius: 4px; vertical-align: -.15em; position: relative; background: none; padding: 0; }
+.pchk.on { background: var(--ok); border-color: var(--ok); }
+.pchk.on::after { content: ''; position: absolute; left: 32%; top: 10%; width: 28%; height: 55%; border: solid #fff; border-width: 0 2px 2px 0; transform: rotate(45deg); }
+button.pchk { width: 1.6em; height: 1.6em; cursor: pointer; }
+.pimg { margin-left: 6px; padding: 2px 8px; font-size: .75rem; }
+/* ログイン前は文字小さめで1画面に収める */
+.info.compact { padding: 10px 10px 8px; }
+.info.compact h2 { font-size: .95rem; margin-bottom: .35em; }
+.info.compact .info-t th, .info.compact .info-t td { font-size: .7rem; padding: .28em .35em; line-height: 1.35; }
+.info.compact .info-ph { margin: .5em 0 .2em; font-size: .65rem; }
+.info.compact .info-p th { font-size: .6rem; padding: .2em .15em; }
+.info.compact .info-p td { font-size: .68rem; padding: .18em .15em; white-space: nowrap; }
+.info.compact .info-p td:nth-child(2) { overflow: hidden; text-overflow: ellipsis; max-width: 6.5em; }
+.info-d summary { cursor: pointer; font-weight: 600; }
+.info-d[open] summary { margin-bottom: .6em; }
+.pay h2 { margin-bottom: .4em; }
+.pay-st { display: flex; gap: 14px; flex-wrap: wrap; margin-bottom: .6em; font-size: .9rem; }
+.pay-st .pchk { margin-right: 5px; }
+.pay .btn.big { width: 100%; }
+.paid-dlg img { max-width: min(80vw, 600px); max-height: 70vh; display: block; margin: 8px auto; }

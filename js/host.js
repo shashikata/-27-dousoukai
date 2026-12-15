@@ -1,12 +1,12 @@
 // 司会画面。判定・集計・得点計算はすべてここで行う。
-import { initDB } from './db.js?v=mxnyt94s';
-import { parse, check, has8, sortHand, TITLES } from './dfg.js?v=mxnyt94s';
-import { SAMPLE_QS } from './samples.js?v=mxnyt94s';
-import { initMemo } from './memo.js?v=mxnyt94s';
-import { initWN } from './wnhost.js?v=mxnyt94s';
-import { cardHTML, deck, deckCount, shuffle, dropPairs, splitTables, seatOrder, nextActive, isJoker, rankOf } from './baba.js?v=mxnyt94s';
-import { $, esc, arr, QTYPES, loginKey, normPass, idOf, passOf, pad2, normalizeAnswer, isCorrectText, speedScore, bingoCard, bingoStatus, bingoLetter, keepAwake } from './common.js?v=mxnyt94s';
-import { SCR_LAYOUTS, scrLayout, SCR_AREAS, SHAPES, TYPE_SHORT, connBanner, toast, minhayaShown, startTicker, pageURL, withParams, rosterList, ranking, choiceHTML, dispName as pubDispName, stateKey, phoneMode, fuwa, SCREEN_NAMES, drawTimer, drawEnd, teamScores, teamName, TEAM_COLORS, shrinkImage, qimgLoader , barAttrs, secAttrs, qTimerSource } from './ui.js?v=mxnyt94s';
+import { initDB } from './db.js?v=mxooblqn';
+import { parse, check, has8, sortHand, TITLES } from './dfg.js?v=mxooblqn';
+import { SAMPLE_QS } from './samples.js?v=mxooblqn';
+import { initMemo } from './memo.js?v=mxooblqn';
+import { initWN } from './wnhost.js?v=mxooblqn';
+import { cardHTML, deck, deckCount, shuffle, dropPairs, splitTables, seatOrder, nextActive, isJoker, rankOf } from './baba.js?v=mxooblqn';
+import { $, esc, arr, QTYPES, loginKey, normPass, idOf, passOf, pad2, normalizeAnswer, isCorrectText, speedScore, bingoCard, bingoStatus, bingoLetter, keepAwake } from './common.js?v=mxooblqn';
+import { SCR_LAYOUTS, scrLayout, SCR_AREAS, SHAPES, TYPE_SHORT, connBanner, toast, minhayaShown, startTicker, pageURL, withParams, rosterList, ranking, choiceHTML, dispName as pubDispName, stateKey, phoneMode, fuwa, SCREEN_NAMES, drawTimer, drawEnd, teamScores, teamName, TEAM_COLORS, shrinkImage, qimgLoader , infoHTML, barAttrs, secAttrs, qTimerSource } from './ui.js?v=mxooblqn';
 qTimerSource(() => S.game?.q);
 
 const S = { admins: undefined, settings: null, roster: null, claims: null, qbank: null, game: null, scores: null, bingo: null, invites: null, secrets: null, results: null, answers: {}, buzz: {} };
@@ -72,7 +72,7 @@ showSide();
 WIDE.addEventListener?.('change', openWide);
 // Firebase のルールが古いと、新しい機能の書き込みが全部はじかれる。起動時に確かめて、古ければ上に大きく出す
 async function checkRules() {
-  const paths = ['babaAct', 'babaHands', 'dfgAct', 'dfgHands', 'memos', 'memoFiles', 'memoThumbs', 'results', 'hintWord', 'qimg', 'ballots', 'voteLog', 'wwSec', 'wwAct', 'nmSec', 'nmAct', 'wnUndo', 'wnWords'];
+  const paths = ['babaAct', 'babaHands', 'dfgAct', 'dfgHands', 'memos', 'memoFiles', 'memoThumbs', 'results', 'hintWord', 'qimg', 'ballots', 'voteLog', 'wwSec', 'wwAct', 'nmSec', 'nmAct', 'wnUndo', 'wnWords', 'paid', 'paidImg'];
   const ng = [];
   for (const p of paths) { try { await db.set(`${p}/_rulecheck`, null); } catch (e) { if (/permission|denied/i.test(String(e?.message || e))) ng.push(p); } }
   if (!ng.length) return;
@@ -90,6 +90,7 @@ function startAdmin() {
   $('#tabs').hidden = false;
   showTab('run');
   const subs = { settings: 'settings', roster: 'roster', claims: 'claims', qbank: 'qbank', game: 'game', scores: 'scores', bingo: 'bingo', invites: 'adminInvites', secrets: 'secrets', results: 'results', voteLog: 'voteLog', photoThumbs: 'photoThumbs', photoMeta: 'photoMeta' };
+  db.sub('paid', (v) => { PAID = v || {}; renderPaid(); });
   for (const [k, path] of Object.entries(subs)) {
     db.sub(path, (v) => {
       S[k] = v;
@@ -128,6 +129,7 @@ function onChange(k) {
   if (['qbank'].includes(k)) renderQList();
   if (['roster', 'claims', 'secrets'].includes(k)) renderRoster();
   if (['settings', 'invites', 'admins'].includes(k)) renderSettings();
+  if (['roster'].includes(k)) renderPaid();
 }
 
 function renderInfo() {
@@ -1309,12 +1311,30 @@ function renderSettings() {
   if (document.activeElement !== $('#setEnd')) $('#setEnd').value = S.settings?.endTime || '21:00';
   const urls = [['参加者用（みんなに配る）', 'index.html'], ['大画面用（プロジェクター）', 'screen.html'], ['司会用', 'host.html']];
   $('#urls').innerHTML = urls.map(([l, f]) => `<p>${l}<br><a href="${esc(pageURL(f))}" target="_blank">${esc(pageURL(f))}</a></p>`).join('');
+  renderInfoSet();
   const codes = Object.keys(S.invites || {});
   $('#invites').innerHTML = codes.length ? `<p>使えるコード: ${codes.map((c) => `<b class="code">${esc(c)}</b> <button class="btn sm ghost" data-act="invite-del" data-code="${esc(c)}">無効にする</button>`).join(' ')}</p>` : '';
 }
 $('#setShowEnd').onchange = (e) => db.update('settings', { showEnd: e.target.checked, endTime: $('#setEnd').value || '21:00' });
 $('#setEnd').onchange = (e) => db.update('settings', { endTime: e.target.value || '21:00' });
 $('#setShowQ').onchange = (e) => db.update('settings', { showQuestionOnPhone: e.target.checked });
+// 開催概要（settings/info）と費用徴収（paid/{pid}: {s 本人, a 管理者, img}、写真は paidImg/{pid}）
+let PAID = {};
+function renderInfoSet() {
+  const inf = S.settings?.info || {};
+  $('#infoOn').checked = !!inf.on; $('#infoList').checked = inf.list !== false;
+  const ti = $('#infoTitle'); if (document.activeElement !== ti && !ti.dataset.dirty) ti.value = inf.title || '';
+  const ta = $('#infoText'); if (document.activeElement !== ta && !ta.dataset.dirty) ta.value = inf.text || '';
+}
+$('#infoOn').onchange = (e) => db.update('settings/info', { on: e.target.checked });
+$('#infoList').onchange = (e) => db.update('settings/info', { list: e.target.checked });
+for (const id of ['#infoText', '#infoTitle']) $(id).addEventListener('input', (e) => { e.target.dataset.dirty = '1'; });
+function renderPaid() {
+  if (!started) return;
+  const el = $('#paidList'); if (!el) return;
+  const n = rosterList(S.roster).length; const v = Object.values(PAID || {});
+  el.innerHTML = `<p class="muted">本人 ${v.filter((x) => x?.s).length}/${n}人　管理者 ${v.filter((x) => x?.a).length}/${n}人</p>${infoHTML({ list: true }, S.roster, PAID, { edit: 'a', photo: true })}`;
+}
 function inviteCode() { const a = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; let s = ''; const r = crypto.getRandomValues(new Uint8Array(6)); for (const x of r) s += a[x % a.length]; return s; }
 
 // ---------- クリック処理 ----------
@@ -1474,6 +1494,17 @@ document.addEventListener('click', async (e) => {
       await db.set(`roster/${d.pid}/nick`, v.trim().slice(0, 12) || null); toast('ニックネームを変えました'); return;
     }
     case 'unclaim': if (confirm(`${nameOf(d.pid)} さんをログアウトさせますか？\n（その人のスマホはログイン画面に戻る。点数は消えない。IDとパスワードでまた入れる）`)) { await db.remove(`claims/${d.pid}`); toast(`${nameOf(d.pid)} さんをログアウトさせました`); } return;
+    case 'info-save': {
+      await db.update('settings/info', { on: $('#infoOn').checked, list: $('#infoList').checked, title: $('#infoTitle').value.trim().slice(0, 40), text: $('#infoText').value.slice(0, 5000) });
+      delete $('#infoText').dataset.dirty; delete $('#infoTitle').dataset.dirty; return toast('開催概要を保存しました');
+    }
+    case 'paid': { const on = !PAID?.[d.pid]?.a; await db.set(`paid/${d.pid}/a`, on ? true : null).catch(() => toast('保存できませんでした（ルールが古いかも）')); return; }
+    case 'paid-img': {
+      $('#paidDlgT').textContent = `${S.roster?.[d.pid]?.name || ''} さんの振込画面`; $('#paidDlgImg').src = ''; $('#paidDlg').showModal();
+      const img = await db.get(`paidImg/${d.pid}`).catch(() => null);
+      if (img) $('#paidDlgImg').src = img; else $('#paidDlgT').textContent += '（写真が見つかりません）';
+      return;
+    }
     case 'title-save': await db.update('settings', { title: $('#setTitle').value.trim().slice(0, 40) }); return toast('保存しました');
     case 'invite': { const c = inviteCode(); await db.set(`adminInvites/${c}`, true); return; }
     case 'invite-del': return db.remove(`adminInvites/${d.code}`);

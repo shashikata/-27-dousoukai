@@ -1,5 +1,5 @@
 // 3画面で共通の表示まわり
-import { esc, arr } from './common.js?v=mxnyt94s';
+import { esc, arr } from './common.js?v=mxooblqn';
 
 // その人のスマホに出す画面。司会が「始める」で配信した画面（game/assign/{pid}）。phoneFollow なら司会のモードに合わせる
 export function phoneMode(game, pid) {
@@ -241,3 +241,40 @@ export const choiceHTML = (i, text, extra = '') => `<span class="mark">${SHAPES[
   setTimeout(check, 3000); setInterval(check, 60000);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) check(); });
 })();
+
+// ---------- 開催概要（ログイン前のページ） ----------
+// settings/info: { on, title, text, list }。text は1行に「項目 | 内容 | リンク（任意）」。区切りは | ｜ タブ。
+// 区切りのない行は、前の項目の内容の続き（改行）になる。
+export function parseInfo(text) {
+  const rows = [];
+  for (const line of String(text || '').split(/\r?\n/)) {
+    if (!line.trim()) continue;
+    const f = line.split(/\s*[|｜\t]\s*/).map((s) => s.trim());
+    if (f.length < 2) { if (rows.length) rows[rows.length - 1].v.push(line.trim()); continue; }
+    const url = f.slice(2).find((s) => /^https?:\/\//.test(s)) || (/^https?:\/\//.test(f[1]) ? f[1] : '');
+    rows.push({ k: f[0], v: [f[1]], u: url });
+  }
+  return rows;
+}
+const safeURL = (u) => (/^https?:\/\//.test(u) ? u : '');
+// paid/{pid}: { s: 本人, a: 管理者, img: 写真あり }。edit: 'a'（司会が管理者の欄を押せる）| ''（見るだけ）
+// compact: ログイン前の1画面表示（文字小さめ・参加者は2列に分ける）
+export function infoHTML(info, roster, paid, { edit = '', me = null, compact = false, photo = false } = {}) {
+  if (!info) return '';
+  const rows = parseInfo(info.text);
+  const tbl = rows.length ? `<table class="info-t">${rows.map((r) => `<tr><th>${esc(r.k)}</th><td>${r.u
+    ? `<a href="${esc(safeURL(r.u))}" target="_blank" rel="noopener">${r.v.map((x) => esc(x)).join('<br>')}</a>`
+    : r.v.map((x) => esc(x)).join('<br>')}</td></tr>`).join('')}</table>` : '';
+  const ppl = info.list !== false ? rosterList(roster) : [];
+  const box = (pid, k) => {
+    const on = !!paid?.[pid]?.[k];
+    return edit === 'a' && k === 'a' ? `<button class="pchk${on ? ' on' : ''}" data-act="paid" data-pid="${esc(pid)}" aria-pressed="${on}" aria-label="管理者の確認"></button>`
+      : `<span class="pchk${on ? ' on' : ''}" aria-label="${on ? '済み' : 'まだ'}"></span>`;
+  };
+  const pic = (pid) => (photo && paid?.[pid]?.img ? `<button class="btn sm pimg" data-act="paid-img" data-pid="${esc(pid)}">写真</button>` : '');
+  const part = (list) => `<table class="info-p"><thead><tr><th>番号</th><th>名前</th><th>本人</th><th>管理者</th></tr></thead><tbody>
+    ${list.map((r) => `<tr class="${paid?.[r.pid]?.s && paid?.[r.pid]?.a ? 'done' : ''}${r.pid === me ? ' me' : ''}"><td>${esc(r.no ?? '')}</td><td>${esc(r.name)}</td><td>${box(r.pid, 's')}${pic(r.pid)}</td><td>${box(r.pid, 'a')}</td></tr>`).join('')}</tbody></table>`;
+  const half = compact && ppl.length > 10 ? Math.ceil(ppl.length / 2) : 0;
+  const list = ppl.length ? `<div class="info-ph">費用徴収（本人確認用／管理者確認用）</div><div class="info-pw${half ? ' two' : ''}">${half ? part(ppl.slice(0, half)) + part(ppl.slice(half)) : part(ppl)}</div>` : '';
+  return `<section class="card info${compact ? ' compact' : ''}">${info.title ? `<h2>${esc(info.title)}</h2>` : ''}${tbl}${list}</section>`;
+}
