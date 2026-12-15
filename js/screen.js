@@ -1,10 +1,11 @@
 // 大画面（プロジェクター用）。読むだけで、何も書き込まない。
-import { initDB } from './db.js?v=mxnx4fcg';
-import { $, esc, arr, bingoLetter, keepAwake, normalizeAnswer } from './common.js?v=mxnx4fcg';
-import { SCR_LAYOUTS, scrLayout, SCR_AREAS, SHAPES, TYPE_SHORT, connBanner, minhayaShown, startTicker, view, ranking, rosterList, visibleDrawn, pageURL, choiceHTML, dispName, stateKey, drawTimer, drawEnd, teamScores, TEAM_COLORS, qimgLoader , barAttrs, secAttrs, qTimerSource } from './ui.js?v=mxnx4fcg';
+import { initDB } from './db.js?v=mxnyt94s';
+import { $, esc, arr, bingoLetter, keepAwake, normalizeAnswer } from './common.js?v=mxnyt94s';
+import { SCR_LAYOUTS, scrLayout, SCR_AREAS, SHAPES, TYPE_SHORT, connBanner, minhayaShown, startTicker, view, ranking, rosterList, visibleDrawn, pageURL, choiceHTML, dispName, stateKey, drawTimer, drawEnd, teamScores, TEAM_COLORS, qimgLoader , barAttrs, secAttrs, qTimerSource } from './ui.js?v=mxnyt94s';
 qTimerSource(() => S.game?.q);
-import { TITLES } from './dfg.js?v=mxnx4fcg';
-import { cardHTML } from './baba.js?v=mxnx4fcg';
+import { TITLES } from './dfg.js?v=mxnyt94s';
+import { cardHTML } from './baba.js?v=mxnyt94s';
+import { screenHTML, startWnTicker } from './wnview.js?v=mxnyt94s';
 
 const S = { roster: undefined, claims: undefined, game: undefined, settings: undefined, scores: undefined, bingo: undefined };
 const stage = $('#stage');
@@ -20,6 +21,7 @@ connBanner(db);
 keepAwake();
 for (const k of Object.keys(S)) db.sub(k, (v) => { S[k] = v; if (k === 'game') { onAward(); onFlash(); } render(); });
 startTicker(db, (now) => { tick(now); if (!CHILD) { drawTimer($('#tmr'), S.game?.timer, now); drawEnd($('#endc'), S.settings, now); timerSound(now); } render(); });
+startWnTicker(() => db.now());
 
 if ($('#fs')) $('#fs').onclick = () => { document.documentElement.requestFullscreen?.(); };
 
@@ -58,7 +60,7 @@ const QS = new URLSearchParams(location.search);
 const CHILD = QS.get('panel'); // 分割の1マス（iframe）として開かれた
 const SOLO = QS.get('solo') === '1' || !!CHILD;
 const FOLLOW = QS.get('follow') === '1'; // テスト用：モードに合わせる
-export const PANELS = ['lobby', 'quiz', 'bingo', 'photos', 'vote', 'ranking', 'baba', 'dfg'];
+export const PANELS = ['lobby', 'quiz', 'bingo', 'photos', 'vote', 'ranking', 'baba', 'dfg', 'word', 'num'];
 function panelsOf(g) {
   if (CHILD) return [CHILD];
   if (FOLLOW || g.screen?.follow) return [g.mode || 'lobby'];
@@ -94,7 +96,15 @@ function render() {
   if (p === 'dfg') return renderDfg(g.dfg || {});
   if (p === 'ranking') return renderRanking(g);
   if (p === 'photos') return renderPhotos(g.photo);
+  if (p === 'word' || p === 'num') return renderWN(p, p === 'word' ? g.ww : g.nm);
   return renderLobby();
+}
+
+// ---- ワード人狼・数字ならべ（お題・数字などの秘密は出さない）
+function renderWN(k, w) {
+  if (!w?.key) return show(`${k}:none`, `<div class="s-center"><h1 class="s-title">${k === 'word' ? 'ワード人狼' : '数字ならべ'}</h1><p class="s-sub">まもなく始まります</p></div>`);
+  const html = screenHTML(w, nameOf, db.now());
+  show(`${k}:${w.key}:${w.step}:${JSON.stringify(w.done || {})}:${JSON.stringify(w.board || {})}:${w.topic}:${w.endsAt}:${w.paused}`, html);
 }
 
 // ---- 隅の小さい表示：大画面に出していない別進行のババ抜き・大富豪 ----

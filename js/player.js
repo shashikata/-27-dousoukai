@@ -1,10 +1,11 @@
 // 参加者画面（スマホ）。answers / buzz に書くだけで、判定は司会画面が行う。
-import { initDB } from './db.js?v=mxnx4fcg';
-import { $, esc, arr, loginKey, normPass, bingoCard, bingoStatus, bingoLetter, keepAwake } from './common.js?v=mxnx4fcg';
-import { SHAPES, TYPE_SHORT, connBanner, toast, minhayaShown, startTicker, view, ranking, rosterList, visibleDrawn, choiceHTML, dispName, stateKey, phoneMode, drawTimer, drawEnd, teamScores, teamName, TEAM_COLORS, shrinkImage, qimgLoader , barAttrs, secAttrs, qTimerSource } from './ui.js?v=mxnx4fcg';
+import { initDB } from './db.js?v=mxnyt94s';
+import { $, esc, arr, loginKey, normPass, bingoCard, bingoStatus, bingoLetter, keepAwake } from './common.js?v=mxnyt94s';
+import { SHAPES, TYPE_SHORT, connBanner, toast, minhayaShown, startTicker, view, ranking, rosterList, visibleDrawn, choiceHTML, dispName, stateKey, phoneMode, drawTimer, drawEnd, teamScores, teamName, TEAM_COLORS, shrinkImage, qimgLoader , barAttrs, secAttrs, qTimerSource } from './ui.js?v=mxnyt94s';
 qTimerSource(() => S.game?.q);
-import { cardHTML, SUITS, rankLabel } from './baba.js?v=mxnx4fcg';
-import { check, canPlay, TITLES } from './dfg.js?v=mxnx4fcg';
+import { cardHTML, SUITS, rankLabel } from './baba.js?v=mxnyt94s';
+import { check, canPlay, TITLES } from './dfg.js?v=mxnyt94s';
+import { phoneHTML, startWnTicker } from './wnview.js?v=mxnyt94s';
 
 const S = { roster: undefined, claims: undefined, game: undefined, settings: undefined, scores: undefined, bingo: undefined };
 const main = $('#main');
@@ -93,6 +94,7 @@ function render() {
   watchMine(pid);
   watchBaba(pid);
   watchDfg(pid);
+  watchWN(pid);
   if (!pid) { menu = false; return renderLogin(); }
   if (!PEEK && (menu || (!S.roster[pid].nick && !localStorage.getItem(`nickAsked:${pid}`)))) return renderNick(pid);
   const g = { ...(S.game || {}), mode: pm };
@@ -109,6 +111,7 @@ function render() {
   if (g.mode === 'bingo') return renderBingo(pid);
   if (g.mode === 'baba') return renderBaba(pid);
   if (g.mode === 'dfg') return renderDfg(pid);
+  if (g.mode === 'word' || g.mode === 'num') return renderWN(pid, g.mode);
   if (g.mode === 'ranking') return renderRanking(pid);
   if (g.mode === 'photos') return show(`photos:${photoSig(pid)}`, () => `<div class="card center"><p class="big">写真を上映中</p><p class="muted">大画面を見てね</p></div>${photoCard(pid)}`);
   return show(`lobby:${pid}:${nameOf(pid)}:${photoSig(pid)}`, () => `<div class="card center hello">
@@ -217,6 +220,47 @@ async function sendVote(pid, target) {
   if (!confirm(ranked ? `${target.map((p, i) => `${i + 1}位 ${nameOf(p)}`).join('\n')}\nで投票しますか？` : `${nameOf(target)} さんに投票しますか？`)) return;
   try { await db.set(`ballots/${v.key}/${pid}`, target); mem.set(`vote:${v.key}`, target); VP.edit = false; VP.picks = []; vib(30); } catch { toast('投票できませんでした（締め切られたかも）'); }
   show.reset(); render();
+}
+
+// ---------- ワード人狼・数字ならべ ----------
+// お題・数字（本人だけが読める）と、自分の投票・回答を読む。押してめくるまで札は伏せたまま
+const WN = { id: null, offs: [], sec: undefined, act: null, shown: new Set(), flipN: {}, flipSeen: {} };
+const WNP = { word: ['ww', 'wwSec', 'wwAct'], num: ['nm', 'nmSec', 'nmAct'] };
+startWnTicker(() => db.now());
+function watchWN(pid) {
+  const k = pid ? phoneMode(S.game, pid) : null; const p = WNP[k];
+  const key = p ? S.game?.[p[0]]?.key : null;
+  const id = key ? `${k}:${key}:${pid}` : null;
+  if (id === WN.id) return;
+  WN.offs.forEach((u) => u()); WN.offs = []; WN.id = id; WN.sec = undefined; WN.act = null;
+  if (!id) return;
+  WN.offs.push(db.sub(`${p[1]}/${key}/${pid}`, (v) => { WN.sec = v; show.reset(); render(); }));
+  WN.offs.push(db.sub(`${p[2]}/${key}/${pid}`, (v) => { WN.act = v; show.reset(); render(); }));
+}
+function renderWN(pid, k) {
+  const g = S.game?.[WNP[k][0]];
+  if (!g?.key) return show(`${k}:none`, () => `<div class="card center"><p class="big">${k === 'word' ? 'ワード人狼' : '数字ならべ'}</p><p class="muted">まもなく始まるよ</p></div>`);
+  // 数字ならべ：新しい回が始まったら、自分の札をもう一度伏せる
+  const sid = `${g.key}:${k === 'num' ? g.round || 1 : 1}`;
+  const myAct = WN.act && WN.act.k === g.actKey ? WN.act.v : null;
+  // 順位表：ほかの人の分は司会が書き写した board から。自分の分は、押した段がまだ空いていればすぐ出す
+  const board = {}; for (const [u, v] of Object.entries(g.board || {})) if (+v > 0) board[u] = +v;
+  if (k === 'num' && g.phase === 'rank' && g.actors?.[pid]) { delete board[pid]; const v = +myAct; if (v > 0 && !Object.values(board).includes(v)) board[pid] = v; }
+  const fn = WN.flipN[sid] || 0; const flip = fn > 0 && WN.flipSeen[sid] !== fn;
+  const html = phoneHTML(g, { me: pid, sec: WN.sec, myAct, board, shown: WN.shown.has(sid), flipN: fn, flip, name: nameOf, now: db.now() });
+  const sig = `${k}:${sid}:${g.phase}:${g.actKey}:${g.step}:${JSON.stringify(g.done || {})}:${JSON.stringify(board)}:${JSON.stringify(WN.sec)}:${JSON.stringify(myAct)}:${WN.shown.has(sid)}:${fn}:${g.topic}:${g.endsAt}:${g.paused}`;
+  if (show(sig, html)) WN.flipSeen[sid] = fn;
+}
+async function wnSend(v) {
+  const pid = myPid(); const k = phoneMode(S.game, pid); const p = WNP[k]; const g = p && S.game?.[p[0]];
+  if (!g?.key || !g.actKey || !g.actors?.[pid]) return;
+  try { await db.set(`${p[2]}/${g.key}/${pid}`, { k: g.actKey, v, at: db.TS }); vib(20); } catch { toast('送れませんでした（締め切られたかも）'); }
+}
+function wnFlip(show1) {
+  const pid = myPid(); const k = phoneMode(S.game, pid); const g = S.game?.[WNP[k]?.[0]]; if (!g?.key) return;
+  const sid = `${g.key}:${k === 'num' ? g.round || 1 : 1}`;
+  if (show1) WN.shown.add(sid); else WN.shown.delete(sid);
+  WN.flipN[sid] = (WN.flipN[sid] || 0) + 1; render();
 }
 
 function renderLogin() {
@@ -699,6 +743,10 @@ main.addEventListener('click', async (e) => {
   else if (d.act === 'buzz') { b.disabled = true; buzz(); }
   else if (d.act === 'vote' && pid) { if ((S.game?.vote?.rank || 1) > 1) pickVote(d.pid); else sendVote(pid, d.pid); }
   else if (d.act === 'vote-send' && pid) sendVote(pid, [...VP.picks]);
+  else if (d.act === 'wn-show') wnFlip(true);
+  else if (d.act === 'wn-hide') wnFlip(false);
+  else if (d.act === 'wn-vote' && pid) wnSend(d.pid);
+  else if (d.act === 'wn-slot' && pid) wnSend(+d.v);
   else if (d.act === 'vote-edit') { const m = myBallot(S.game?.vote || {}); VP.edit = true; VP.picks = Array.isArray(m) ? [...m] : []; show.reset(); render(); }
   else if (d.act === 'vote-keep') { VP.edit = false; VP.picks = []; show.reset(); render(); }
   else if (d.act === 'baba-sel' && pid) {
@@ -748,6 +796,7 @@ main.addEventListener('submit', async (e) => {
   const f = e.target; const kind = f.dataset.form;
   if (kind === 'login') return login(f);
   if (kind === 'photo') return;
+  if (kind === 'wn-guess') { const t = f.t.value.trim().slice(0, 30); if (!t) return toast('言葉を入れてね'); f.t.value = ''; return wnSend(t); }
   if (kind === 'nick') {
     const pid = myPid(); if (!pid) return;
     const nick = f.nick.value.trim().slice(0, 12);
