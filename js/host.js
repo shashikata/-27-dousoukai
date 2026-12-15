@@ -1,12 +1,12 @@
 // 司会画面。判定・集計・得点計算はすべてここで行う。
-import { initDB } from './db.js?v=mxooblqn';
-import { parse, check, has8, sortHand, TITLES } from './dfg.js?v=mxooblqn';
-import { SAMPLE_QS } from './samples.js?v=mxooblqn';
-import { initMemo } from './memo.js?v=mxooblqn';
-import { initWN } from './wnhost.js?v=mxooblqn';
-import { cardHTML, deck, deckCount, shuffle, dropPairs, splitTables, seatOrder, nextActive, isJoker, rankOf } from './baba.js?v=mxooblqn';
-import { $, esc, arr, QTYPES, loginKey, normPass, idOf, passOf, pad2, normalizeAnswer, isCorrectText, speedScore, bingoCard, bingoStatus, bingoLetter, keepAwake } from './common.js?v=mxooblqn';
-import { SCR_LAYOUTS, scrLayout, SCR_AREAS, SHAPES, TYPE_SHORT, connBanner, toast, minhayaShown, startTicker, pageURL, withParams, rosterList, ranking, choiceHTML, dispName as pubDispName, stateKey, phoneMode, fuwa, SCREEN_NAMES, drawTimer, drawEnd, teamScores, teamName, TEAM_COLORS, shrinkImage, qimgLoader , infoHTML, barAttrs, secAttrs, qTimerSource } from './ui.js?v=mxooblqn';
+import { initDB } from './db.js?v=mxoofsks';
+import { parse, check, has8, sortHand, TITLES } from './dfg.js?v=mxoofsks';
+import { SAMPLE_QS } from './samples.js?v=mxoofsks';
+import { initMemo } from './memo.js?v=mxoofsks';
+import { initWN } from './wnhost.js?v=mxoofsks';
+import { cardHTML, deck, deckCount, shuffle, dropPairs, splitTables, seatOrder, nextActive, isJoker, rankOf } from './baba.js?v=mxoofsks';
+import { $, esc, arr, QTYPES, loginKey, normPass, idOf, passOf, pad2, normalizeAnswer, isCorrectText, speedScore, bingoCard, bingoStatus, bingoLetter, keepAwake } from './common.js?v=mxoofsks';
+import { SCR_LAYOUTS, scrLayout, SCR_AREAS, SHAPES, TYPE_SHORT, connBanner, toast, minhayaShown, startTicker, pageURL, withParams, rosterList, ranking, choiceHTML, dispName as pubDispName, stateKey, phoneMode, fuwa, SCREEN_NAMES, drawTimer, drawEnd, teamScores, teamName, TEAM_COLORS, shrinkImage, qimgLoader , infoHTML, barAttrs, secAttrs, qTimerSource } from './ui.js?v=mxoofsks';
 qTimerSource(() => S.game?.q);
 
 const S = { admins: undefined, settings: null, roster: null, claims: null, qbank: null, game: null, scores: null, bingo: null, invites: null, secrets: null, results: null, answers: {}, buzz: {} };
@@ -119,7 +119,7 @@ function watchRound() {
 }
 
 function onChange(k) {
-  if (k === 'settings' || k === 'game') { $('#brand').textContent = `司会｜${S.settings?.title || '同窓会ゲーム'}`; }
+  if (k === 'settings' || k === 'game') { $('#brand').textContent = `司会｜${S.settings?.title || '同窓会'}`; }
   renderInfo();
   if (['game', 'qbank', 'answers', 'buzz', 'scores', 'roster', 'claims', 'bingo', 'ballots', 'voteLog'].includes(k) || (['photoThumbs', 'photoMeta', 'settings'].includes(k) && (S.game?.mode === 'photos' || mode2 === 'photos'))) renderRun();
   if (['scores', 'roster', 'claims'].includes(k)) { renderScores(); renderAward(); }

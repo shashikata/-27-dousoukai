@@ -1,11 +1,11 @@
 // 参加者画面（スマホ）。answers / buzz に書くだけで、判定は司会画面が行う。
-import { initDB } from './db.js?v=mxooblqn';
-import { $, esc, arr, loginKey, normPass, bingoCard, bingoStatus, bingoLetter, keepAwake } from './common.js?v=mxooblqn';
-import { SHAPES, TYPE_SHORT, connBanner, toast, minhayaShown, startTicker, view, ranking, rosterList, visibleDrawn, choiceHTML, dispName, stateKey, phoneMode, drawTimer, drawEnd, teamScores, teamName, TEAM_COLORS, shrinkImage, qimgLoader , infoHTML, barAttrs, secAttrs, qTimerSource } from './ui.js?v=mxooblqn';
+import { initDB } from './db.js?v=mxoofsks';
+import { $, esc, arr, loginKey, normPass, bingoCard, bingoStatus, bingoLetter, keepAwake } from './common.js?v=mxoofsks';
+import { SHAPES, TYPE_SHORT, connBanner, toast, minhayaShown, startTicker, view, ranking, rosterList, visibleDrawn, choiceHTML, dispName, stateKey, phoneMode, drawTimer, drawEnd, teamScores, teamName, TEAM_COLORS, shrinkImage, qimgLoader , infoHTML, barAttrs, secAttrs, qTimerSource } from './ui.js?v=mxoofsks';
 qTimerSource(() => S.game?.q);
-import { cardHTML, SUITS, rankLabel } from './baba.js?v=mxooblqn';
-import { check, canPlay, TITLES } from './dfg.js?v=mxooblqn';
-import { phoneHTML, startWnTicker } from './wnview.js?v=mxooblqn';
+import { cardHTML, SUITS, rankLabel } from './baba.js?v=mxoofsks';
+import { check, canPlay, TITLES } from './dfg.js?v=mxoofsks';
+import { phoneHTML, startWnTicker } from './wnview.js?v=mxoofsks';
 
 const S = { roster: undefined, claims: undefined, game: undefined, settings: undefined, scores: undefined, bingo: undefined };
 const main = $('#main');
@@ -87,8 +87,8 @@ function drawMe(pid) {
 let menu = false; // ニックネーム変更・ログアウトの画面
 function render() {
   if (Object.values(S).some((v) => v === undefined)) return;
-  $('#brand').textContent = S.settings?.title || '同窓会ゲーム';
-  document.title = S.settings?.title || '同窓会ゲーム';
+  $('#brand').textContent = S.settings?.title || '同窓会';
+  document.title = S.settings?.title || '同窓会';
   const pid = myPid();
   const pm = pid ? phoneMode(S.game, pid) : 'lobby';
   main.dataset.state = stateKey({ ...(S.game || {}), mode: pm });
