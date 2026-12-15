@@ -16,7 +16,7 @@ setTimeout(() => {
   el.innerHTML = '<p>つながりません</p><p style="font-size:.6em;opacity:.7">電波を確認して、読み込み直してね。' + (window.__loadErr ? '<br><small>' + window.__loadErr.replace(/[<>&]/g, '') + '</small>' : '') + '</p><button class="btn primary" onclick="location.reload()">読み込み直す</button>';
 }, 12000);
 </script>
-<link rel="stylesheet" href="css/style.css?v=mxnyt94s">
+<link rel="stylesheet" href="css/style.css?v=mxooblqn">
 </head>
 <body class="host">
 <header class="topbar">
@@ -142,6 +142,20 @@ setTimeout(() => {
     <p class="hint">オフにすると、スマホには選択肢の記号（▲◆●■）とボタンだけが出て、問題は大画面で見てもらう形になる。</p>
   </div>
   <div class="card">
+    <h2>開催概要（ログイン前のページ）</h2>
+    <label class="chk big"><input type="checkbox" id="infoOn"> ログイン前のスマホに開催概要を出す（ログインは右上のボタン）</label>
+    <label class="field">見出し<input id="infoTitle" maxlength="40" placeholder="6J2 同窓会 開催概要"></label>
+    <label class="field">内容<textarea id="infoText" rows="10" placeholder="日時 | 2027年1月16日（土）18:00〜21:00&#10;Google Map | Google マップを開く | https://www.google.com/maps/..."></textarea></label>
+    <p class="hint">1行に「項目 | 内容 | リンク（任意）」。区切りは | かタブ。区切りのない行は前の項目の続き（改行）になる。リンクを入れると内容がリンクになる。</p>
+    <label class="chk"><input type="checkbox" id="infoList"> 参加者と費用徴収の表も出す（名簿の順）</label>
+    <button class="btn primary" data-act="info-save">保存</button>
+  </div>
+  <div class="card">
+    <h2>費用徴収</h2>
+    <p class="hint">「管理者」の欄をタップでチェック。「本人」の欄は各自がスマホからチェックする（振込画面の写真を付けた人は「写真」で見られる。写真は司会だけが見られる）。</p>
+    <div id="paidList"></div>
+  </div>
+  <div class="card">
     <h2>画面のURL</h2>
     <div id="urls"></div>
   </div>
@@ -158,6 +172,7 @@ setTimeout(() => {
   </div>
 </section>
 
+<dialog id="paidDlg" class="paid-dlg"><p id="paidDlgT"></p><img id="paidDlgImg" alt="振込画面"><form method="dialog"><button class="btn">閉じる</button></form></dialog>
 <dialog id="qDialog">
   <form id="qForm" method="dialog">
     <h2 id="qFormTitle">問題</h2>
@@ -193,7 +208,7 @@ setTimeout(() => {
   </form>
 </dialog>
 
-<script type="module" src="js/host.js?v=mxnyt94s"></script>
+<script type="module" src="js/host.js?v=mxooblqn"></script>
 <div id="scrModal" class="scr-modal" hidden><div class="scr-bar"><b id="scrTitle">大画面</b><button class="btn sm" type="button" id="scrFs">全画面</button><button class="btn sm" type="button" id="scrClose">閉じる</button></div><div class="scr-fit"><iframe id="scrFrame" title="大画面"></iframe></div></div>
 </body>
 </html>

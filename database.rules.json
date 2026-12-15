@@ -18,6 +18,24 @@
       ".read": "auth != null",
       ".write": "auth != null && root.child('admins/' + auth.uid).exists()"
     },
+    "paid": {
+      ".read": "auth != null",
+      ".write": "auth != null && root.child('admins/' + auth.uid).exists()",
+      "$pid": {
+        "s": { ".write": "auth != null && root.child('claims/' + $pid).val() === auth.uid", ".validate": "newData.isBoolean()" },
+        "img": { ".write": "auth != null && root.child('claims/' + $pid).val() === auth.uid", ".validate": "newData.isBoolean()" },
+        "a": { ".validate": "newData.isBoolean()" },
+        "$other": { ".validate": false }
+      }
+    },
+    "paidImg": {
+      ".read": "auth != null && root.child('admins/' + auth.uid).exists()",
+      ".write": "auth != null && root.child('admins/' + auth.uid).exists()",
+      "$pid": {
+        ".write": "auth != null && root.child('claims/' + $pid).val() === auth.uid",
+        ".validate": "newData.isString() && newData.val().beginsWith('data:image/') && newData.val().length < 1400000"
+      }
+    },
     "roster": {
       ".read": "auth != null",
       ".write": "auth != null && root.child('admins/' + auth.uid).exists()",
