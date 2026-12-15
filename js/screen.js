@@ -1,11 +1,11 @@
 // 大画面（プロジェクター用）。読むだけで、何も書き込まない。
-import { initDB } from './db.js?v=mxooblqn';
-import { $, esc, arr, bingoLetter, keepAwake, normalizeAnswer } from './common.js?v=mxooblqn';
-import { SCR_LAYOUTS, scrLayout, SCR_AREAS, SHAPES, TYPE_SHORT, connBanner, minhayaShown, startTicker, view, ranking, rosterList, visibleDrawn, pageURL, choiceHTML, dispName, stateKey, drawTimer, drawEnd, teamScores, TEAM_COLORS, qimgLoader , barAttrs, secAttrs, qTimerSource } from './ui.js?v=mxooblqn';
+import { initDB } from './db.js?v=mxoofsks';
+import { $, esc, arr, bingoLetter, keepAwake, normalizeAnswer } from './common.js?v=mxoofsks';
+import { SCR_LAYOUTS, scrLayout, SCR_AREAS, SHAPES, TYPE_SHORT, connBanner, minhayaShown, startTicker, view, ranking, rosterList, visibleDrawn, pageURL, choiceHTML, dispName, stateKey, drawTimer, drawEnd, teamScores, TEAM_COLORS, qimgLoader , barAttrs, secAttrs, qTimerSource } from './ui.js?v=mxoofsks';
 qTimerSource(() => S.game?.q);
-import { TITLES } from './dfg.js?v=mxooblqn';
-import { cardHTML } from './baba.js?v=mxooblqn';
-import { screenHTML, startWnTicker } from './wnview.js?v=mxooblqn';
+import { TITLES } from './dfg.js?v=mxoofsks';
+import { cardHTML } from './baba.js?v=mxoofsks';
+import { screenHTML, startWnTicker } from './wnview.js?v=mxoofsks';
 
 const S = { roster: undefined, claims: undefined, game: undefined, settings: undefined, scores: undefined, bingo: undefined };
 const stage = $('#stage');
@@ -74,7 +74,7 @@ window.__tone = (...a) => tone(...a);
 
 function render() {
   if (Object.values(S).some((v) => v === undefined)) return;
-  document.title = `大画面 | ${S.settings?.title || '同窓会ゲーム'}`;
+  document.title = `大画面 | ${S.settings?.title || '同窓会'}`;
   const g = S.game || {};
   const ps = panelsOf(g);
   stage.dataset.state = ps.length === 1 && ps[0] === (g.mode || 'lobby') ? stateKey(g) : `show:${ps.join('+')}`;
