@@ -1,11 +1,11 @@
 // 参加者画面（スマホ）。answers / buzz に書くだけで、判定は司会画面が行う。
-import { initDB } from './db.js?v=mxoofsks';
-import { $, esc, arr, loginKey, normPass, bingoCard, bingoStatus, bingoLetter, keepAwake } from './common.js?v=mxoofsks';
-import { SHAPES, TYPE_SHORT, connBanner, toast, minhayaShown, startTicker, view, ranking, rosterList, visibleDrawn, choiceHTML, dispName, stateKey, phoneMode, drawTimer, drawEnd, teamScores, teamName, TEAM_COLORS, shrinkImage, qimgLoader , infoHTML, barAttrs, secAttrs, qTimerSource } from './ui.js?v=mxoofsks';
+import { initDB } from './db.js?v=mxooiyz5';
+import { $, esc, arr, loginKey, normPass, bingoCard, bingoStatus, bingoLetter, keepAwake } from './common.js?v=mxooiyz5';
+import { SHAPES, TYPE_SHORT, connBanner, toast, minhayaShown, startTicker, view, ranking, rosterList, visibleDrawn, choiceHTML, dispName, stateKey, phoneMode, drawTimer, drawEnd, teamScores, teamName, TEAM_COLORS, shrinkImage, qimgLoader , infoHTML, barAttrs, secAttrs, qTimerSource } from './ui.js?v=mxooiyz5';
 qTimerSource(() => S.game?.q);
-import { cardHTML, SUITS, rankLabel } from './baba.js?v=mxoofsks';
-import { check, canPlay, TITLES } from './dfg.js?v=mxoofsks';
-import { phoneHTML, startWnTicker } from './wnview.js?v=mxoofsks';
+import { cardHTML, SUITS, rankLabel } from './baba.js?v=mxooiyz5';
+import { check, canPlay, TITLES } from './dfg.js?v=mxooiyz5';
+import { phoneHTML, startWnTicker } from './wnview.js?v=mxooiyz5';
 
 const S = { roster: undefined, claims: undefined, game: undefined, settings: undefined, scores: undefined, bingo: undefined };
 const main = $('#main');
@@ -123,7 +123,7 @@ function render() {
   return show(`lobby:${pid}:${nameOf(pid)}:${photoSig(pid)}:${inf ? JSON.stringify(inf) + paidSig() : ''}`, () => `<div class="card center hello">
     <p class="big">${esc(nameOf(pid))} さん</p><p>ようこそ。<br>始まるまで少し待っててね。</p>
     <p class="hint">この画面を開いたままにしておいてね。</p>
-    <button class="btn ghost sm" data-act="logout">${esc(S.roster[pid].name)} さんじゃない？ ログアウト</button></div>${inf && inf.list !== false ? payHTML(pid) : ''}${photoCard(pid)}${inf ? `<details class="card info-d"${infoOpen ? ' open' : ''}><summary>${esc(inf.title || '開催概要')}</summary>${infoHTML({ ...inf, title: '' }, S.roster, PAID, { me: pid })}</details>` : ''}`);
+    <button class="btn ghost sm" data-act="logout">${esc(S.roster[pid].name)} さんじゃない？ ログアウト</button></div>${inf && inf.list !== false ? payHTML(pid) : ''}${photoCard(pid)}${inf ? `<details class="card info-d"${infoOpen ? ' open' : ''}><summary>${esc(inf.title || '開催概要')}</summary>${infoHTML({ ...inf, title: '' }, S.roster, PAID, { me: pid, edit: 's' })}</details>` : ''}`);
 }
 
 // ---------- 会費の振込（本人確認用。写真は paidImg/{pid}、司会だけが見られる） ----------
@@ -139,7 +139,7 @@ function payHTML(pid) {
       : `<p class="hint">振り込んだら、振込画面のスクショを添えてチェックしてね。写真は司会だけが見られます。</p>${file('振込画面の写真を添えてチェック', 'btn primary big')}<button class="btn ghost" data-act="pay-check">写真なしでチェックだけ</button>`}</section>`;
 }
 async function payUpload(pid, f) {
-  payBusy = '送信中…'; render();
+  payBusy = '送信中…'; render(); toast('送信中…');
   try {
     const d = await shrinkImage(f, 1600, 0.85, 900000);
     await db.update('', { [`paidImg/${pid}`]: d, [`paid/${pid}/s`]: true, [`paid/${pid}/img`]: true });
@@ -147,6 +147,26 @@ async function payUpload(pid, f) {
   } catch (e) { toast(`送れませんでした ${e?.message || ''}`); }
   payBusy = ''; render();
 }
+
+// 表の「本人」の欄をタップ（ログインなしでも）→ 写真を添えてチェック／写真なしでチェック／外す
+const payDlg = $('#payDlg'); let payDlgPid = null;
+function openPayDlg(pid) {
+  if (PEEK || !S.roster?.[pid]) return;
+  payDlgPid = pid; const p = PAID?.[pid] || {}; const r = S.roster[pid];
+  payDlg.innerHTML = `<h2>${esc(r.no ?? '')}番 ${esc(r.name)} さん</h2><p class="muted">会費の本人確認${p.s ? `：チェック済み${p.img ? '（写真あり）' : ''}` : ''}</p>
+    <label class="btn primary big filebtn">${p.s ? (p.img ? '写真を差し替える' : '振込画面の写真を添付する') : '振込画面の写真を添えてチェック'}<input type="file" accept="image/*" data-pay-file hidden></label>
+    ${p.s ? '<button class="btn" data-pd="off">チェックを外す</button>' : '<button class="btn" data-pd="on">写真なしでチェックだけ</button>'}
+    <p class="hint">写真は司会だけが見られます。</p><button class="btn ghost" data-pd="close">閉じる</button>`;
+  payDlg.showModal();
+}
+payDlg.addEventListener('click', async (e) => {
+  if (e.target === payDlg) return payDlg.close();
+  const b = e.target.closest('[data-pd]'); if (!b) return; const pid = payDlgPid;
+  if (b.dataset.pd === 'close') return payDlg.close();
+  if (b.dataset.pd === 'on') { await db.update(`paid/${pid}`, { s: true }).then(() => toast('チェックしました')).catch(() => toast('保存できませんでした')); return payDlg.close(); }
+  if (b.dataset.pd === 'off') { if (!confirm('本人確認のチェックを外しますか？（添付した写真も消えます）')) return; await db.update('', { [`paid/${pid}/s`]: null, [`paid/${pid}/img`]: null, [`paidImg/${pid}`]: null }).catch(() => toast('保存できませんでした')); return payDlg.close(); }
+});
+payDlg.addEventListener('change', (e) => { const f = e.target.files?.[0]; if (f && payDlgPid) { payDlg.close(); payUpload(payDlgPid, f); } });
 
 // ---------- 懐かしの写真（送るだけ。見るのは大画面） ----------
 const PHOTO_MAX = 10;
@@ -296,7 +316,7 @@ let loginOpen = false;
 function renderLogin() {
   const inf = infoOn();
   const lb = $('#loginBtn'); lb.hidden = !inf || PEEK; lb.textContent = loginOpen ? '戻る' : 'ログイン';
-  if (inf && !loginOpen) return show(`info:${JSON.stringify(inf)}:${paidSig()}:${JSON.stringify(S.roster)}`, () => infoHTML(inf, S.roster, PAID, { compact: true }));
+  if (inf && !loginOpen) return show(`info:${JSON.stringify(inf)}:${paidSig()}:${JSON.stringify(S.roster)}`, () => infoHTML(inf, S.roster, PAID, { compact: true, edit: 's' }));
   show(`login:${Object.keys(S.roster || {}).length > 0}`, () => `<form class="card login" data-form="login">
     <h2>ログイン</h2>
     <label class="field">ID（06＋出席番号）<input name="id" autocomplete="username" inputmode="numeric" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="例: 0603（3番の人）" required></label>
@@ -770,6 +790,7 @@ if (PEEK) for (const t of ['click', 'submit', 'change']) document.addEventListen
 main.addEventListener('click', async (e) => {
   const b = e.target.closest('[data-act]'); if (!b || b.disabled) return;
   const d = b.dataset; const pid = myPid();
+  if (d.act === 'pay-tap') return openPayDlg(d.pid);
   if (d.act === 'pay-check' && pid && !PEEK) { await db.update(`paid/${pid}`, { s: true }).then(() => toast('チェックしました')).catch(() => toast('保存できませんでした')); return; }
   if (d.act === 'pay-uncheck' && pid && !PEEK) { if (!confirm('本人確認のチェックを外しますか？（添付した写真も消えます）')) return; await db.update('', { [`paid/${pid}/s`]: null, [`paid/${pid}/img`]: null, [`paidImg/${pid}`]: null }).catch(() => toast('保存できませんでした')); return; }
   if (d.act === 'nick-skip') { if (pid) localStorage.setItem(`nickAsked:${pid}`, '1'); menu = false; render(); }

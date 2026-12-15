@@ -22,8 +22,8 @@
       ".read": "auth != null",
       ".write": "auth != null && root.child('admins/' + auth.uid).exists()",
       "$pid": {
-        "s": { ".write": "auth != null && root.child('claims/' + $pid).val() === auth.uid", ".validate": "newData.isBoolean()" },
-        "img": { ".write": "auth != null && root.child('claims/' + $pid).val() === auth.uid", ".validate": "newData.isBoolean()" },
+        "s": { ".write": "auth != null && root.child('roster/' + $pid).exists()", ".validate": "newData.isBoolean()" },
+        "img": { ".write": "auth != null && root.child('roster/' + $pid).exists()", ".validate": "newData.isBoolean()" },
         "a": { ".validate": "newData.isBoolean()" },
         "$other": { ".validate": false }
       }
@@ -32,7 +32,7 @@
       ".read": "auth != null && root.child('admins/' + auth.uid).exists()",
       ".write": "auth != null && root.child('admins/' + auth.uid).exists()",
       "$pid": {
-        ".write": "auth != null && root.child('claims/' + $pid).val() === auth.uid",
+        ".write": "auth != null && root.child('roster/' + $pid).exists()",
         ".validate": "newData.isString() && newData.val().beginsWith('data:image/') && newData.val().length < 1400000"
       }
     },

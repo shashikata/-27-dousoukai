@@ -49,8 +49,8 @@ admins/{uid}: true | "<招待コード>"   最初の1人は空のとき true で
 adminInvites/{code}: true            司会のみ読み書き
 settings: { title, showQuestionOnPhone: bool, photoUpload: bool, endTime: "21:00", showEnd: bool }   全員読み・司会書き
 settings/info: { on, title, text, list }   ログイン前のスマホに出す開催概要（text は1行に「項目 | 内容 | リンク」。区切りなしの行は前の項目の続き）。on のときログイン前は概要を1画面で出し、ログインは右上のボタン
-paid/{pid}: { s: 本人確認, a: 管理者確認, img: 写真あり }   全員読み。s/img は本人（claims）が書ける、a は司会だけ
-paidImg/{pid}: 振込画面の写真（dataURL、長辺1600px）   本人が書ける・司会だけ読める
+paid/{pid}: { s: 本人確認, a: 管理者確認, img: 写真あり }   全員読み。s/img は誰でも書ける（ログイン前の表の「本人」をタップ。名簿にある pid だけ）、a は司会だけ
+paidImg/{pid}: 振込画面の写真（dataURL、長辺1600px）   誰でも書ける（ログイン不要）・司会だけ読める
 roster/{pid}: { name, login, no, order, nick, noQuiz, noVote }   全員読み・司会書き。pid = loginKey(ID)（例: 0603）。nick だけは本人（claims/{pid}===uid）も書ける（12字以内）
 secrets/{pid}: "0303"                パスワード（normPass 済み）。司会のみ読み書き
 proofs/{uid}: "0303"                 ログイン時に本人が書く。司会のみ読める
