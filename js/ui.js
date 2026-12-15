@@ -1,5 +1,5 @@
 // 3画面で共通の表示まわり
-import { esc, arr } from './common.js?v=mxoofsks';
+import { esc, arr } from './common.js?v=mxooiyz5';
 
 // その人のスマホに出す画面。司会が「始める」で配信した画面（game/assign/{pid}）。phoneFollow なら司会のモードに合わせる
 export function phoneMode(game, pid) {
@@ -257,7 +257,7 @@ export function parseInfo(text) {
   return rows;
 }
 const safeURL = (u) => (/^https?:\/\//.test(u) ? u : '');
-// paid/{pid}: { s: 本人, a: 管理者, img: 写真あり }。edit: 'a'（司会が管理者の欄を押せる）| ''（見るだけ）
+// paid/{pid}: { s: 本人, a: 管理者, img: 写真あり }。edit: 'a'（司会が管理者の欄を押せる）| 's'（本人の欄を誰でも押せる。ログインなしでOK）| ''（見るだけ）
 // compact: ログイン前の1画面表示（文字小さめ・参加者は2列に分ける）
 export function infoHTML(info, roster, paid, { edit = '', me = null, compact = false, photo = false } = {}) {
   if (!info) return '';
@@ -268,6 +268,7 @@ export function infoHTML(info, roster, paid, { edit = '', me = null, compact = f
   const ppl = info.list !== false ? rosterList(roster) : [];
   const box = (pid, k) => {
     const on = !!paid?.[pid]?.[k];
+    if (edit === 's' && k === 's') return `<button class="pchk${on ? ' on' : ''}" data-act="pay-tap" data-pid="${esc(pid)}" aria-pressed="${on}" aria-label="本人の確認"></button>`;
     return edit === 'a' && k === 'a' ? `<button class="pchk${on ? ' on' : ''}" data-act="paid" data-pid="${esc(pid)}" aria-pressed="${on}" aria-label="管理者の確認"></button>`
       : `<span class="pchk${on ? ' on' : ''}" aria-label="${on ? '済み' : 'まだ'}"></span>`;
   };
