@@ -1,12 +1,12 @@
 // 司会画面。判定・集計・得点計算はすべてここで行う。
-import { initDB } from './db.js?v=mxooiyz5';
-import { parse, check, has8, sortHand, TITLES } from './dfg.js?v=mxooiyz5';
-import { SAMPLE_QS } from './samples.js?v=mxooiyz5';
-import { initMemo } from './memo.js?v=mxooiyz5';
-import { initWN } from './wnhost.js?v=mxooiyz5';
-import { cardHTML, deck, deckCount, shuffle, dropPairs, splitTables, seatOrder, nextActive, isJoker, rankOf } from './baba.js?v=mxooiyz5';
-import { $, esc, arr, QTYPES, loginKey, normPass, idOf, passOf, pad2, normalizeAnswer, isCorrectText, speedScore, bingoCard, bingoStatus, bingoLetter, keepAwake } from './common.js?v=mxooiyz5';
-import { SCR_LAYOUTS, scrLayout, SCR_AREAS, SHAPES, TYPE_SHORT, connBanner, toast, minhayaShown, startTicker, pageURL, withParams, rosterList, ranking, choiceHTML, dispName as pubDispName, stateKey, phoneMode, fuwa, SCREEN_NAMES, drawTimer, drawEnd, teamScores, teamName, TEAM_COLORS, shrinkImage, qimgLoader , infoHTML, barAttrs, secAttrs, qTimerSource } from './ui.js?v=mxooiyz5';
+import { initDB } from './db.js?v=mxttilu4';
+import { parse, check, has8, sortHand, TITLES } from './dfg.js?v=mxttilu4';
+import { SAMPLE_QS } from './samples.js?v=mxttilu4';
+import { initMemo } from './memo.js?v=mxttilu4';
+import { initWN } from './wnhost.js?v=mxttilu4';
+import { cardHTML, deck, deckCount, shuffle, dropPairs, splitTables, seatOrder, nextActive, isJoker, rankOf } from './baba.js?v=mxttilu4';
+import { $, esc, arr, QTYPES, loginKey, normPass, idOf, passOf, pad2, normalizeAnswer, isCorrectText, speedScore, bingoCard, bingoStatus, bingoLetter, keepAwake } from './common.js?v=mxttilu4';
+import { SCR_LAYOUTS, scrLayout, SCR_AREAS, SHAPES, TYPE_SHORT, connBanner, toast, minhayaShown, startTicker, pageURL, withParams, rosterList, ranking, choiceHTML, dispName as pubDispName, stateKey, phoneMode, fuwa, SCREEN_NAMES, drawTimer, drawEnd, teamScores, teamName, TEAM_COLORS, shrinkImage, qimgLoader , infoHTML, barAttrs, secAttrs, qTimerSource } from './ui.js?v=mxttilu4';
 qTimerSource(() => S.game?.q);
 
 const S = { admins: undefined, settings: null, roster: null, claims: null, qbank: null, game: null, scores: null, bingo: null, invites: null, secrets: null, results: null, answers: {}, buzz: {} };
@@ -1725,7 +1725,7 @@ async function deliver(to, pids = [...dsel]) {
 }
 
 // ---- 大画面：出すものを司会が選ぶ（モードには連動しない）。2〜4個は分割 ----
-const PANEL_NAMES = { lobby: 'ロビー（QR）', quiz: 'クイズ', bingo: 'ビンゴ', photos: '写真', vote: '投票', ranking: 'ランキング', baba: 'ババ抜き', dfg: '大富豪', word: 'ワード人狼', num: '数字ならべ' };
+const PANEL_NAMES = { lobby: 'ロビー（QR）', quiz: 'クイズ', bingo: 'ビンゴ', photos: '写真', vote: '投票', ranking: 'ランキング', baba: 'ババ抜き', dfg: '大富豪', word: 'ワード人狼', num: '数字ならべ', mirror: 'iPhone画面' };
 const scrShow = () => { const L = arr(S.game?.screen?.show).filter((x) => PANEL_NAMES[x]); return L.length ? L : ['lobby']; };
 function screenPanel() {
   const g = S.game || {}; const sc = g.screen || {}; const follow = !!sc.follow;
@@ -1736,6 +1736,7 @@ function screenPanel() {
   return `${miss}<p class="muted">大画面に出すもの（タップした順に並ぶ・4つまで）</p>
     <div class="seg">${Object.entries(PANEL_NAMES).map(([k, l]) => { const i = L.indexOf(k); return `<button class="btn sm ${i >= 0 ? 'on' : ''}" data-act="scr-toggle" data-p="${k}" ${follow ? 'disabled' : ''}>${i >= 0 && L.length > 1 ? `${i + 1}. ` : ''}${l}</button>`; }).join('')}</div>
     ${scrLayoutTools(L.length, sc, follow)}<div class="scr-map" style="${scrLayout(L.length, sc.layout?.[L.length], sc.ratio?.[L.length]).style}">${L.map((k, i) => `<span class="c${i} ${L.length > 1 && !follow ? 'dragc' : ''}" data-pid="${i}" data-drop-scr="${i}" style="grid-area:${SCR_AREAS[i]}">${PANEL_NAMES[k]}</span>`).join('')}</div>
+    ${L.includes('mirror') ? '<p class="hint">iPhone画面：iPhoneの「画面ミラーリング」で大画面のPC（AirPlay の受信アプリ）に映して、大画面のPCで「映す窓を選ぶ」→ 受信アプリの窓を選ぶ。受信アプリの窓は最小化せんといてな。</p>' : ''}
     <label class="chk"><input type="checkbox" id="scrFollow" ${follow ? 'checked' : ''}> 司会のモードに合わせて自動で切り替える</label>
     <p class="muted">大画面に出していない別進行のババ抜き・大富豪の小さい表示</p><div class="seg">${ps.map(([k, l]) => `<button class="btn sm ${pos === k ? 'on' : ''}" data-act="scr-pos" data-p="${k}">${l}</button>`).join('')}</div>
     <p class="hint">分け方と大きさは上で自由に変えられる。図の中の名前をドラッグすると場所を入れ替えられる。モードを切り替えても大画面はそのまま（スマホだけ切り替わる）。</p>`;

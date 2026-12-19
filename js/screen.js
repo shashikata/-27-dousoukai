@@ -1,11 +1,11 @@
 // 大画面（プロジェクター用）。読むだけで、何も書き込まない。
-import { initDB } from './db.js?v=mxooiyz5';
-import { $, esc, arr, bingoLetter, keepAwake, normalizeAnswer } from './common.js?v=mxooiyz5';
-import { SCR_LAYOUTS, scrLayout, SCR_AREAS, SHAPES, TYPE_SHORT, connBanner, minhayaShown, startTicker, view, ranking, rosterList, visibleDrawn, pageURL, choiceHTML, dispName, stateKey, drawTimer, drawEnd, teamScores, TEAM_COLORS, qimgLoader , barAttrs, secAttrs, qTimerSource } from './ui.js?v=mxooiyz5';
+import { initDB } from './db.js?v=mxttilu4';
+import { $, esc, arr, bingoLetter, keepAwake, normalizeAnswer } from './common.js?v=mxttilu4';
+import { SCR_LAYOUTS, scrLayout, SCR_AREAS, SHAPES, TYPE_SHORT, connBanner, minhayaShown, startTicker, view, ranking, rosterList, visibleDrawn, pageURL, choiceHTML, dispName, stateKey, drawTimer, drawEnd, teamScores, TEAM_COLORS, qimgLoader , barAttrs, secAttrs, qTimerSource } from './ui.js?v=mxttilu4';
 qTimerSource(() => S.game?.q);
-import { TITLES } from './dfg.js?v=mxooiyz5';
-import { cardHTML } from './baba.js?v=mxooiyz5';
-import { screenHTML, startWnTicker } from './wnview.js?v=mxooiyz5';
+import { TITLES } from './dfg.js?v=mxttilu4';
+import { cardHTML } from './baba.js?v=mxttilu4';
+import { screenHTML, startWnTicker } from './wnview.js?v=mxttilu4';
 
 const S = { roster: undefined, claims: undefined, game: undefined, settings: undefined, scores: undefined, bingo: undefined };
 const stage = $('#stage');
@@ -60,7 +60,7 @@ const QS = new URLSearchParams(location.search);
 const CHILD = QS.get('panel'); // 分割の1マス（iframe）として開かれた
 const SOLO = QS.get('solo') === '1' || !!CHILD;
 const FOLLOW = QS.get('follow') === '1'; // テスト用：モードに合わせる
-export const PANELS = ['lobby', 'quiz', 'bingo', 'photos', 'vote', 'ranking', 'baba', 'dfg', 'word', 'num'];
+export const PANELS = ['lobby', 'quiz', 'bingo', 'photos', 'vote', 'ranking', 'baba', 'dfg', 'word', 'num', 'mirror'];
 function panelsOf(g) {
   if (CHILD) return [CHILD];
   if (FOLLOW || g.screen?.follow) return [g.mode || 'lobby'];
@@ -97,8 +97,48 @@ function render() {
   if (p === 'ranking') return renderRanking(g);
   if (p === 'photos') return renderPhotos(g.photo);
   if (p === 'word' || p === 'num') return renderWN(p, p === 'word' ? g.ww : g.nm);
+  if (p === 'mirror') return renderMirror();
   return renderLobby();
 }
+
+// ---- iPhoneの画面：AirPlay の受信アプリに映った窓を、このPCのブラウザの画面共有で取り込む。
+// 取り込みは一番外の大画面（分割の親）が持つので、分け方を変えても切れない。司会のプレビューでは選べない。
+const PREVIEW = !CHILD && window.top !== window;
+let mirStream = null;
+if (!CHILD) {
+  const changed = () => { render(); document.querySelectorAll('#stage iframe').forEach((f) => { try { f.contentWindow.__mirrorChanged?.(); } catch { /* 読み込み中 */ } }); };
+  window.__mirror = {
+    get: () => mirStream,
+    async pick() {
+      if (PREVIEW) return;
+      try {
+        const s = await navigator.mediaDevices.getDisplayMedia({ video: { displaySurface: 'window', frameRate: 30 }, audio: false, selfBrowserSurface: 'exclude', preferCurrentTab: false });
+        mirStream?.getTracks().forEach((t) => t.stop());
+        mirStream = s;
+        s.getVideoTracks()[0]?.addEventListener('ended', () => { if (mirStream === s) { mirStream = null; changed(); } });
+      } catch (e) { mirErr = e?.name === 'NotAllowedError' ? '' : String(e?.message || e); }
+      changed();
+    },
+    stop() { mirStream?.getTracks().forEach((t) => t.stop()); mirStream = null; changed(); },
+  };
+} else window.__mirrorChanged = () => render();
+let mirErr = '';
+const mirAPI = () => { try { return (CHILD ? window.parent : window).__mirror; } catch { return null; } };
+function renderMirror() {
+  const M = mirAPI(); const s = M?.get?.() || null;
+  const can = !!M && !PREVIEW && !!navigator.mediaDevices?.getDisplayMedia;
+  show(`mirror:${s ? s.id : 'off'}:${can}:${mirErr}`, () => s
+    ? '<div class="s-mirror"><video autoplay muted playsinline></video><button class="mir-stop" data-mir="stop" type="button">映すのをやめる</button></div>'
+    : `<div class="s-center s-mirwait"><p class="s-big">iPhoneの画面</p>${can
+      ? '<button class="btn primary mir-pick" data-mir="pick" type="button">映す窓を選ぶ</button><p class="s-sub">AirPlay の受信アプリの窓を選んでね</p>'
+      : '<p class="s-sub">大画面のPCで「映す窓を選ぶ」を押してね</p>'}${mirErr ? `<p class="s-sub">${esc(mirErr)}</p>` : ''}</div>`);
+  if (s) { const v = stage.querySelector('.s-mirror video'); if (v && v.srcObject !== s) { v.srcObject = s; v.play?.().catch(() => {}); } }
+}
+stage.addEventListener('click', (e) => {
+  const b = e.target.closest('[data-mir]'); if (!b) return;
+  const M = mirAPI(); if (!M) return;
+  if (b.dataset.mir === 'pick') { mirErr = ''; M.pick(); } else M.stop();
+});
 
 // ---- ワード人狼・数字ならべ（お題・数字などの秘密は出さない）
 function renderWN(k, w) {

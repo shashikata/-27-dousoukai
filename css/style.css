@@ -1381,3 +1381,10 @@ button.pchk { width: 1.6em; height: 1.6em; cursor: pointer; }
 .pay-dlg { width: min(92vw, 380px); }
 .pay-dlg h2 { margin: 0 0 .2em; font-size: 1.15rem; }
 .pay-dlg .btn { width: 100%; margin-top: 8px; }
+
+/* ---- 大画面：iPhoneの画面（AirPlay の受信アプリの窓を取り込む） ---- */
+.s-mirror { position: absolute; inset: 0; background: #000; }
+.s-mirror video { width: 100%; height: 100%; object-fit: contain; display: block; }
+.mir-stop { position: absolute; right: 1.2vw; top: 1.2vh; font: inherit; font-size: max(12px, .9vw); padding: .4em .9em; border-radius: 999px; border: 1px solid rgba(255,255,255,.2); background: rgba(30,30,34,.7); color: #fff; opacity: 0; transition: opacity .2s; cursor: pointer; }
+.s-mirror:hover .mir-stop { opacity: 1; }
+.s-mirwait .mir-pick { font-size: max(16px, 1.6vw); margin: 1em 0 .4em; }
