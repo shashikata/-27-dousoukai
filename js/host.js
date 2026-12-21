@@ -1,12 +1,12 @@
 // 司会画面。判定・集計・得点計算はすべてここで行う。
-import { initDB } from './db.js?v=mxttilu4';
-import { parse, check, has8, sortHand, TITLES } from './dfg.js?v=mxttilu4';
-import { SAMPLE_QS } from './samples.js?v=mxttilu4';
-import { initMemo } from './memo.js?v=mxttilu4';
-import { initWN } from './wnhost.js?v=mxttilu4';
-import { cardHTML, deck, deckCount, shuffle, dropPairs, splitTables, seatOrder, nextActive, isJoker, rankOf } from './baba.js?v=mxttilu4';
-import { $, esc, arr, QTYPES, loginKey, normPass, idOf, passOf, pad2, normalizeAnswer, isCorrectText, speedScore, bingoCard, bingoStatus, bingoLetter, keepAwake } from './common.js?v=mxttilu4';
-import { SCR_LAYOUTS, scrLayout, SCR_AREAS, SHAPES, TYPE_SHORT, connBanner, toast, minhayaShown, startTicker, pageURL, withParams, rosterList, ranking, choiceHTML, dispName as pubDispName, stateKey, phoneMode, fuwa, SCREEN_NAMES, drawTimer, drawEnd, teamScores, teamName, TEAM_COLORS, shrinkImage, qimgLoader , infoHTML, barAttrs, secAttrs, qTimerSource } from './ui.js?v=mxttilu4';
+import { initDB } from './db.js?v=mxx25e5k';
+import { parse, check, has8, sortHand, TITLES } from './dfg.js?v=mxx25e5k';
+import { SAMPLE_QS } from './samples.js?v=mxx25e5k';
+import { initMemo } from './memo.js?v=mxx25e5k';
+import { initWN } from './wnhost.js?v=mxx25e5k';
+import { cardHTML, deck, deckCount, shuffle, dropPairs, splitTables, seatOrder, nextActive, isJoker, rankOf } from './baba.js?v=mxx25e5k';
+import { $, esc, arr, QTYPES, loginKey, normPass, idOf, passOf, pad2, normalizeAnswer, isCorrectText, speedScore, bingoCard, bingoStatus, bingoLetter, keepAwake } from './common.js?v=mxx25e5k';
+import { SCR_LAYOUTS, scrLayout, SCR_AREAS, SHAPES, TYPE_SHORT, connBanner, toast, minhayaShown, startTicker, pageURL, withParams, rosterList, ranking, choiceHTML, dispName as pubDispName, stateKey, phoneMode, fuwa, SCREEN_NAMES, drawTimer, drawEnd, teamScores, teamName, TEAM_COLORS, shrinkImage, qimgLoader , infoHTML, barAttrs, secAttrs, qTimerSource } from './ui.js?v=mxx25e5k';
 qTimerSource(() => S.game?.q);
 
 const S = { admins: undefined, settings: null, roster: null, claims: null, qbank: null, game: null, scores: null, bingo: null, invites: null, secrets: null, results: null, answers: {}, buzz: {} };
@@ -188,11 +188,14 @@ const MODES = [['lobby', 'ロビー'], ['quiz', 'クイズ'], ['bingo', 'ビン�
 function renderModebar() {
   const m = S.game?.mode || 'lobby';
   $('#modebar').innerHTML = MODES.map(([k, l]) => `<button class="${m === k ? 'on' : ''}" data-act="mode" data-mode="${k}">${l}</button>`).join('');
-  const h2 = `<span class="mb2-h">もう1つ</span>${[['', 'なし'], ...MODES.filter(([k]) => k !== 'lobby')].map(([k, l]) => `<button class="${mode2 === k ? 'on' : ''}" data-act="mode2" data-mode="${k}" ${k && k === m ? 'disabled' : ''}>${l}</button>`).join('')}`;
+  const open2 = !!mode2 || mb2Open;
+  const h2 = open2 ? `<span class="mb2-h">もう1つ同時に進める（この端末だけ）</span>${[['', 'なし'], ...MODES.filter(([k]) => k !== 'lobby')].map(([k, l]) => `<button class="${mode2 === k ? 'on' : ''}" data-act="mode2" data-mode="${k}" ${k && k === m ? 'disabled' : ''}>${l}</button>`).join('')}`
+    : '<button class="mb2-open" data-act="mode2-open">＋ もう1つ同時に進める（クイズとビンゴなど）</button>';
+  $('#modebar2').classList.toggle('closed', !open2);
   if ($('#modebar2').dataset.h !== h2) { $('#modebar2').dataset.h = h2; $('#modebar2').innerHTML = h2; }
 }
 // 下の2つ目の進行パネル（この端末だけの表示。2種類のゲームを同時に回す用）
-let mode2 = localStorage.getItem('hostMode2') || '';
+let mode2 = localStorage.getItem('hostMode2') || ''; let mb2Open = false;
 function panelHTML(m) {
   if (m === 'quiz') return quizPanel();
   if (m === 'bingo') return bingoPanel();
@@ -517,17 +520,15 @@ function quizPanel() {
   const answered = Object.keys(S.answers).length; const nClaim = quizPids().length;
   switch (g.phase) {
     case 'ready':
-      if (g.type === 'relay') body = relayPicker(g, q) + `<button class="btn primary big" data-act="q-open" ${arr(g.order).length ? '' : 'disabled'}>出題する（タイマー開始）</button>`;
-      else if (g.type === 'hint') body = hintPicker(g) + `<button class="btn primary big" data-act="q-open" ${Object.keys(g.guessers || {}).length ? '' : 'disabled'}>出題する（お題を配る）</button>`;
-      else body = `<button class="btn primary big" data-act="q-open">出題する</button>`;
+      if (g.type === 'relay') body = relayPicker(g, q);
+      else if (g.type === 'hint') body = hintPicker(g);
       break;
     case 'open':
       if (['choice', 'majority', 'free'].includes(g.type)) {
         body = `<div class="timer"><div class="bar"><i ${barAttrs(g)}></i></div><span class="sec"><b ${secAttrs(g)}></b>秒</span></div>
           <p class="big-num">回答 <b>${answered}</b> / ${nClaim}人</p>
           ${g.type !== 'free' ? choiceTally(g) : ''}
-          <div class="row gap"><button class="btn" data-act="q-pause">${g.tPause != null ? 'タイマーを再開' : 'タイマーを止める'}</button></div>
-          <button class="btn warn big" data-act="q-close">締め切る</button>`;
+          <div class="row gap"><button class="btn" data-act="q-pause">${g.tPause != null ? 'タイマーを再開' : 'タイマーを止める'}</button></div>`;
       } else if (g.type === 'buzzer') body = buzzerPanel(g, q);
       else if (g.type === 'minhaya') body = minhayaPanel(g, q);
       else if (g.type === 'points') body = pointsPanel(g, q);
@@ -535,7 +536,7 @@ function quizPanel() {
       else if (g.type === 'hint') body = hintPanel(g, q);
       break;
     case 'closed':
-      body = `<p>締め切りました（回答 ${answered}人）</p>${choiceTally(g)}<button class="btn primary big" data-act="q-reveal">正解を発表</button>`;
+      body = `<p>締め切りました（回答 ${answered}人）</p>${choiceTally(g)}`;
       break;
     case 'judging':
       body = judgingPanel(g, q);
@@ -545,12 +546,14 @@ function quizPanel() {
       break;
   }
   const step = nextStep(g, qs);
-  const nav = `<div class="navbar">
+  const stepBtn = step ? `<button class="btn ${step.warn ? 'warn' : 'primary'} big stepbtn" data-act="step" title="→キー / スペース">${step.label}</button>`
+    : g.phase === 'ready' ? '<button class="btn primary big stepbtn" disabled>出題する（先に上で選んでね）</button>' : '';
+  const nav = `${stepBtn}
+    <div class="navbar">
       <button class="btn sm" data-act="q-prepare" data-i="${g.index - 1}" ${g.index > 0 ? '' : 'disabled'} title="←キー">‹ 前の問題</button>
       <span class="navpos">第${g.index + 1}問 / ${qs.length}</span>
       <button class="btn sm" data-act="${g.index + 1 < qs.length ? 'q-prepare' : 'mode'}" data-i="${g.index + 1}" data-mode="ranking">${g.index + 1 < qs.length ? '次の問題 ›' : 'ランキング ›'}</button>
     </div>
-    ${step ? `<button class="btn primary big stepbtn" data-act="step" title="→キー / スペース">${step.label}</button>` : ''}
     <div class="row wrap gap">
       ${['open', 'closed', 'judging'].includes(g.phase) ? '<button class="btn sm ghost" data-act="q-skip">打ち切って正解発表</button>' : ''}
       ${g.phase !== 'ready' ? `<button class="btn sm ghost" data-act="q-redo">${g.phase === 'reveal' ? '得点を取り消して出し直す' : 'この問題を最初から'}</button>` : ''}
@@ -563,10 +566,10 @@ function nextStep(g, qs) {
   const last = g.index + 1 >= qs.length;
   const toNext = last ? { label: 'ランキングを出す', run: () => setMode('ranking') } : { label: `次の問題へ（第${g.index + 2}問）`, run: () => prepareQ(g.index + 1) };
   switch (g.phase) {
-    case 'ready': return (g.type === 'relay' && !arr(g.order).length) || (g.type === 'hint' && !Object.keys(g.guessers || {}).length) ? null : { label: '出題する', run: openQ };
+    case 'ready': return (g.type === 'relay' && !arr(g.order).length) || (g.type === 'hint' && !Object.keys(g.guessers || {}).length) ? null : { label: g.type === 'relay' ? '出題する（タイマー開始）' : g.type === 'hint' ? '出題する（お題を配る）' : '出題する', run: openQ };
     case 'open':
-      if (['choice', 'majority', 'free'].includes(g.type)) return { label: '締め切る', run: closeQ };
-      if (g.type === 'points') return { label: '確定して発表', run: () => revealQ() };
+      if (['choice', 'majority', 'free'].includes(g.type)) return { label: '締め切る', run: closeQ, warn: true };
+      if (g.type === 'points') return { label: `確定して発表（${Object.keys(award).length}人）`, run: () => revealQ() };
       return null; // 早押し・みんはや・リレーは上の ○/× で進める
     case 'closed': return { label: '正解を発表', run: () => revealQ() };
     case 'judging': return { label: '結果発表', run: () => revealQ() };
@@ -634,8 +637,7 @@ function pointsPanel(g, q) {
   return `<p class="hint">ゲームの結果に合わせて、点をあげる人をタップ（もう一度で取り消し）。点数は個別に変えられる。</p>
     <div class="award-grid">${people.map((r) => `<div class="aw ${award[r.pid] != null ? 'on' : ''}">
       <button class="nm" data-act="pt-toggle" data-pid="${r.pid}" data-def="${def}">${esc(r.name)}</button>
-      ${award[r.pid] != null ? `<span class="adj"><button data-act="pt-adj" data-pid="${r.pid}" data-d="-10">−</button><b>${award[r.pid]}</b><button data-act="pt-adj" data-pid="${r.pid}" data-d="10">＋</button></span>` : ''}</div>`).join('')}</div>
-    <button class="btn primary big" data-act="q-reveal">確定して発表（${Object.keys(award).length}人）</button>`;
+      ${award[r.pid] != null ? `<span class="adj"><button data-act="pt-adj" data-pid="${r.pid}" data-d="-10">−</button><b>${award[r.pid]}</b><button data-act="pt-adj" data-pid="${r.pid}" data-d="10">＋</button></span>` : ''}</div>`).join('')}</div>`;
 }
 
 // ---- リレー（順番に口頭で答える。○で次の人へ、×は同じ人がもう一度） ----
@@ -745,8 +747,7 @@ function freeGroups() {
 function judgingPanel() {
   const list = freeGroups();
   return `<p class="hint">同じ答え（表記ゆれは吸収済み）ごとにまとめています。タップで ○/× を切り替え。</p>
-    <div class="judge">${list.map((gr) => `<button class="jrow ${gr.ok ? 'ok' : 'ng'}" data-act="judge" data-k="${esc(gr.k)}"><span class="mk">${gr.ok ? '○' : '×'}</span><span class="t">${esc(gr.t)}</span><span class="n">${gr.pids.length}人</span></button>`).join('') || '<p class="muted">回答なし</p>'}</div>
-    <button class="btn primary big" data-act="q-reveal">結果発表</button>`;
+    <div class="judge">${list.map((gr) => `<button class="jrow ${gr.ok ? 'ok' : 'ng'}" data-act="judge" data-k="${esc(gr.k)}"><span class="mk">${gr.ok ? '○' : '×'}</span><span class="t">${esc(gr.t)}</span><span class="n">${gr.pids.length}人</span></button>`).join('') || '<p class="muted">回答なし</p>'}</div>`;
 }
 function revealSummary(g) {
   const r = g.result || {}; const gains = Object.entries(r.gains || {}).sort((a, b) => b[1] - a[1]);
@@ -1343,7 +1344,8 @@ document.addEventListener('click', async (e) => {
   const d = b.dataset;
   switch (d.act) {
     case 'mode': return setMode(d.mode);
-    case 'mode2': { mode2 = d.mode || ''; localStorage.setItem('hostMode2', mode2); if (mode2 === 'bingo' && !S.bingo?.seed) await newBingo(); return renderRun(); }
+    case 'mode2-open': mb2Open = true; return renderRun();
+    case 'mode2': { mode2 = d.mode || ''; if (!mode2) mb2Open = false; localStorage.setItem('hostMode2', mode2); if (mode2 === 'bingo' && !S.bingo?.seed) await newBingo(); return renderRun(); }
     case 'q-prepare': return prepareQ(+d.i);
     case 'q-open': return openQ();
     case 'gain-toggle': return toggleGain(d.pid);
@@ -1735,7 +1737,7 @@ function screenPanel() {
   const miss = !follow && !L.includes(m) ? `<div class="scr-miss"><span>いまのモード「${PANEL_NAMES[m]}」は大画面に出てへん</span><button class="btn sm primary" data-act="scr-only" data-p="${m}">これだけ出す</button><button class="btn sm" data-act="scr-add" data-p="${m}" ${L.length >= 4 ? 'disabled' : ''}>追加して分割</button></div>` : '';
   return `${miss}<p class="muted">大画面に出すもの（タップした順に並ぶ・4つまで）</p>
     <div class="seg">${Object.entries(PANEL_NAMES).map(([k, l]) => { const i = L.indexOf(k); return `<button class="btn sm ${i >= 0 ? 'on' : ''}" data-act="scr-toggle" data-p="${k}" ${follow ? 'disabled' : ''}>${i >= 0 && L.length > 1 ? `${i + 1}. ` : ''}${l}</button>`; }).join('')}</div>
-    ${scrLayoutTools(L.length, sc, follow)}<div class="scr-map" style="${scrLayout(L.length, sc.layout?.[L.length], sc.ratio?.[L.length]).style}">${L.map((k, i) => `<span class="c${i} ${L.length > 1 && !follow ? 'dragc' : ''}" data-pid="${i}" data-drop-scr="${i}" style="grid-area:${SCR_AREAS[i]}">${PANEL_NAMES[k]}</span>`).join('')}</div>
+    ${scrLayoutTools(L.length, sc, follow)}<div class="scr-map" style="${scrLayout(L.length, sc.layout?.[L.length], sc.ratio?.[L.length]).style}">${L.map((k, i) => `<span class="c${i} ${L.length > 1 && !follow ? 'dragc' : ''}" data-pid="${i}" data-drop-scr="${i}" ${L.length > 1 ? `style="grid-area:${SCR_AREAS[i]}"` : ''}>${PANEL_NAMES[k]}</span>`).join('')}</div>
     ${L.includes('mirror') ? '<p class="hint">iPhone画面：iPhoneの「画面ミラーリング」で大画面のPC（AirPlay の受信アプリ）に映して、大画面のPCで「映す窓を選ぶ」→ 受信アプリの窓を選ぶ。受信アプリの窓は最小化せんといてな。</p>' : ''}
     <label class="chk"><input type="checkbox" id="scrFollow" ${follow ? 'checked' : ''}> 司会のモードに合わせて自動で切り替える</label>
     <p class="muted">大画面に出していない別進行のババ抜き・大富豪の小さい表示</p><div class="seg">${ps.map(([k, l]) => `<button class="btn sm ${pos === k ? 'on' : ''}" data-act="scr-pos" data-p="${k}">${l}</button>`).join('')}</div>

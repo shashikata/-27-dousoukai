@@ -1,5 +1,5 @@
 // 3画面で共通の表示まわり
-import { esc, arr } from './common.js?v=mxttilu4';
+import { esc, arr } from './common.js?v=mxx25e5k';
 
 // その人のスマホに出す画面。司会が「始める」で配信した画面（game/assign/{pid}）。phoneFollow なら司会のモードに合わせる
 export function phoneMode(game, pid) {
@@ -164,7 +164,8 @@ export function drawEnd(el, settings, now) {
     const m = Math.ceil(left / 60000); const h = Math.floor(m / 60);
     txt = `${endTime}まで あと${h ? `${h}時間${m % 60}分` : `${m}分`}`;
   }
-  if (el.textContent !== txt) el.textContent = txt;
+  // 狭い画面では「21:00まで」を隠して残りだけ出す（タイトルが切れないように）
+  if (el.textContent !== txt) { const k = txt.indexOf('まで '); if (k > 0) { el.innerHTML = `<span class="endc-t">${txt.slice(0, k + 3)}</span>${txt.slice(k + 3)}`; } else el.textContent = txt; }
   el.classList.toggle('low', left > 0 && left <= 15 * 60000);
   el.hidden = false;
 }

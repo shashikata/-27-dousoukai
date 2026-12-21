@@ -16,7 +16,7 @@ setTimeout(() => {
   el.innerHTML = '<p>つながりません</p><p style="font-size:.6em;opacity:.7">電波を確認して、読み込み直してね。' + (window.__loadErr ? '<br><small>' + window.__loadErr.replace(/[<>&]/g, '') + '</small>' : '') + '</p><button class="btn primary" onclick="location.reload()">読み込み直す</button>';
 }, 12000);
 </script>
-<link rel="stylesheet" href="css/style.css?v=mxttilu4">
+<link rel="stylesheet" href="css/style.css?v=mxx25e5k">
 </head>
 <body class="host">
 <header class="topbar">
@@ -80,7 +80,7 @@ setTimeout(() => {
 
 <section id="tab-qbank" class="tab" hidden>
   <div class="card">
-    <div class="row between"><h2>問題一覧</h2><div class="row gap"><button class="btn" data-act="q-samples">例題を追加</button><button class="btn primary" data-act="q-new">＋ 問題を追加</button></div></div>
+    <div class="row between wrap qb-head"><h2>問題一覧</h2><div class="row gap"><button class="btn" data-act="q-samples">例題を追加</button><button class="btn primary" data-act="q-new">＋ 問題を追加</button></div></div>
     <div id="qList"></div>
   </div>
   <details class="card">
@@ -137,9 +137,9 @@ setTimeout(() => {
     <label class="field">タイトル<input id="setTitle" maxlength="40" placeholder="6J2 同窓会"></label>
     <button class="btn" data-act="title-save">タイトルを保存</button>
     <label class="chk big"><input type="checkbox" id="setShowQ"> 問題文を参加者のスマホにも表示する</label>
-    <div class="row gap"><label class="chk big"><input type="checkbox" id="setShowEnd"> 終わりの時刻までの残りを表示する</label><input id="setEnd" type="time" class="num" value="21:00"></div>
-    <p class="hint">大画面・スマホ・司会画面の隅に「21:00まで あと1時間23分」と小さく出る。残り15分でオレンジになる。</p>
     <p class="hint">オフにすると、スマホには選択肢の記号（▲◆●■）とボタンだけが出て、問題は大画面で見てもらう形になる。</p>
+    <div class="row gap wrap"><label class="chk big"><input type="checkbox" id="setShowEnd"> 終わりの時刻までの残りを表示する</label><input id="setEnd" type="time" class="num time" value="21:00"></div>
+    <p class="hint">大画面・スマホ・司会画面の隅に「21:00まで あと1時間23分」と小さく出る。残り15分でオレンジになる。</p>
   </div>
   <div class="card">
     <h2>開催概要（ログイン前のページ）</h2>
@@ -208,7 +208,7 @@ setTimeout(() => {
   </form>
 </dialog>
 
-<script type="module" src="js/host.js?v=mxttilu4"></script>
+<script type="module" src="js/host.js?v=mxx25e5k"></script>
 <div id="scrModal" class="scr-modal" hidden><div class="scr-bar"><b id="scrTitle">大画面</b><button class="btn sm" type="button" id="scrFs">全画面</button><button class="btn sm" type="button" id="scrClose">閉じる</button></div><div class="scr-fit"><iframe id="scrFrame" title="大画面"></iframe></div></div>
 </body>
 </html>

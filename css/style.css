@@ -1388,3 +1388,33 @@ button.pchk { width: 1.6em; height: 1.6em; cursor: pointer; }
 .mir-stop { position: absolute; right: 1.2vw; top: 1.2vh; font: inherit; font-size: max(12px, .9vw); padding: .4em .9em; border-radius: 999px; border: 1px solid rgba(255,255,255,.2); background: rgba(30,30,34,.7); color: #fff; opacity: 0; transition: opacity .2s; cursor: pointer; }
 .s-mirror:hover .mir-stop { opacity: 1; }
 .s-mirwait .mir-pick { font-size: max(16px, 1.6vw); margin: 1em 0 .4em; }
+
+/* ---- 総点検での手直し ---- */
+/* 上のバー：タイトルが1文字に潰れないように。スマホはログイン後タイトルを隠して名前と点を広く */
+.topbar .brand { flex: 0 1 auto; min-width: 3.2em; }
+.topbar .who { flex: 0 1 auto; min-width: 0; }
+body.player .topbar:has(#me:not([hidden])) .brand { display: none; }
+body.player .topbar:has(#me:not([hidden])) .endc { margin-left: 0; margin-right: auto; }
+@media (max-width: 520px) { .endc .endc-t { display: none; } }
+.toast { width: max-content; text-wrap: balance; }
+/* 司会：「もう1つ」は使うまで1行 */
+.modebar.mb2.closed { display: block; background: none; padding: 0; }
+.mb2-open { width: 100%; min-height: 36px; border: .5px dashed var(--sep); border-radius: 11px; background: transparent; color: var(--text-2); font: inherit; font-size: .82rem; cursor: pointer; }
+.mb2-open:hover { color: var(--text); }
+/* 司会：大きい「次へ」は問題のすぐ下に1つだけ */
+.stepbtn { margin-top: 14px; }
+.stepbtn:disabled { opacity: .45; }
+.scr-map span:only-child { grid-area: 1 / 1 / -1 / -1; }
+input.num.time { width: auto; min-width: 7.5em; }
+.qb-head { row-gap: 8px; }
+.qb-head h2 { white-space: nowrap; margin: 0; }
+.qb-head .btn { white-space: nowrap; }
+@media (max-width: 700px) {
+  #rosterList .srow > span:first-child { flex: 1 1 100%; }
+}
+/* PC：進行以外のタブは読みやすい幅に。設定は2列 */
+@media (min-width: 1200px) {
+  body.host .tab:not(#tab-run) { max-width: 1180px; }
+  #tab-settings { columns: 2; column-gap: 14px; }
+  #tab-settings > .card { break-inside: avoid; }
+}
