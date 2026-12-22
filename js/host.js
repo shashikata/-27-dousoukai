@@ -1,13 +1,13 @@
 // 司会画面。判定・集計・得点計算はすべてここで行う。
-import { initDB } from './db.js?v=mxyd2mcj';
-import { parse, check, has8, sortHand, TITLES } from './dfg.js?v=mxyd2mcj';
-import { GlassKit } from './glass.js?v=mxyd2mcj';
-import { SAMPLE_QS } from './samples.js?v=mxyd2mcj';
-import { initMemo } from './memo.js?v=mxyd2mcj';
-import { initWN } from './wnhost.js?v=mxyd2mcj';
-import { cardHTML, deck, deckCount, shuffle, dropPairs, splitTables, seatOrder, nextActive, isJoker, rankOf } from './baba.js?v=mxyd2mcj';
-import { $, esc, arr, QTYPES, loginKey, normPass, idOf, passOf, pad2, normalizeAnswer, isCorrectText, speedScore, bingoCard, bingoStatus, bingoLetter, keepAwake } from './common.js?v=mxyd2mcj';
-import { SCR_LAYOUTS, scrLayout, SCR_AREAS, SHAPES, TYPE_SHORT, connBanner, toast, minhayaShown, startTicker, pageURL, withParams, rosterList, ranking, choiceHTML, dispName as pubDispName, stateKey, phoneMode, SCREEN_NAMES, drawTimer, drawEnd, teamScores, teamName, TEAM_COLORS, shrinkImage, qimgLoader , infoHTML, barAttrs, secAttrs, qTimerSource } from './ui.js?v=mxyd2mcj';
+import { initDB } from './db.js?v=mxydiaer';
+import { parse, check, has8, sortHand, TITLES } from './dfg.js?v=mxydiaer';
+import { GlassKit } from './glass.js?v=mxydiaer';
+import { SAMPLE_QS } from './samples.js?v=mxydiaer';
+import { initMemo } from './memo.js?v=mxydiaer';
+import { initWN } from './wnhost.js?v=mxydiaer';
+import { cardHTML, deck, deckCount, shuffle, dropPairs, splitTables, seatOrder, nextActive, isJoker, rankOf } from './baba.js?v=mxydiaer';
+import { $, esc, arr, QTYPES, loginKey, normPass, idOf, passOf, pad2, normalizeAnswer, isCorrectText, speedScore, bingoCard, bingoStatus, bingoLetter, keepAwake } from './common.js?v=mxydiaer';
+import { SCR_LAYOUTS, scrLayout, SCR_AREAS, SHAPES, TYPE_SHORT, connBanner, toast, minhayaShown, startTicker, pageURL, withParams, rosterList, ranking, choiceHTML, dispName as pubDispName, stateKey, phoneMode, SCREEN_NAMES, drawTimer, drawEnd, teamScores, teamName, TEAM_COLORS, shrinkImage, qimgLoader , infoHTML, barAttrs, secAttrs, qTimerSource } from './ui.js?v=mxydiaer';
 qTimerSource(() => S.game?.q);
 
 const S = { admins: undefined, settings: null, roster: null, claims: null, qbank: null, game: null, scores: null, bingo: null, invites: null, secrets: null, results: null, answers: {}, buzz: {} };
@@ -228,7 +228,9 @@ function renderRun() {
   const keep = new Set([...document.querySelectorAll('#runPanel details[data-keep][open], #runPanel2 details[data-keep][open]')].map((x) => x.dataset.keep));
   const jumpOpen = el.querySelector('.qjump')?.open;
   el.dataset.state = stateKey(S.game);
-  if (renderRun.m !== m) { if (renderRun.m !== undefined && !$('#tab-run').hidden) glassMode.go(); renderRun.m = m; }
+  // モードのほか、カードを配った・ワード人狼などを始めた・片付けたときも切り替え
+  const on = { baba: S.game?.baba?.tables, dfg: S.game?.dfg?.tables, word: S.game?.ww?.key, num: S.game?.nm?.key }[m]; const mk = `${m}:${on ? 1 : 0}`;
+  if (renderRun.m !== mk) { if (renderRun.m !== undefined && !$('#tab-run').hidden) glassMode.go(); renderRun.m = mk; }
   el.innerHTML = panelHTML(m);
   const m2 = mode2 && mode2 !== m ? mode2 : '';
   const el2 = $('#runPanel2'); const j2 = el2.querySelector('.qjump')?.open;

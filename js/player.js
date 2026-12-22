@@ -1,25 +1,34 @@
 // 参加者画面（スマホ）。answers / buzz に書くだけで、判定は司会画面が行う。
-import { initDB } from './db.js?v=mxyd2mcj';
-import { $, esc, arr, loginKey, normPass, bingoCard, bingoStatus, bingoLetter, keepAwake } from './common.js?v=mxyd2mcj';
-import { SHAPES, TYPE_SHORT, connBanner, toast, minhayaShown, startTicker, view, ranking, rosterList, visibleDrawn, choiceHTML, dispName, stateKey, phoneMode, drawTimer, drawEnd, teamScores, teamName, TEAM_COLORS, shrinkImage, qimgLoader , infoHTML, barAttrs, secAttrs, qTimerSource } from './ui.js?v=mxyd2mcj';
+import { initDB } from './db.js?v=mxydiaer';
+import { $, esc, arr, loginKey, normPass, bingoCard, bingoStatus, bingoLetter, keepAwake } from './common.js?v=mxydiaer';
+import { SHAPES, TYPE_SHORT, connBanner, toast, minhayaShown, startTicker, view, ranking, rosterList, visibleDrawn, choiceHTML, dispName, stateKey, phoneMode, drawTimer, drawEnd, teamScores, teamName, TEAM_COLORS, shrinkImage, qimgLoader , infoHTML, barAttrs, secAttrs, qTimerSource, fuwa } from './ui.js?v=mxydiaer';
 qTimerSource(() => S.game?.q);
-import { cardHTML, SUITS, rankLabel } from './baba.js?v=mxyd2mcj';
-import { check, canPlay, TITLES } from './dfg.js?v=mxyd2mcj';
-import { GlassKit } from './glass.js?v=mxyd2mcj';
-import { phoneHTML, startWnTicker } from './wnview.js?v=mxyd2mcj';
+import { cardHTML, SUITS, rankLabel } from './baba.js?v=mxydiaer';
+import { check, canPlay, TITLES } from './dfg.js?v=mxydiaer';
+import { GlassKit } from './glass.js?v=mxydiaer';
+import { phoneHTML, startWnTicker } from './wnview.js?v=mxydiaer';
 
 const S = { roster: undefined, claims: undefined, game: undefined, settings: undefined, scores: undefined, bingo: undefined };
 const main = $('#main');
 // 画面の切り替えはガラスの動き。クイズの答える場面は中身が遅れると不利なので使わない（ふわっとだけ）
 const glass = window.top !== window ? null : GlassKit({
-  root: '#main', title: '#me:not([hidden]), body:not(:has(#me:not([hidden]))) #brand', pane: '.card',
-  text: '#main > :not(.card):not(:has(.card))', tap: '.btn, #me',
+  root: '#main', title: '#me:not([hidden]), body:not(:has(#me:not([hidden]))) #brand', pane: '.card, .bb-round, .bb-me, .wx-set, .wx-card',
+  light: '.bb-round, .bb-me', box: { '.bb-round': '.bb-oval' }, // カードゲームのテーブルと手元
+  text: '#main > :not(.card):not(.bb):not(:has(.card, .bb)), .bb > :not(.bb-round):not(.bb-me)', tap: '.btn, #me',
 });
 const TIMED = ['open', 'bz', 'mh', 'rl', 'hn', 'pt'];
 const QKINDS = [...TIMED, 'ready', 'watch', 'done', 'closed', 'rv', 'unk'];
 const grp = (k) => (QKINDS.includes(k) ? 'quiz' : k.split('-')[0]);
-let glassAt = -1e9;
-const show = view(main, (kind, last) => {
+let glassAt = -1e9; let scene = '';
+const show = view(main, (kind, last, sig) => {
+  // ワード人狼・数字ならべは、配ったとき・場面（話し合い→投票→結果…）が変わったときも切り替えとして動かす
+  if (kind === 'word' || kind === 'num') {
+    const sc = sig.split(':').slice(0, 4).join(':'); const was = scene; scene = sc;
+    if (kind === last && sc !== was) {
+      if (glass && !sc.endsWith(':rank')) { glassAt = performance.now(); glass.go(); return true; }
+      glass?.off(); fuwa(main); return true; // 順位表は早い者勝ちなので、すぐ押せるようにふわっとだけ
+    }
+  }
   if (!glass) return false;
   const now = performance.now();
   // 同じ画面の細かい更新では動かさない（始まってすぐ届いた続きだけは、続けて動かす）

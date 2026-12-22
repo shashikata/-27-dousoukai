@@ -1,22 +1,26 @@
 // 大画面（プロジェクター用）。読むだけで、何も書き込まない。
-import { initDB } from './db.js?v=mxyd2mcj';
-import { $, esc, arr, bingoLetter, keepAwake, normalizeAnswer } from './common.js?v=mxyd2mcj';
-import { SCR_LAYOUTS, scrLayout, SCR_AREAS, SHAPES, TYPE_SHORT, connBanner, minhayaShown, startTicker, view, ranking, rosterList, visibleDrawn, pageURL, choiceHTML, dispName, stateKey, drawTimer, drawEnd, teamScores, TEAM_COLORS, qimgLoader, fuwa, barAttrs, secAttrs, qTimerSource } from './ui.js?v=mxyd2mcj';
+import { initDB } from './db.js?v=mxydiaer';
+import { $, esc, arr, bingoLetter, keepAwake, normalizeAnswer } from './common.js?v=mxydiaer';
+import { SCR_LAYOUTS, scrLayout, SCR_AREAS, SHAPES, TYPE_SHORT, connBanner, minhayaShown, startTicker, view, ranking, rosterList, visibleDrawn, pageURL, choiceHTML, dispName, stateKey, drawTimer, drawEnd, teamScores, TEAM_COLORS, qimgLoader, fuwa, barAttrs, secAttrs, qTimerSource } from './ui.js?v=mxydiaer';
 qTimerSource(() => S.game?.q);
-import { TITLES } from './dfg.js?v=mxyd2mcj';
-import { cardHTML } from './baba.js?v=mxyd2mcj';
-import { GlassKit } from './glass.js?v=mxyd2mcj';
-import { screenHTML, startWnTicker } from './wnview.js?v=mxyd2mcj';
+import { TITLES } from './dfg.js?v=mxydiaer';
+import { cardHTML } from './baba.js?v=mxydiaer';
+import { GlassKit } from './glass.js?v=mxydiaer';
+import { screenHTML, startWnTicker } from './wnview.js?v=mxydiaer';
 
 const S = { roster: undefined, claims: undefined, game: undefined, settings: undefined, scores: undefined, bingo: undefined };
 const stage = $('#stage');
 // 出すものが切り替わったときだけガラスの動き。順位・写真・クイズの途中は、それぞれの演出のまま。分割の中とプレビューでは使わない
 const glass = window.top !== window ? null : GlassKit({
-  root: '#stage', title: '#stage .s-title, #stage .s-big', pane: '.s-cell, .sb-table', box: { '.s-cell': 'iframe' },
-  text: '.s-center > *, #stage > :not(.s-center):not(:has(.s-cell, .sb-table))',
+  root: '#stage', title: '#stage .s-title, #stage .s-big', pane: '.s-cell, .sb-table, .sx-table, .sx-set, .sx-side .wx-card, .sx-side .num-board',
+  light: '.sb-table, .sx-table', box: { '.s-cell': 'iframe', '.sb-table': '.sb-felt', '.sx-table': '.sx-oval' },
+  text: '.s-center > *, #stage > :not(.s-center):not(:has(.s-cell, .sb-table, .sx-table)), .sx-head, .sx-prompt',
 });
 const OWN = ['rank', 'ph', 'open', 'bz', 'mh', 'rl', 'hn', 'pt', 'rv', 'unk'];
-const show = view(stage, (kind, last) => {
+let scene = '';
+const show = view(stage, (kind, last, sig) => {
+  const sc = kind === 'word' || kind === 'num' || kind === 'dfg' ? sig.split(':').slice(0, 4).join(':') : ''; const was = scene; scene = sc;
+  if (sc && kind === last && sc !== was) { if (glass) glass.go(); else fuwa(stage); return true; } // 配ったとき・場面が変わったとき
   if (!glass) return false;
   if (last !== undefined && (OWN.includes(kind) || (kind === last && kind !== 'multi'))) { glass.off(); return false; }
   glass.go(); return true;
@@ -155,7 +159,7 @@ stage.addEventListener('click', (e) => {
 function renderWN(k, w) {
   if (!w?.key) return show(`${k}:none`, `<div class="s-center"><h1 class="s-title">${k === 'word' ? 'ワード人狼' : '数字ならべ'}</h1><p class="s-sub">まもなく始まります</p></div>`);
   const html = screenHTML(w, nameOf, db.now());
-  show(`${k}:${w.key}:${w.step}:${JSON.stringify(w.done || {})}:${JSON.stringify(w.board || {})}:${w.topic}:${w.endsAt}:${w.paused}`, html);
+  show(`${k}:${w.key}:${w.round || 1}:${w.phase}:${w.step}:${JSON.stringify(w.done || {})}:${JSON.stringify(w.board || {})}:${w.topic}:${w.endsAt}:${w.paused}`, html);
 }
 
 // ---- 隅の小さい表示：大画面に出していない別進行のババ抜き・大富豪 ----
@@ -241,7 +245,7 @@ function renderDfg(g) {
     dfgSeen[k] = t.last?.n ?? 0;
   }
   const big = ts.some(([, t]) => arr(t.seats).length > 10);
-  show(`dfg:${g.key}:${ts.map(([, t]) => `${t.n}.${t.round}.${t.turn}`).join('|')}`, () => `<div class="s-baba n${ts.length} ${big ? 'big' : ''}">${ts.map(([tk, t], ti) => {
+  show(`dfg:${g.key}:${ts.map(([, t]) => t.round).join()}:0:${ts.map(([, t]) => `${t.n}.${t.round}.${t.turn}`).join('|')}`, () => `<div class="s-baba n${ts.length} ${big ? 'big' : ''}">${ts.map(([tk, t], ti) => {
     const seats = arr(t.seats); const n = seats.length; const titles = TITLES(n); const field = arr(t.field);
     const seatHTML = seats.map((p, k) => {
       const a = Math.PI / 2 + (2 * Math.PI * k) / n;
