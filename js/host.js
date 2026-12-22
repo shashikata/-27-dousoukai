@@ -1,13 +1,13 @@
 // 司会画面。判定・集計・得点計算はすべてここで行う。
-import { initDB } from './db.js?v=mxymsuw9';
-import { parse, check, has8, sortHand, TITLES } from './dfg.js?v=mxymsuw9';
-import { GlassKit } from './glass.js?v=mxymsuw9';
-import { SAMPLE_QS } from './samples.js?v=mxymsuw9';
-import { initMemo } from './memo.js?v=mxymsuw9';
-import { initWN } from './wnhost.js?v=mxymsuw9';
-import { cardHTML, deck, deckCount, shuffle, dropPairs, splitTables, seatOrder, nextActive, isJoker, rankOf } from './baba.js?v=mxymsuw9';
-import { $, esc, arr, QTYPES, loginKey, normPass, idOf, passOf, pad2, normalizeAnswer, isCorrectText, speedScore, bingoCard, bingoStatus, bingoLetter, keepAwake } from './common.js?v=mxymsuw9';
-import { LITE, gReady, SCR_LAYOUTS, scrLayout, SCR_AREAS, SHAPES, TYPE_SHORT, connBanner, toast, minhayaShown, startTicker, pageURL, withParams, rosterList, ranking, choiceHTML, dispName as pubDispName, stateKey, phoneMode, SCREEN_NAMES, drawTimer, drawEnd, teamScores, teamName, TEAM_COLORS, shrinkImage, qimgLoader , infoHTML, barAttrs, secAttrs, qTimerSource } from './ui.js?v=mxymsuw9';
+import { initDB } from './db.js?v=mxyn8rpj';
+import { parse, check, has8, sortHand, TITLES } from './dfg.js?v=mxyn8rpj';
+import { GlassKit } from './glass.js?v=mxyn8rpj';
+import { SAMPLE_QS } from './samples.js?v=mxyn8rpj';
+import { initMemo } from './memo.js?v=mxyn8rpj';
+import { initWN } from './wnhost.js?v=mxyn8rpj';
+import { cardHTML, deck, deckCount, shuffle, dropPairs, splitTables, seatOrder, nextActive, isJoker, rankOf } from './baba.js?v=mxyn8rpj';
+import { $, esc, arr, QTYPES, loginKey, normPass, idOf, passOf, pad2, normalizeAnswer, isCorrectText, speedScore, bingoCard, bingoStatus, bingoLetter, keepAwake } from './common.js?v=mxyn8rpj';
+import { gReady, SCR_LAYOUTS, scrLayout, SCR_AREAS, SHAPES, TYPE_SHORT, connBanner, toast, minhayaShown, startTicker, pageURL, withParams, rosterList, ranking, choiceHTML, dispName as pubDispName, stateKey, phoneMode, SCREEN_NAMES, drawTimer, drawEnd, teamScores, teamName, TEAM_COLORS, shrinkImage, qimgLoader , infoHTML, barAttrs, secAttrs, qTimerSource } from './ui.js?v=mxyn8rpj';
 qTimerSource(() => S.game?.q);
 
 const S = { admins: undefined, settings: null, roster: null, claims: null, qbank: null, game: null, scores: null, bingo: null, invites: null, secrets: null, results: null, answers: {}, buzz: {} };
@@ -63,11 +63,11 @@ const WIDE = matchMedia('(min-width: 1200px)');
 function openWide() { if (WIDE.matches) for (const d of document.querySelectorAll('details.wide-open')) d.open = true; }
 // 右の列：上のボタンで下の中身だけ切り替える（この端末に覚える）
 // 画面の切り替えのガラスの動き（glass.js）。動かすのはタブ・モード・場面・右の列の切り替え
-const glassTab = GlassKit({ light: LITE ? '*' : '', root: '#tabBody', title: '#brand', pane: '.card, #modebar, #modebar2:not(.closed), #runPanel, #runPanel2, #deliverPanel', text: '#modebar2.closed, #memoList > :not(.card)', box: { '#runPanel': '.card', '#runPanel2': '.card', '#deliverPanel': '.card' }, tap: '#tabs button' });
-const glassMode = GlassKit({ light: LITE ? '*' : '', root: '.run-grid', title: '#modebar .on', pane: '#runPanel, #runPanel2, #modebar2:not(.closed), #statusPanel', text: '#modebar2.closed', box: { '#runPanel': '.card', '#runPanel2': '.card' }, tap: '#modebar button, #runPanel .btn', open: false });
-const glassSide = GlassKit({ light: LITE ? '*' : '', root: '.side-card', title: '#sideTabs .on', pane: '.side-pane', tap: '#sideTabs button', open: false });
+const glassTab = GlassKit({ root: '#tabBody', title: '#brand', pane: '.card, #modebar, #modebar2:not(.closed), #runPanel, #runPanel2, #deliverPanel', text: '#modebar2.closed, #memoList > :not(.card)', box: { '#runPanel': '.card', '#runPanel2': '.card', '#deliverPanel': '.card' }, tap: '#tabs button' });
+const glassMode = GlassKit({ root: '.run-grid', title: '#modebar .on', pane: '#runPanel, #runPanel2, #modebar2:not(.closed), #statusPanel', text: '#modebar2.closed', box: { '#runPanel': '.card', '#runPanel2': '.card' }, tap: '#modebar button, #runPanel .btn', open: false });
+const glassSide = GlassKit({ root: '.side-card', title: '#sideTabs .on', pane: '.side-pane', tap: '#sideTabs button', open: false });
 // 場面（クイズの段階・投票・ワード人狼など）が変わったパネルだけを動かす
-const glassScene = ['#runPanel', '#runPanel2'].map((pane) => GlassKit({ light: LITE ? '*' : '', root: '.run-main', title: pane, pane, box: { [pane]: '.card' }, tap: `${pane} .btn`, open: false }));
+const glassScene = ['#runPanel', '#runPanel2'].map((pane) => GlassKit({ root: '.run-main', title: pane, pane, box: { [pane]: '.card' }, tap: `${pane} .btn`, open: false }));
 function sceneOf(m) {
   const g = S.game || {}; const ks = {
     quiz: () => [g.q?.key, g.q?.phase], vote: () => [g.vote?.key, g.vote?.phase], bingo: () => [S.bingo?.seed],

@@ -1440,3 +1440,5 @@ input.num.time { width: auto; min-width: 7.5em; }
 /* スマホ・タブレット：動く中身の上でぼかしを重ねない（iPhone で全面が曇って見えるのを防ぐ） */
 html.lite :is(#main, #tabBody) :is(*, .card) { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
 html.lite .vpick { background: rgba(28, 28, 30, .97); }
+html.lite .glx > i { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+#gl0 { position: absolute; left: 16px; top: 50%; width: 0; height: 0; } /* ガラスの動きが広がり始める所（左上） */

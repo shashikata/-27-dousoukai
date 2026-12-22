@@ -1,19 +1,19 @@
 // 参加者画面（スマホ）。answers / buzz に書くだけで、判定は司会画面が行う。
-import { initDB } from './db.js?v=mxymsuw9';
-import { $, esc, arr, loginKey, normPass, bingoCard, bingoStatus, bingoLetter, keepAwake } from './common.js?v=mxymsuw9';
-import { SHAPES, TYPE_SHORT, connBanner, toast, minhayaShown, startTicker, view, ranking, rosterList, visibleDrawn, choiceHTML, dispName, stateKey, phoneMode, drawTimer, drawEnd, teamScores, teamName, TEAM_COLORS, shrinkImage, qimgLoader , infoHTML, barAttrs, secAttrs, qTimerSource, fuwa, LITE, gReady } from './ui.js?v=mxymsuw9';
+import { initDB } from './db.js?v=mxyn8rpj';
+import { $, esc, arr, loginKey, normPass, bingoCard, bingoStatus, bingoLetter, keepAwake } from './common.js?v=mxyn8rpj';
+import { SHAPES, TYPE_SHORT, connBanner, toast, minhayaShown, startTicker, view, ranking, rosterList, visibleDrawn, choiceHTML, dispName, stateKey, phoneMode, drawTimer, drawEnd, teamScores, teamName, TEAM_COLORS, shrinkImage, qimgLoader , infoHTML, barAttrs, secAttrs, qTimerSource, fuwa, gReady } from './ui.js?v=mxyn8rpj';
 qTimerSource(() => S.game?.q);
-import { cardHTML, SUITS, rankLabel } from './baba.js?v=mxymsuw9';
-import { check, canPlay, TITLES } from './dfg.js?v=mxymsuw9';
-import { GlassKit } from './glass.js?v=mxymsuw9';
-import { phoneHTML, startWnTicker } from './wnview.js?v=mxymsuw9';
+import { cardHTML, SUITS, rankLabel } from './baba.js?v=mxyn8rpj';
+import { check, canPlay, TITLES } from './dfg.js?v=mxyn8rpj';
+import { GlassKit } from './glass.js?v=mxyn8rpj';
+import { phoneHTML, startWnTicker } from './wnview.js?v=mxyn8rpj';
 
 const S = { roster: undefined, claims: undefined, game: undefined, settings: undefined, scores: undefined, bingo: undefined };
 const main = $('#main');
 // 画面の切り替えはガラスの動き。クイズの答える場面は中身が遅れると不利なので使わない（ふわっとだけ）
 const glass = window.top !== window ? null : GlassKit({
-  root: '#main', title: '#me:not([hidden]), body:not(:has(#me:not([hidden]))) #brand', pane: '.card, .bb-round, .bb-me, .wx-set, .wx-card',
-  light: LITE ? '*' : '.bb-round, .bb-me', box: { '.bb-round': '.bb-oval' }, // カードゲームのテーブルと手元
+  root: '#main', title: '#gl0', pane: '.card, .bb-round, .bb-me, .wx-set, .wx-card',
+  light: '.bb-round, .bb-me', box: { '.bb-round': '.bb-oval' }, // カードゲームのテーブルと手元
   text: '#main > :not(.card):not(.bb):not(:has(.card, .bb)), .bb > :not(.bb-round):not(.bb-me)', tap: '.btn, #me',
 });
 const TIMED = ['open', 'bz', 'mh', 'rl', 'hn', 'pt'];
@@ -50,8 +50,8 @@ try {
 connBanner(db);
 keepAwake();
 for (const k of Object.keys(S)) db.sub(k, (v) => { S[k] = v; if (k === 'game') { onGame(); onFlash(); } render(); });
-let PAID = null;
-db.sub('paid', (v) => { PAID = v || null; render(); });
+let PAID = null; let paidIn = false; const bootAt = performance.now();
+db.sub('paid', (v) => { PAID = v || null; paidIn = true; render(); });
 const infoOn = () => S.settings?.info?.on ? S.settings.info : null;
 const paidSig = () => JSON.stringify(PAID || {}) + payBusy;
 startTicker(db, (now) => { tickMinhaya(now); drawTimer($('#tmr'), S.game?.timer, now); drawEnd($('#endc'), S.settings, now); render(); });
@@ -117,6 +117,7 @@ function drawMe(pid) {
 let menu = false; // ニックネーム変更・ログアウトの画面
 function render() {
   if (Object.values(S).some((v) => v === undefined)) return;
+  if (!paidIn && performance.now() - bootAt < 900) return; // 開いてすぐ描き直しにならないよう、会費の表まで揃ってから出す（来なければ待たない）
   $('#brand').textContent = S.settings?.title || '同窓会';
   document.title = S.settings?.title || '同窓会';
   const pid = myPid();

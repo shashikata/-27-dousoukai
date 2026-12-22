@@ -5,8 +5,9 @@
    動かさないもの：go() を呼ばない描き替え（選ぶ・消す・続きの読み込み）・「視差効果を減らす」の設定・画面が隠れているとき
    触る・キー・スクロールで、すぐ止まった画面になる。終わると何も残らない */
 function GlassKit(o){
-  const SPRING = "cubic-bezier(.16,1,.3,1)", SWEEP = "cubic-bezier(.45,0,.2,1)", CIRC = "cubic-bezier(.65,0,.25,1)";
-  const MOVE = 850, WIPE = 520, OPEN = 720, WAIT = 6000, MAX = o.max || 220;    // 速さは授業DB と同じ。MAX＝一度に動かす数の上限
+  const SPRING = "cubic-bezier(.16,1,.3,1)", SWEEP = "cubic-bezier(.3,.3,.6,1)", CIRC = "cubic-bezier(.65,0,.25,1)";
+  const MOVE = 850, WIPE = 760, OPEN = 720, WAIT = 6000, MAX = o.max || 220;    // 速さは授業DB と同じ。MAX＝一度に動かす数の上限
+  const DIAG = [{clipPath: "polygon(-40px -40px, 60px -40px, -40px 60px)"}, {clipPath: "polygon(-40px -40px, calc(200% + 120px) -40px, -40px calc(200% + 120px))"}];
   const PANE = o.pane, TXT = o.text || "", LIGHT = o.light || "", BOX = o.box || {};
   const $1 = s => document.querySelector(s), html = document.documentElement, root = $1(o.root), reduce = matchMedia("(prefers-reduced-motion: reduce)");
   const scroller = o.scroller ? $1(o.scroller) : null, scrollY0 = () => scroller ? scroller.scrollTop : scrollY;
@@ -66,10 +67,13 @@ function GlassKit(o){
       const g = document.createElement("i"); if(p.light) g.className = "c";                 // 枚数の多いもの（写真のコマ・行）は、ぼかしを掛けない
       Object.assign(g.style, {left: r.left + "px", top: r.top + "px", width: r.width + "px", height: r.height + "px", borderRadius: looks[i].rad, backgroundColor: looks[i].bg});
       layer.appendChild(g);
-      anims.push([g, [{transform: `translate(${from.left - r.left}px,${from.top - r.top}px) scale(${from.width / r.width},${from.height / r.height})`, opacity: .5}, {transform: "none", opacity: 1}], {delay: lag, duration: MOVE, easing: SPRING, fill: "both"}]);
-      anims.push([g, [{opacity: 1}, {opacity: 0}], {delay: open, duration: 160, fill: "forwards"}]);
-      anims.push([p.el, [{opacity: 0}, {opacity: 1}], {delay: open, duration: p.light ? 260 : 160, fill: "backwards"}]);
-      if(!p.light) anims.push([p.el, [{clipPath: "inset(-4px 100% -4px -4px)"}, {clipPath: "inset(-4px -4px -4px -4px)"}], {delay: open, duration: WIPE, easing: SWEEP, fill: "backwards"}]);
+      anims.push([g, [{transform: `translate(${from.left - r.left}px,${from.top - r.top}px) scale(${from.width / r.width},${from.height / r.height})`}, {transform: "none"}], {delay: lag, duration: MOVE, easing: SPRING, fill: "both"}]);
+      // 枠の濃さは 1 つの動きにまとめる（WebKit は、終わった動きの fill: forwards を忘れて、消えた枠がもう一度出る）
+      const T = Math.max(MOVE, open - lag + 300);
+      anims.push([g, [{opacity: .5, offset: 0}, {opacity: 1, offset: (open - lag) * .5 / T}, {opacity: 1, offset: (open - lag + 100) / T}, {opacity: 0, offset: (open - lag + 280) / T}, {opacity: 0, offset: 1}], {delay: lag, duration: T, fill: "both"}]);
+      anims.push([p.el, [{opacity: 0}, {opacity: 1}], {delay: open, duration: 160, fill: "backwards"}]);
+      // このアプリだけの変更：中身は左上から右下へ順に出す（元は左から右。light の枠も同じ）
+      anims.push([p.el, DIAG, {delay: open, duration: WIPE, easing: SWEEP, fill: "backwards"}]);
       end = Math.max(end, open + WIPE);
     });
     document.body.appendChild(layer);
@@ -81,7 +85,8 @@ function GlassKit(o){
     const x = t.left + 24 - b.left, y = t.top + t.height / 2 - b.top, R = Math.hypot(b.width, h + 80) + 60, step = Math.min(42, 420 / list.length);
     const anims = [[root, [{clipPath: `circle(0px at ${x}px ${y}px)`}, {clipPath: `circle(${R}px at ${x}px ${y}px)`}], {duration: OPEN, easing: CIRC}]];
     list.forEach((p, i) => anims.push([p.el, [{opacity: 0, transform: "translateY(10px)"}, {opacity: 1, transform: "none"}], {duration: 500, delay: OPEN * .35 + i * step, easing: SPRING, fill: "backwards"}]));
-    run(anims, OPEN * .35 + 420 + 500);
+    list.forEach((p, i) => { if(!p.txt) anims.push([p.el, DIAG, {duration: WIPE, delay: OPEN * .35 + i * step, easing: SWEEP, fill: "backwards"}]); });   // 開いたときも左上から順に
+    run(anims, OPEN * .35 + 420 + WIPE);
   }
   new MutationObserver(() => {
     if(!armed) return;

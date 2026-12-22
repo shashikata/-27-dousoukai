@@ -19,10 +19,11 @@ setTimeout(() => {
 </script>
 <!-- 開いたとき、動きの JS が読まれる前に中身を見せない（g-ready で外す。付け忘れても2.6秒で出る） -->
 <style>@media (prefers-reduced-motion:no-preference){@supports (clip-path:circle(1px at 0 0)){html:not(.g-ready) #main{animation:g-pre 2.6s step-end both}}}@keyframes g-pre{from{opacity:0}to{opacity:1}}</style>
-<link rel="stylesheet" href="css/style.css?v=mxymsuw9">
+<link rel="stylesheet" href="css/style.css?v=mxyn8rpj">
 </head>
 <body class="player">
 <header class="topbar">
+  <span id="gl0" aria-hidden="true"></span>
   <div class="brand" id="brand">同窓会</div>
   <span class="endc" id="endc" hidden></span>
   <button class="who" id="me" hidden></button>
@@ -35,6 +36,6 @@ setTimeout(() => {
 <dialog id="payDlg" class="pay-dlg"></dialog>
 <dialog id="songDlg" class="pay-dlg song-dlg"></dialog>
 <main id="main"><div class="card center">接続中…</div></main>
-<script type="module" src="js/player.js?v=mxymsuw9"></script>
+<script type="module" src="js/player.js?v=mxyn8rpj"></script>
 </body>
 </html>
