@@ -1,13 +1,13 @@
 // 司会画面。判定・集計・得点計算はすべてここで行う。
-import { initDB } from './db.js?v=mxyctcor';
-import { parse, check, has8, sortHand, TITLES } from './dfg.js?v=mxyctcor';
-import { GlassKit } from './glass.js?v=mxyctcor';
-import { SAMPLE_QS } from './samples.js?v=mxyctcor';
-import { initMemo } from './memo.js?v=mxyctcor';
-import { initWN } from './wnhost.js?v=mxyctcor';
-import { cardHTML, deck, deckCount, shuffle, dropPairs, splitTables, seatOrder, nextActive, isJoker, rankOf } from './baba.js?v=mxyctcor';
-import { $, esc, arr, QTYPES, loginKey, normPass, idOf, passOf, pad2, normalizeAnswer, isCorrectText, speedScore, bingoCard, bingoStatus, bingoLetter, keepAwake } from './common.js?v=mxyctcor';
-import { SCR_LAYOUTS, scrLayout, SCR_AREAS, SHAPES, TYPE_SHORT, connBanner, toast, minhayaShown, startTicker, pageURL, withParams, rosterList, ranking, choiceHTML, dispName as pubDispName, stateKey, phoneMode, SCREEN_NAMES, drawTimer, drawEnd, teamScores, teamName, TEAM_COLORS, shrinkImage, qimgLoader , infoHTML, barAttrs, secAttrs, qTimerSource } from './ui.js?v=mxyctcor';
+import { initDB } from './db.js?v=mxyd2mcj';
+import { parse, check, has8, sortHand, TITLES } from './dfg.js?v=mxyd2mcj';
+import { GlassKit } from './glass.js?v=mxyd2mcj';
+import { SAMPLE_QS } from './samples.js?v=mxyd2mcj';
+import { initMemo } from './memo.js?v=mxyd2mcj';
+import { initWN } from './wnhost.js?v=mxyd2mcj';
+import { cardHTML, deck, deckCount, shuffle, dropPairs, splitTables, seatOrder, nextActive, isJoker, rankOf } from './baba.js?v=mxyd2mcj';
+import { $, esc, arr, QTYPES, loginKey, normPass, idOf, passOf, pad2, normalizeAnswer, isCorrectText, speedScore, bingoCard, bingoStatus, bingoLetter, keepAwake } from './common.js?v=mxyd2mcj';
+import { SCR_LAYOUTS, scrLayout, SCR_AREAS, SHAPES, TYPE_SHORT, connBanner, toast, minhayaShown, startTicker, pageURL, withParams, rosterList, ranking, choiceHTML, dispName as pubDispName, stateKey, phoneMode, SCREEN_NAMES, drawTimer, drawEnd, teamScores, teamName, TEAM_COLORS, shrinkImage, qimgLoader , infoHTML, barAttrs, secAttrs, qTimerSource } from './ui.js?v=mxyd2mcj';
 qTimerSource(() => S.game?.q);
 
 const S = { admins: undefined, settings: null, roster: null, claims: null, qbank: null, game: null, scores: null, bingo: null, invites: null, secrets: null, results: null, answers: {}, buzz: {} };
@@ -61,8 +61,8 @@ const WIDE = matchMedia('(min-width: 1200px)');
 function openWide() { if (WIDE.matches) for (const d of document.querySelectorAll('details.wide-open')) d.open = true; }
 // 右の列：上のボタンで下の中身だけ切り替える（この端末に覚える）
 // 画面の切り替えのガラスの動き（glass.js）。動かすのはタブ・モード・右の列の切り替えだけ
-const glassTab = GlassKit({ root: '#tabBody', title: '#brand', pane: '.card, #runPanel, #runPanel2, #deliverPanel', box: { '#runPanel': '.card', '#runPanel2': '.card', '#deliverPanel': '.card' }, tap: '#tabs button' });
-const glassMode = GlassKit({ root: '.run-main', title: '#modebar .on', pane: '#runPanel', box: { '#runPanel': '.card' }, tap: '#modebar button, #runPanel .btn', open: false });
+const glassTab = GlassKit({ root: '#tabBody', title: '#brand', pane: '.card, #modebar, #modebar2:not(.closed), #runPanel, #runPanel2, #deliverPanel', text: '#modebar2.closed, #memoList > :not(.card)', box: { '#runPanel': '.card', '#runPanel2': '.card', '#deliverPanel': '.card' }, tap: '#tabs button' });
+const glassMode = GlassKit({ root: '.run-grid', title: '#modebar .on', pane: '#runPanel, #runPanel2, #modebar2:not(.closed), #statusPanel', text: '#modebar2.closed', box: { '#runPanel': '.card', '#runPanel2': '.card' }, tap: '#modebar button, #runPanel .btn', open: false });
 const glassSide = GlassKit({ root: '.side-card', title: '#sideTabs .on', pane: '.side-pane', tap: '#sideTabs button', open: false });
 let sideSel = localStorage.getItem('hostSide') || 'screen';
 function showSide(name) {

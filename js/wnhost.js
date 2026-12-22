@@ -4,9 +4,9 @@
 //   wwAct|nmAct/{key}/{pid}        : { k: 回（actKey）, v: 投票先・お題の答え・順位, at }。本人と司会だけが読める。締め切りまで入れ直せる
 //   wnUndo/{kind}                  : 1つ前の場面に戻すための記録（司会だけ。秘密も入るので game には置かない）
 //   wnWords/word/{id}: { a, b }    : 司会が足した言葉の組（司会だけ）
-import { esc } from './common.js?v=mxyctcor';
-import { WORD_PAIRS, WORD_MIN, NUM_MIN, gArr, wList, gTop, wwStart, nmStart, numPicks, gForwardFn, gAutoFn, gForceEnd, wwGuessEnd, wwWinLose, numRankOn, numRounds, gPhaseText, gPrompt, G_LABEL, G_DESC, wordTopicPick, gPick, NUM_THEMES } from './wn.js?v=mxyctcor';
-import { timeHTML, revealHTML, histHTML, boardHTML, startWnTicker } from './wnview.js?v=mxyctcor';
+import { esc } from './common.js?v=mxyd2mcj';
+import { WORD_PAIRS, WORD_MIN, NUM_MIN, gArr, wList, gTop, wwStart, nmStart, numPicks, gForwardFn, gAutoFn, gForceEnd, wwGuessEnd, wwWinLose, numRankOn, numRounds, gPhaseText, gPrompt, G_LABEL, G_DESC, wordTopicPick, gPick, NUM_THEMES } from './wn.js?v=mxyd2mcj';
+import { timeHTML, revealHTML, histHTML, boardHTML, startWnTicker } from './wnview.js?v=mxyd2mcj';
 
 const P = { word: { g: 'ww', sec: 'wwSec', act: 'wwAct' }, num: { g: 'nm', sec: 'nmSec', act: 'nmAct' } };
 const UNDO_MAX = 5;

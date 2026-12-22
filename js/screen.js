@@ -1,12 +1,12 @@
 // 大画面（プロジェクター用）。読むだけで、何も書き込まない。
-import { initDB } from './db.js?v=mxyctcor';
-import { $, esc, arr, bingoLetter, keepAwake, normalizeAnswer } from './common.js?v=mxyctcor';
-import { SCR_LAYOUTS, scrLayout, SCR_AREAS, SHAPES, TYPE_SHORT, connBanner, minhayaShown, startTicker, view, ranking, rosterList, visibleDrawn, pageURL, choiceHTML, dispName, stateKey, drawTimer, drawEnd, teamScores, TEAM_COLORS, qimgLoader , barAttrs, secAttrs, qTimerSource } from './ui.js?v=mxyctcor';
+import { initDB } from './db.js?v=mxyd2mcj';
+import { $, esc, arr, bingoLetter, keepAwake, normalizeAnswer } from './common.js?v=mxyd2mcj';
+import { SCR_LAYOUTS, scrLayout, SCR_AREAS, SHAPES, TYPE_SHORT, connBanner, minhayaShown, startTicker, view, ranking, rosterList, visibleDrawn, pageURL, choiceHTML, dispName, stateKey, drawTimer, drawEnd, teamScores, TEAM_COLORS, qimgLoader, fuwa, barAttrs, secAttrs, qTimerSource } from './ui.js?v=mxyd2mcj';
 qTimerSource(() => S.game?.q);
-import { TITLES } from './dfg.js?v=mxyctcor';
-import { cardHTML } from './baba.js?v=mxyctcor';
-import { GlassKit } from './glass.js?v=mxyctcor';
-import { screenHTML, startWnTicker } from './wnview.js?v=mxyctcor';
+import { TITLES } from './dfg.js?v=mxyd2mcj';
+import { cardHTML } from './baba.js?v=mxyd2mcj';
+import { GlassKit } from './glass.js?v=mxyd2mcj';
+import { screenHTML, startWnTicker } from './wnview.js?v=mxyd2mcj';
 
 const S = { roster: undefined, claims: undefined, game: undefined, settings: undefined, scores: undefined, bingo: undefined };
 const stage = $('#stage');
@@ -189,6 +189,7 @@ function drawMini(g, ps) {
     items.push(`<div class="mn-g"><div class="mn-h"><b>${kind === 'baba' ? 'ババ抜き' : '大富豪'}</b><span>${x.sep ? '別進行' : ''}${kind === 'dfg' && first?.round > 1 ? `　${first.round}回目` : ''}</span></div>${miniTables(kind, x)}</div>`);
   }
   const on = !SOLO && pos !== 'off' && items.length > 0;
+  if (on && mini.hidden) setTimeout(() => fuwa(mini), 0);
   mini.hidden = !on; mini.className = `s-mini ${pos}`;
   if (on) showMini(items.join(''), items.join('')); else showMini.reset();
 }

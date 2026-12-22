@@ -1,12 +1,12 @@
 // 参加者画面（スマホ）。answers / buzz に書くだけで、判定は司会画面が行う。
-import { initDB } from './db.js?v=mxyctcor';
-import { $, esc, arr, loginKey, normPass, bingoCard, bingoStatus, bingoLetter, keepAwake } from './common.js?v=mxyctcor';
-import { SHAPES, TYPE_SHORT, connBanner, toast, minhayaShown, startTicker, view, ranking, rosterList, visibleDrawn, choiceHTML, dispName, stateKey, phoneMode, drawTimer, drawEnd, teamScores, teamName, TEAM_COLORS, shrinkImage, qimgLoader , infoHTML, barAttrs, secAttrs, qTimerSource } from './ui.js?v=mxyctcor';
+import { initDB } from './db.js?v=mxyd2mcj';
+import { $, esc, arr, loginKey, normPass, bingoCard, bingoStatus, bingoLetter, keepAwake } from './common.js?v=mxyd2mcj';
+import { SHAPES, TYPE_SHORT, connBanner, toast, minhayaShown, startTicker, view, ranking, rosterList, visibleDrawn, choiceHTML, dispName, stateKey, phoneMode, drawTimer, drawEnd, teamScores, teamName, TEAM_COLORS, shrinkImage, qimgLoader , infoHTML, barAttrs, secAttrs, qTimerSource } from './ui.js?v=mxyd2mcj';
 qTimerSource(() => S.game?.q);
-import { cardHTML, SUITS, rankLabel } from './baba.js?v=mxyctcor';
-import { check, canPlay, TITLES } from './dfg.js?v=mxyctcor';
-import { GlassKit } from './glass.js?v=mxyctcor';
-import { phoneHTML, startWnTicker } from './wnview.js?v=mxyctcor';
+import { cardHTML, SUITS, rankLabel } from './baba.js?v=mxyd2mcj';
+import { check, canPlay, TITLES } from './dfg.js?v=mxyd2mcj';
+import { GlassKit } from './glass.js?v=mxyd2mcj';
+import { phoneHTML, startWnTicker } from './wnview.js?v=mxyd2mcj';
 
 const S = { roster: undefined, claims: undefined, game: undefined, settings: undefined, scores: undefined, bingo: undefined };
 const main = $('#main');
