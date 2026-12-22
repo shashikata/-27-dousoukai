@@ -1,5 +1,5 @@
 // 3画面で共通の表示まわり
-import { esc, arr } from './common.js?v=mxyt1rbs';
+import { esc, arr } from './common.js?v=mxytmahu';
 
 // その人のスマホに出す画面。司会が「始める」で配信した画面（game/assign/{pid}）。phoneFollow なら司会のモードに合わせる
 export function phoneMode(game, pid) {
@@ -243,7 +243,7 @@ export function visibleDrawn(bingo, now) {
   return { list: d, pending: false };
 }
 
-export const choiceHTML = (i, text, extra = '') => `<span class="mark">${SHAPES[i].mark}</span>${text != null ? `<span class="ctext">${esc(text)}</span>` : ''}${extra}`;
+export const choiceHTML = (i, text, extra = '') => (!SHAPES[i] ? '<span class="ctext">（未設定）</span>' : `<span class="mark">${SHAPES[i].mark}</span>${text != null ? `<span class="ctext">${esc(text)}</span>` : ''}${extra}`);
 
 // ---- 新しい版の公開に気づいたら「更新」バーを出す（GitHub Pages は HTML を10分ほどキャッシュするため） ----
 (() => {

@@ -18,7 +18,7 @@ setTimeout(() => {
 </script>
 <!-- 開いたとき、動きの JS が読まれる前に中身を見せない（g-ready で外す。付け忘れても2.6秒で出る） -->
 <style>@media (prefers-reduced-motion:no-preference){@supports (clip-path:circle(1px at 0 0)){html:not(.g-ready) :is(#main,#tabBody){animation:g-pre 2.6s step-end both}}}@keyframes g-pre{from{opacity:0}to{opacity:1}}</style>
-<link rel="stylesheet" href="css/style.css?v=mxyt1rbs">
+<link rel="stylesheet" href="css/style.css?v=mxytmahu">
 </head>
 <body class="host">
 <header class="topbar">
@@ -198,14 +198,15 @@ setTimeout(() => {
       <div class="field">選択肢<span class="hint">（2〜4個。空欄は使わない）</span></div>
       <div class="choiceEdit" id="choiceEdit"></div>
     </div>
-    <label class="field" data-for="buzzer free minhaya relay hint">正解（「／」区切り。リレーは答えの候補を全部。ヒント当てはお題を1つ。例: 富士山／ふじさん）<input name="accept" autocomplete="off"></label>
+    <label class="field" data-for="buzzer free minhaya relay hint">正解（「／」区切り。リレーは答えの候補を全部（発表のとき大画面に出る）。ヒント当てはお題を1つ。例: 富士山／ふじさん）<input name="accept" autocomplete="off"></label>
+    <label class="field" data-for="relay">運営メモ（解答例など。司会だけに見える）<textarea name="memo" rows="4" maxlength="4000" placeholder="例: りんご、みかん、もも…（「トマト」は×にする）"></textarea></label>
     <div class="row wrap">
       <label class="field small" data-for="choice majority free relay hint">制限時間(秒)<input name="limit" type="number" min="5" max="1800"></label>
       <label class="field small">配点<input name="points" type="number" min="0" max="10000"></label>
       <label class="field small" data-for="buzzer minhaya">誤答の減点<input name="penalty" type="number" min="0" max="10000"></label>
       <label class="field small" data-for="minhaya">表示速度(文字/秒)<input name="cps" type="number" min="1" max="30"></label>
       <label class="field small" data-for="relay">答える人数<input name="runners" type="number" min="1" max="30"></label>
-      <label class="field small" data-for="relay">往復（1→5→5→1）<input name="back" type="checkbox"></label>
+      <label class="field small chkf" data-for="relay">往復（1→5→5→1）<input name="back" type="checkbox"></label>
     </div>
     <p class="hint" id="qTypeHint"></p>
     <div class="row between">
@@ -215,7 +216,7 @@ setTimeout(() => {
   </form>
 </dialog>
 
-<script type="module" src="js/host.js?v=mxyt1rbs"></script>
+<script type="module" src="js/host.js?v=mxytmahu"></script>
 <div id="scrModal" class="scr-modal" hidden><div class="scr-bar"><b id="scrTitle">大画面</b><button class="btn sm" type="button" id="scrFs">全画面</button><button class="btn sm" type="button" id="scrClose">閉じる</button></div><div class="scr-fit"><iframe id="scrFrame" title="大画面"></iframe></div></div>
 </body>
 </html>

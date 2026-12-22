@@ -1,12 +1,12 @@
 // 参加者画面（スマホ）。answers / buzz に書くだけで、判定は司会画面が行う。
-import { initDB } from './db.js?v=mxyt1rbs';
-import { $, esc, arr, loginKey, normPass, bingoCard, bingoStatus, bingoLetter, keepAwake } from './common.js?v=mxyt1rbs';
-import { SHAPES, TYPE_SHORT, connBanner, toast, minhayaShown, startTicker, view, ranking, rosterList, visibleDrawn, choiceHTML, dispName, stateKey, phoneMode, drawTimer, drawEnd, teamScores, teamName, TEAM_COLORS, shrinkImage, qimgLoader , infoHTML, barAttrs, secAttrs, qTimerSource, fuwa, gReady, relaySeq, secUnit, limText } from './ui.js?v=mxyt1rbs';
+import { initDB } from './db.js?v=mxytmahu';
+import { $, esc, arr, loginKey, normPass, bingoCard, bingoStatus, bingoLetter, keepAwake } from './common.js?v=mxytmahu';
+import { SHAPES, TYPE_SHORT, connBanner, toast, minhayaShown, startTicker, view, ranking, rosterList, visibleDrawn, choiceHTML, dispName, stateKey, phoneMode, drawTimer, drawEnd, teamScores, teamName, TEAM_COLORS, shrinkImage, qimgLoader , infoHTML, barAttrs, secAttrs, qTimerSource, fuwa, gReady, relaySeq, secUnit, limText } from './ui.js?v=mxytmahu';
 qTimerSource(() => S.game?.q);
-import { cardHTML, SUITS, rankLabel } from './baba.js?v=mxyt1rbs';
-import { check, canPlay, TITLES } from './dfg.js?v=mxyt1rbs';
-import { GlassKit } from './glass.js?v=mxyt1rbs';
-import { phoneHTML, startWnTicker } from './wnview.js?v=mxyt1rbs';
+import { cardHTML, SUITS, rankLabel } from './baba.js?v=mxytmahu';
+import { check, canPlay, TITLES } from './dfg.js?v=mxytmahu';
+import { GlassKit } from './glass.js?v=mxytmahu';
+import { phoneHTML, startWnTicker } from './wnview.js?v=mxytmahu';
 
 const S = { roster: undefined, claims: undefined, game: undefined, settings: undefined, scores: undefined, bingo: undefined };
 const main = $('#main');
@@ -65,9 +65,10 @@ const showQ = () => S.settings?.showQuestionOnPhone !== false;
 const vib = (ms = 40) => navigator.vibrate?.(ms);
 
 // この端末で何を答えたかの記録（answers は司会しか読めないので手元に持つ）
+const memBak = new Map();
 const mem = {
-  get: (k) => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } },
-  set: (k, v) => localStorage.setItem(k, JSON.stringify(v)),
+  get: (k) => { if (memBak.has(k)) return memBak.get(k); try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } },
+  set: (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { memBak.set(k, v); } }, // 容量不足・プライベートモードでも動くように
 };
 const myAns = (rk) => mem.get(`ans:${rk}`);
 const myBuzz = (rk) => mem.get(`buzz:${rk}`);
@@ -842,12 +843,16 @@ async function sendAnswer(v) {
     await db.set(`answers/${q.key}/${pid}`, { v, at: db.TS });
     mem.set(k, { v }); vib();
   } catch {
-    toast('締め切りに間に合わなかった…');
+    // まだ受付中なら押し直せるように描き直す（前は選択肢が押せないまま固まっていた）
+    const g = S.game?.q; const live = g?.key === q.key && g.phase === 'open' && (g.acceptAnswers !== false || g.answerer === pid) && (!g.deadline || db.now() < g.deadline);
+    toast(live ? '送れませんでした。もう一度押してね（別の端末で回答済みのときは送れません）' : '締め切りに間に合わなかった…', 4000);
+    show.reset();
   } finally { sending.delete(k); render(); }
 }
 async function buzz() {
   const pid = myPid(); const q = S.game?.q; if (!pid || !q) return;
   const k = `buzz:${q.key}`; if (sending.has(k) || myBuzz(q.key)) return;
+  if (q.readStart && db.now() < q.readStart) { toast('問題が出てから押してね'); show.reset(); return render(); }
   sending.add(k); vib(80);
   try { await db.set(`buzz/${q.key}/${pid}`, { at: db.TS }); mem.set(k, 1); } catch { toast('押せなかった…'); } finally { sending.delete(k); show.reset(); render(); }
 }

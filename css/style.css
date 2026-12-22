@@ -1457,3 +1457,27 @@ html.lite .glx > i { -webkit-backdrop-filter: none !important; backdrop-filter: 
 .s-relay .rl-dir { grid-column: 1 / -1; margin: 0; font-size: 1.4vw; font-weight: 600; color: var(--text-2); text-align: left; }
 .s-relay .rl-dir.back { text-align: right; }
 .rl-h { margin: 12px 0 4px; } .rl-h b { color: var(--text); }
+
+/* ---- クイズの進行（司会） ---- */
+.qsteps { list-style: none; display: flex; gap: 4px; margin: 0 0 14px; padding: 0; }
+.qsteps li { flex: 1; min-width: 0; padding: 8px 4px 0; border-top: 3px solid var(--fill); color: var(--text-2); font-size: .8rem; text-align: center; }
+.qsteps li.did { border-top-color: color-mix(in srgb, var(--accent) 45%, transparent); }
+.qsteps li.on { border-top-color: var(--accent); color: var(--text); font-weight: 600; }
+.actbox { margin: 14px 0; padding: 14px; border-radius: 16px; background: color-mix(in srgb, var(--accent) 10%, transparent); text-align: center; }
+.actbox .act-msg { margin: 0 0 10px; font-size: .95rem; line-height: 1.5; }
+.actbox .act-msg .who1 { font-size: 1.35rem; font-weight: 600; }
+.actbox .stepbtn { margin: 0; width: 100%; }
+.actbox .btn.ghost { margin-top: 10px; }
+.actbox .warn { margin: 10px 0 0; }
+.actbox .relay-now { display: block; margin: 0; padding: 0; background: none; }
+.actbox .relay-now > span { display: block; }
+.ox2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.ox2 .btn { margin: 0; width: 100%; min-height: 60px; }
+.dest { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 8px 0; padding: 8px 12px; border-radius: 12px; background: var(--fill); font-size: .88rem; }
+.dest.ng { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ng) 60%, transparent); }
+.dest .btn { margin: 0; flex: none; }
+.qopts { margin-top: 12px; }
+.qmemo { margin: 10px 0; padding: 10px 14px; border-radius: 12px; background: var(--fill); }
+.qmemo summary { cursor: pointer; font-weight: 500; }
+.qmemo-t { margin: 10px 0; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.6; max-height: 40vh; overflow: auto; }
+.chkf input[type=checkbox] { display: block; width: 24px; height: 24px; margin: 10px 0 0; accent-color: var(--accent); }

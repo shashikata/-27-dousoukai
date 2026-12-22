@@ -1,12 +1,12 @@
 // 大画面（プロジェクター用）。読むだけで、何も書き込まない。
-import { initDB } from './db.js?v=mxyt1rbs';
-import { $, esc, arr, bingoLetter, keepAwake, normalizeAnswer } from './common.js?v=mxyt1rbs';
-import { gReady, relaySeq, relayHTML, limText, SCR_LAYOUTS, scrLayout, SCR_AREAS, SHAPES, TYPE_SHORT, connBanner, minhayaShown, startTicker, view, ranking, rosterList, visibleDrawn, pageURL, choiceHTML, dispName, stateKey, drawTimer, drawEnd, teamScores, TEAM_COLORS, qimgLoader, fuwa, barAttrs, secAttrs, qTimerSource } from './ui.js?v=mxyt1rbs';
+import { initDB } from './db.js?v=mxytmahu';
+import { $, esc, arr, bingoLetter, keepAwake, normalizeAnswer } from './common.js?v=mxytmahu';
+import { gReady, relaySeq, relayHTML, limText, phoneMode, SCR_LAYOUTS, scrLayout, SCR_AREAS, SHAPES, TYPE_SHORT, connBanner, minhayaShown, startTicker, view, ranking, rosterList, visibleDrawn, pageURL, choiceHTML, dispName, stateKey, drawTimer, drawEnd, teamScores, TEAM_COLORS, qimgLoader, fuwa, barAttrs, secAttrs, qTimerSource } from './ui.js?v=mxytmahu';
 qTimerSource(() => S.game?.q);
-import { TITLES } from './dfg.js?v=mxyt1rbs';
-import { cardHTML } from './baba.js?v=mxyt1rbs';
-import { GlassKit } from './glass.js?v=mxyt1rbs';
-import { screenHTML, startWnTicker } from './wnview.js?v=mxyt1rbs';
+import { TITLES } from './dfg.js?v=mxytmahu';
+import { cardHTML } from './baba.js?v=mxytmahu';
+import { GlassKit } from './glass.js?v=mxytmahu';
+import { screenHTML, startWnTicker } from './wnview.js?v=mxytmahu';
 
 const S = { roster: undefined, claims: undefined, game: undefined, settings: undefined, scores: undefined, bingo: undefined };
 const stage = $('#stage');
@@ -384,7 +384,7 @@ function renderQuiz(q) {
   }
   const timer = q.deadline && q.phase === 'open' ? `<div class="s-timer"><b ${secAttrs(q)}></b><div class="bar"><i ${barAttrs(q)}></i></div></div>` : '';
   const sb = {}; if (S.game?.baba?.sep) for (const t of Object.values(S.game.baba.tables || {})) if (t.turn) for (const p of arr(t.seats)) sb[p] = 1;
-  const nClaim = Object.keys(S.claims || {}).filter((p) => S.roster?.[p] && !S.roster[p].noQuiz && !sb[p]).length;
+  const nClaim = Object.keys(S.claims || {}).filter((p) => S.roster?.[p] && !S.roster[p].noQuiz && !sb[p] && phoneMode(S.game, p) === 'quiz').length; // 司会画面と同じ数え方
   if (q.phase === 'reveal') return renderReveal(q, head);
   const status = q.phase === 'closed' ? '<div class="s-status">締め切り！</div>' : q.phase === 'judging' ? '<div class="s-status">判定中…</div>' : '';
   switch (q.type) {

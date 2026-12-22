@@ -2,8 +2,8 @@
 // memos/{id}: { title, body, at, files/{fid}: { name, type, size, at } }
 // memoFiles/{fid}: dataURL（本体。開くときだけ読む）  memoThumbs/{fid}: 画像のサムネ（360px）
 // ファイルは Firebase に置く（Public のリポジトリには入れない）
-import { esc } from './common.js?v=mxyt1rbs';
-import { toast, shrinkImage } from './ui.js?v=mxyt1rbs';
+import { esc } from './common.js?v=mxytmahu';
+import { toast, shrinkImage } from './ui.js?v=mxytmahu';
 
 const MAX_RAW = 7 * 1024 * 1024; // 1ファイル 7MB まで（base64 で 10MB 未満に収める）
 const $ = (s, r = document) => r.querySelector(s);
