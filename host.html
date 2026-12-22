@@ -16,7 +16,7 @@ setTimeout(() => {
   el.innerHTML = '<p>つながりません</p><p style="font-size:.6em;opacity:.7">電波を確認して、読み込み直してね。' + (window.__loadErr ? '<br><small>' + window.__loadErr.replace(/[<>&]/g, '') + '</small>' : '') + '</p><button class="btn primary" onclick="location.reload()">読み込み直す</button>';
 }, 12000);
 </script>
-<link rel="stylesheet" href="css/style.css?v=mxx25e5k">
+<link rel="stylesheet" href="css/style.css?v=mxyctcor">
 </head>
 <body class="host">
 <header class="topbar">
@@ -34,6 +34,7 @@ setTimeout(() => {
 </nav>
 <main id="main"><div class="card center">接続中…</div></main>
 
+<div id="tabBody">
 <section id="tab-run" class="tab" hidden>
  <div class="run-grid">
   <div class="run-main">
@@ -172,6 +173,7 @@ setTimeout(() => {
   </div>
 </section>
 
+</div>
 <dialog id="paidDlg" class="paid-dlg"><p id="paidDlgT"></p><img id="paidDlgImg" alt="振込画面"><form method="dialog"><button class="btn">閉じる</button></form></dialog>
 <dialog id="qDialog">
   <form id="qForm" method="dialog">
@@ -208,7 +210,7 @@ setTimeout(() => {
   </form>
 </dialog>
 
-<script type="module" src="js/host.js?v=mxx25e5k"></script>
+<script type="module" src="js/host.js?v=mxyctcor"></script>
 <div id="scrModal" class="scr-modal" hidden><div class="scr-bar"><b id="scrTitle">大画面</b><button class="btn sm" type="button" id="scrFs">全画面</button><button class="btn sm" type="button" id="scrClose">閉じる</button></div><div class="scr-fit"><iframe id="scrFrame" title="大画面"></iframe></div></div>
 </body>
 </html>

@@ -1,15 +1,26 @@
 // 大画面（プロジェクター用）。読むだけで、何も書き込まない。
-import { initDB } from './db.js?v=mxx25e5k';
-import { $, esc, arr, bingoLetter, keepAwake, normalizeAnswer } from './common.js?v=mxx25e5k';
-import { SCR_LAYOUTS, scrLayout, SCR_AREAS, SHAPES, TYPE_SHORT, connBanner, minhayaShown, startTicker, view, ranking, rosterList, visibleDrawn, pageURL, choiceHTML, dispName, stateKey, drawTimer, drawEnd, teamScores, TEAM_COLORS, qimgLoader , barAttrs, secAttrs, qTimerSource } from './ui.js?v=mxx25e5k';
+import { initDB } from './db.js?v=mxyctcor';
+import { $, esc, arr, bingoLetter, keepAwake, normalizeAnswer } from './common.js?v=mxyctcor';
+import { SCR_LAYOUTS, scrLayout, SCR_AREAS, SHAPES, TYPE_SHORT, connBanner, minhayaShown, startTicker, view, ranking, rosterList, visibleDrawn, pageURL, choiceHTML, dispName, stateKey, drawTimer, drawEnd, teamScores, TEAM_COLORS, qimgLoader , barAttrs, secAttrs, qTimerSource } from './ui.js?v=mxyctcor';
 qTimerSource(() => S.game?.q);
-import { TITLES } from './dfg.js?v=mxx25e5k';
-import { cardHTML } from './baba.js?v=mxx25e5k';
-import { screenHTML, startWnTicker } from './wnview.js?v=mxx25e5k';
+import { TITLES } from './dfg.js?v=mxyctcor';
+import { cardHTML } from './baba.js?v=mxyctcor';
+import { GlassKit } from './glass.js?v=mxyctcor';
+import { screenHTML, startWnTicker } from './wnview.js?v=mxyctcor';
 
 const S = { roster: undefined, claims: undefined, game: undefined, settings: undefined, scores: undefined, bingo: undefined };
 const stage = $('#stage');
-const show = view(stage);
+// 出すものが切り替わったときだけガラスの動き。順位・写真・クイズの途中は、それぞれの演出のまま。分割の中とプレビューでは使わない
+const glass = window.top !== window ? null : GlassKit({
+  root: '#stage', title: '#stage .s-title, #stage .s-big', pane: '.s-cell, .sb-table', box: { '.s-cell': 'iframe' },
+  text: '.s-center > *, #stage > :not(.s-center):not(:has(.s-cell, .sb-table))',
+});
+const OWN = ['rank', 'ph', 'open', 'bz', 'mh', 'rl', 'hn', 'pt', 'rv', 'unk'];
+const show = view(stage, (kind, last) => {
+  if (!glass) return false;
+  if (last !== undefined && (OWN.includes(kind) || (kind === last && kind !== 'multi'))) { glass.off(); return false; }
+  glass.go(); return true;
+});
 let db;
 try {
   db = await initDB();

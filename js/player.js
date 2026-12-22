@@ -1,15 +1,33 @@
 // 参加者画面（スマホ）。answers / buzz に書くだけで、判定は司会画面が行う。
-import { initDB } from './db.js?v=mxx25e5k';
-import { $, esc, arr, loginKey, normPass, bingoCard, bingoStatus, bingoLetter, keepAwake } from './common.js?v=mxx25e5k';
-import { SHAPES, TYPE_SHORT, connBanner, toast, minhayaShown, startTicker, view, ranking, rosterList, visibleDrawn, choiceHTML, dispName, stateKey, phoneMode, drawTimer, drawEnd, teamScores, teamName, TEAM_COLORS, shrinkImage, qimgLoader , infoHTML, barAttrs, secAttrs, qTimerSource } from './ui.js?v=mxx25e5k';
+import { initDB } from './db.js?v=mxyctcor';
+import { $, esc, arr, loginKey, normPass, bingoCard, bingoStatus, bingoLetter, keepAwake } from './common.js?v=mxyctcor';
+import { SHAPES, TYPE_SHORT, connBanner, toast, minhayaShown, startTicker, view, ranking, rosterList, visibleDrawn, choiceHTML, dispName, stateKey, phoneMode, drawTimer, drawEnd, teamScores, teamName, TEAM_COLORS, shrinkImage, qimgLoader , infoHTML, barAttrs, secAttrs, qTimerSource } from './ui.js?v=mxyctcor';
 qTimerSource(() => S.game?.q);
-import { cardHTML, SUITS, rankLabel } from './baba.js?v=mxx25e5k';
-import { check, canPlay, TITLES } from './dfg.js?v=mxx25e5k';
-import { phoneHTML, startWnTicker } from './wnview.js?v=mxx25e5k';
+import { cardHTML, SUITS, rankLabel } from './baba.js?v=mxyctcor';
+import { check, canPlay, TITLES } from './dfg.js?v=mxyctcor';
+import { GlassKit } from './glass.js?v=mxyctcor';
+import { phoneHTML, startWnTicker } from './wnview.js?v=mxyctcor';
 
 const S = { roster: undefined, claims: undefined, game: undefined, settings: undefined, scores: undefined, bingo: undefined };
 const main = $('#main');
-const show = view(main);
+// 画面の切り替えはガラスの動き。クイズの答える場面は中身が遅れると不利なので使わない（ふわっとだけ）
+const glass = window.top !== window ? null : GlassKit({
+  root: '#main', title: '#me:not([hidden]), body:not(:has(#me:not([hidden]))) #brand', pane: '.card',
+  text: '#main > :not(.card):not(:has(.card))', tap: '.btn, #me',
+});
+const TIMED = ['open', 'bz', 'mh', 'rl', 'hn', 'pt'];
+const QKINDS = [...TIMED, 'ready', 'watch', 'done', 'closed', 'rv', 'unk'];
+const grp = (k) => (QKINDS.includes(k) ? 'quiz' : k.split('-')[0]);
+let glassAt = -1e9;
+const show = view(main, (kind, last) => {
+  if (!glass) return false;
+  const now = performance.now();
+  // 同じ画面の細かい更新では動かさない（始まってすぐ届いた続きだけは、続けて動かす）
+  const same = kind === last ? now - glassAt < 350 : grp(kind) === grp(last || '') && kind !== 'ready' && !/-(wait|load)$/.test(last);
+  if (last !== undefined && (kind === last ? !same : same || TIMED.includes(kind))) { glass.off(); return false; }
+  if (kind !== last) glassAt = now;
+  glass.go(); return true;
+});
 let db;
 try {
   db = await initDB();

@@ -1,12 +1,13 @@
 // 司会画面。判定・集計・得点計算はすべてここで行う。
-import { initDB } from './db.js?v=mxx25e5k';
-import { parse, check, has8, sortHand, TITLES } from './dfg.js?v=mxx25e5k';
-import { SAMPLE_QS } from './samples.js?v=mxx25e5k';
-import { initMemo } from './memo.js?v=mxx25e5k';
-import { initWN } from './wnhost.js?v=mxx25e5k';
-import { cardHTML, deck, deckCount, shuffle, dropPairs, splitTables, seatOrder, nextActive, isJoker, rankOf } from './baba.js?v=mxx25e5k';
-import { $, esc, arr, QTYPES, loginKey, normPass, idOf, passOf, pad2, normalizeAnswer, isCorrectText, speedScore, bingoCard, bingoStatus, bingoLetter, keepAwake } from './common.js?v=mxx25e5k';
-import { SCR_LAYOUTS, scrLayout, SCR_AREAS, SHAPES, TYPE_SHORT, connBanner, toast, minhayaShown, startTicker, pageURL, withParams, rosterList, ranking, choiceHTML, dispName as pubDispName, stateKey, phoneMode, fuwa, SCREEN_NAMES, drawTimer, drawEnd, teamScores, teamName, TEAM_COLORS, shrinkImage, qimgLoader , infoHTML, barAttrs, secAttrs, qTimerSource } from './ui.js?v=mxx25e5k';
+import { initDB } from './db.js?v=mxyctcor';
+import { parse, check, has8, sortHand, TITLES } from './dfg.js?v=mxyctcor';
+import { GlassKit } from './glass.js?v=mxyctcor';
+import { SAMPLE_QS } from './samples.js?v=mxyctcor';
+import { initMemo } from './memo.js?v=mxyctcor';
+import { initWN } from './wnhost.js?v=mxyctcor';
+import { cardHTML, deck, deckCount, shuffle, dropPairs, splitTables, seatOrder, nextActive, isJoker, rankOf } from './baba.js?v=mxyctcor';
+import { $, esc, arr, QTYPES, loginKey, normPass, idOf, passOf, pad2, normalizeAnswer, isCorrectText, speedScore, bingoCard, bingoStatus, bingoLetter, keepAwake } from './common.js?v=mxyctcor';
+import { SCR_LAYOUTS, scrLayout, SCR_AREAS, SHAPES, TYPE_SHORT, connBanner, toast, minhayaShown, startTicker, pageURL, withParams, rosterList, ranking, choiceHTML, dispName as pubDispName, stateKey, phoneMode, SCREEN_NAMES, drawTimer, drawEnd, teamScores, teamName, TEAM_COLORS, shrinkImage, qimgLoader , infoHTML, barAttrs, secAttrs, qTimerSource } from './ui.js?v=mxyctcor';
 qTimerSource(() => S.game?.q);
 
 const S = { admins: undefined, settings: null, roster: null, claims: null, qbank: null, game: null, scores: null, bingo: null, invites: null, secrets: null, results: null, answers: {}, buzz: {} };
@@ -59,15 +60,19 @@ let currentRk = null; let unsubA = null; let unsubB = null;
 const WIDE = matchMedia('(min-width: 1200px)');
 function openWide() { if (WIDE.matches) for (const d of document.querySelectorAll('details.wide-open')) d.open = true; }
 // 右の列：上のボタンで下の中身だけ切り替える（この端末に覚える）
+// 画面の切り替えのガラスの動き（glass.js）。動かすのはタブ・モード・右の列の切り替えだけ
+const glassTab = GlassKit({ root: '#tabBody', title: '#brand', pane: '.card, #runPanel, #runPanel2, #deliverPanel', box: { '#runPanel': '.card', '#runPanel2': '.card', '#deliverPanel': '.card' }, tap: '#tabs button' });
+const glassMode = GlassKit({ root: '.run-main', title: '#modebar .on', pane: '#runPanel', box: { '#runPanel': '.card' }, tap: '#modebar button, #runPanel .btn', open: false });
+const glassSide = GlassKit({ root: '.side-card', title: '#sideTabs .on', pane: '.side-pane', tap: '#sideTabs button', open: false });
 let sideSel = localStorage.getItem('hostSide') || 'screen';
 function showSide(name) {
   if (name) { sideSel = name; localStorage.setItem('hostSide', name); }
   let cur = $(`#sideTabs [data-side="${sideSel}"]`); if (!cur || cur.hidden) { cur = $('#sideTabs [data-side="screen"]'); }
   const k = cur.dataset.side;
   for (const b of document.querySelectorAll('#sideTabs button')) { b.classList.toggle('on', b === cur); b.setAttribute('aria-selected', b === cur); }
-  for (const p of document.querySelectorAll('.side-pane')) { const on = p.dataset.pane === k; if (on && p.hidden) fuwa(p); p.hidden = !on; }
+  for (const p of document.querySelectorAll('.side-pane')) { p.hidden = p.dataset.pane !== k; }
 }
-$('#sideTabs').addEventListener('click', (e) => { const b = e.target.closest('[data-side]'); if (b) showSide(b.dataset.side); });
+$('#sideTabs').addEventListener('click', (e) => { const b = e.target.closest('[data-side]'); if (b) { if (b.dataset.side !== sideSel) glassSide.go(); showSide(b.dataset.side); } });
 showSide();
 WIDE.addEventListener?.('change', openWide);
 // Firebase のルールが古いと、新しい機能の書き込みが全部はじかれる。起動時に確かめて、古ければ上に大きく出す
@@ -139,9 +144,9 @@ function renderInfo() {
 
 // ---------- タブ ----------
 function showTab(name) {
+  if ($(`#tab-${name}`).hidden) glassTab.go();
   for (const b of document.querySelectorAll('#tabs button')) b.classList.toggle('on', b.dataset.tab === name);
   for (const s of document.querySelectorAll('.tab')) s.hidden = s.id !== `tab-${name}`;
-  fuwa($(`#tab-${name}`));
   if (name === 'roster') fillRosterText(true);
   if (name === 'settings') renderSettings();
 }
@@ -223,8 +228,8 @@ function renderRun() {
   const keep = new Set([...document.querySelectorAll('#runPanel details[data-keep][open], #runPanel2 details[data-keep][open]')].map((x) => x.dataset.keep));
   const jumpOpen = el.querySelector('.qjump')?.open;
   el.dataset.state = stateKey(S.game);
+  if (renderRun.m !== m) { if (renderRun.m !== undefined && !$('#tab-run').hidden) glassMode.go(); renderRun.m = m; }
   el.innerHTML = panelHTML(m);
-  if (renderRun.m !== m) { if (renderRun.m !== undefined) fuwa(el); renderRun.m = m; }
   const m2 = mode2 && mode2 !== m ? mode2 : '';
   const el2 = $('#runPanel2'); const j2 = el2.querySelector('.qjump')?.open;
   el2.hidden = !m2; el2.innerHTML = m2 ? panelHTML(m2) : '';

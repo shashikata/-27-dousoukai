@@ -1,5 +1,5 @@
 // 3画面で共通の表示まわり
-import { esc, arr } from './common.js?v=mxx25e5k';
+import { esc, arr } from './common.js?v=mxyctcor';
 
 // その人のスマホに出す画面。司会が「始める」で配信した画面（game/assign/{pid}）。phoneFollow なら司会のモードに合わせる
 export function phoneMode(game, pid) {
@@ -171,14 +171,16 @@ export function drawEnd(el, settings, now) {
 }
 
 // 同じ見た目のときは描き直さない（入力中の欄が消えないように）
-export function view(el) {
+// nav(kind, 前のkind, sig)：描き替える直前に呼ぶ。true を返したらガラスの動き（glass.js）に任せて、ふわっとは出さない
+export function view(el, nav) {
   let last; let lastKind;
   const fn = (sig, html) => {
     if (sig === last) return false;
     const kind = String(sig).split(':')[0]; const anim = lastKind !== undefined && kind !== lastKind;
+    const glass = nav?.(kind, lastKind, sig);
     last = sig; lastKind = kind;
     el.innerHTML = typeof html === 'function' ? html() : html;
-    if (anim) fuwa(el);
+    if (anim && !glass) fuwa(el);
     el.querySelector('[autofocus]')?.focus(); return true;
   };
   fn.reset = () => { last = undefined; };
