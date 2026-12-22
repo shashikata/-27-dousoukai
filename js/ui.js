@@ -1,5 +1,5 @@
 // 3画面で共通の表示まわり
-import { esc, arr } from './common.js?v=mxyu157b';
+import { esc, arr } from './common.js?v=mxyv3rp3';
 
 // その人のスマホに出す画面。司会が「始める」で配信した画面（game/assign/{pid}）。phoneFollow なら司会のモードに合わせる
 export function phoneMode(game, pid) {
@@ -195,8 +195,9 @@ export function view(el, nav) {
     if (sig === last) return false;
     const kind = String(sig).split(':')[0]; const anim = lastKind !== undefined && kind !== lastKind;
     const glass = nav?.(kind, lastKind, sig);
+    const h = typeof html === 'function' ? html() : html; // 作る途中で失敗したら、次の描き替えでやり直せるように印は後で付ける
     last = sig; lastKind = kind;
-    el.innerHTML = typeof html === 'function' ? html() : html;
+    el.innerHTML = h;
     if (el.id === 'main' || el.id === 'stage') gReady();
     if (anim && !glass) fuwa(el);
     el.querySelector('[autofocus]')?.focus(); return true;

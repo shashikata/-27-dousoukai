@@ -1,12 +1,12 @@
 // 大画面（プロジェクター用）。読むだけで、何も書き込まない。
-import { initDB } from './db.js?v=mxyu157b';
-import { $, esc, arr, bingoLetter, keepAwake, normalizeAnswer } from './common.js?v=mxyu157b';
-import { gReady, relaySeq, relayHTML, limText, phoneMode, SCR_LAYOUTS, scrLayout, SCR_AREAS, SHAPES, TYPE_SHORT, connBanner, minhayaShown, startTicker, view, ranking, rosterList, visibleDrawn, pageURL, choiceHTML, dispName, stateKey, drawTimer, drawEnd, teamScores, TEAM_COLORS, qimgLoader, fuwa, barAttrs, secAttrs, qTimerSource } from './ui.js?v=mxyu157b';
+import { initDB } from './db.js?v=mxyv3rp3';
+import { $, esc, arr, bingoLetter, keepAwake, normalizeAnswer } from './common.js?v=mxyv3rp3';
+import { gReady, relaySeq, relayHTML, limText, phoneMode, SCR_LAYOUTS, scrLayout, SCR_AREAS, SHAPES, TYPE_SHORT, connBanner, minhayaShown, startTicker, view, ranking, rosterList, visibleDrawn, pageURL, choiceHTML, dispName, stateKey, drawTimer, drawEnd, teamScores, TEAM_COLORS, qimgLoader, fuwa, barAttrs, secAttrs, qTimerSource } from './ui.js?v=mxyv3rp3';
 qTimerSource(() => S.game?.q);
-import { TITLES } from './dfg.js?v=mxyu157b';
-import { cardHTML } from './baba.js?v=mxyu157b';
-import { GlassKit } from './glass.js?v=mxyu157b';
-import { screenHTML, startWnTicker } from './wnview.js?v=mxyu157b';
+import { TITLES } from './dfg.js?v=mxyv3rp3';
+import { cardHTML } from './baba.js?v=mxyv3rp3';
+import { GlassKit } from './glass.js?v=mxyv3rp3';
+import { screenHTML, startWnTicker } from './wnview.js?v=mxyv3rp3';
 
 const S = { roster: undefined, claims: undefined, game: undefined, settings: undefined, scores: undefined, bingo: undefined };
 const stage = $('#stage');
@@ -35,8 +35,8 @@ try {
 }
 connBanner(db);
 keepAwake();
-for (const k of Object.keys(S)) db.sub(k, (v) => { S[k] = v; if (k === 'game') { onAward(); onFlash(); } render(); });
-startTicker(db, (now) => { tick(now); if (!CHILD) { drawTimer($('#tmr'), S.game?.timer, now); drawEnd($('#endc'), S.settings, now); timerSound(now); } render(); });
+for (const k of Object.keys(S)) db.sub(k, (v) => { S[k] = v; if (k === 'game') { onAward(); onFlash(); } render(); try { tick(db.now()); } catch { /* 起動中 */ } });
+startTicker(db, (now) => { if (!CHILD) { drawTimer($('#tmr'), S.game?.timer, now); drawEnd($('#endc'), S.settings, now); timerSound(now); } render(); tick(now); }); // 描き替えたあとに問題文を入れる
 startWnTicker(() => db.now());
 
 if ($('#fs')) $('#fs').onclick = () => { document.documentElement.requestFullscreen?.(); };
@@ -390,12 +390,12 @@ function renderQuiz(q) {
   switch (q.type) {
     case 'choice': case 'majority': {
       const ch = arr(q.choices);
-      return show(`open:${q.key}:${q.phase}:${q.answeredCount}`, () => `${head}<p class="s-qtext">${esc(q.text)}</p>
-        <div class="s-choices n${ch.length}">${ch.map((t, i) => `<div class="s-choice ${SHAPES[i].cls}">${choiceHTML(i, t)}</div>`).join('')}</div>
+      return show(`open:${q.key}:${q.phase}:${q.answeredCount}:${nClaim}`, () => `${head}<p class="s-qtext">${esc(q.text)}</p>
+        <div class="s-choices n${ch.length}">${ch.map((t, i) => `<div class="s-choice ${SHAPES[i]?.cls || ''}">${choiceHTML(i, t)}</div>`).join('')}</div>
         <div class="s-foot">${timer}<div class="s-answered">回答 <b>${q.answeredCount || 0}</b> / ${nClaim}</div>${status}</div>`);
     }
     case 'free':
-      return show(`open:${q.key}:${q.phase}:${q.answeredCount}`, () => `${head}<p class="s-qtext xl">${esc(q.text)}</p>
+      return show(`open:${q.key}:${q.phase}:${q.answeredCount}:${nClaim}`, () => `${head}<p class="s-qtext xl">${esc(q.text)}</p>
         <div class="s-foot">${timer}<div class="s-answered">回答 <b>${q.answeredCount || 0}</b> / ${nClaim}</div>${status}</div>`);
     case 'buzzer': {
       const queue = arr(q.queue);
@@ -433,13 +433,13 @@ function renderQuiz(q) {
 
 function renderReveal(q, head) {
   const r = q.result || {};
-  show(`rv:${q.key}`, () => {
+  show(`rv:${q.key}:${JSON.stringify(q.result?.gains || {})}:${q.result?.winner || ''}`, () => {
     const gains = Object.entries(r.gains || {}).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]);
     const ch = arr(q.choices); const c = arr(r.counts); const max = Math.max(1, ...c);
     let body = '';
     if (q.type === 'choice' || q.type === 'majority') {
       const correct = q.type === 'choice' ? [r.correct] : arr(r.correct);
-      body = `<p class="s-qtext sm">${esc(q.text)}</p><div class="s-result">${ch.map((t, i) => `<div class="s-rrow ${SHAPES[i].cls} ${correct.includes(i) ? 'correct' : 'dim'}">
+      body = `<p class="s-qtext sm">${esc(q.text)}</p><div class="s-result">${ch.map((t, i) => `<div class="s-rrow ${SHAPES[i]?.cls || ''} ${correct.includes(i) ? 'correct' : 'dim'}">
         <div class="lbl">${choiceHTML(i, t)}</div><div class="s-rbar"><i style="--w:${(c[i] || 0) / max}"></i></div><b>${c[i] || 0}人</b></div>`).join('')}</div>`;
       if (q.type === 'choice' && gains.length) body += `<div class="s-fast"><span>早かった人</span>${gains.slice(0, 5).map(([p, v], i) => `<em>${i + 1}. ${esc(nameOf(p))} <small>${v}点</small></em>`).join('')}</div>`;
       if (q.type === 'majority') body += `<p class="s-sub">多数派を選んだ ${gains.length}人に ${q.points}点！</p>`;

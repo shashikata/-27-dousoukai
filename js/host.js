@@ -1,13 +1,13 @@
 // 司会画面。判定・集計・得点計算はすべてここで行う。
-import { initDB } from './db.js?v=mxyu157b';
-import { parse, check, has8, sortHand, TITLES } from './dfg.js?v=mxyu157b';
-import { GlassKit } from './glass.js?v=mxyu157b';
-import { SAMPLE_QS } from './samples.js?v=mxyu157b';
-import { initMemo } from './memo.js?v=mxyu157b';
-import { initWN } from './wnhost.js?v=mxyu157b';
-import { cardHTML, deck, deckCount, shuffle, dropPairs, splitTables, seatOrder, nextActive, isJoker, rankOf } from './baba.js?v=mxyu157b';
-import { $, esc, arr, QTYPES, loginKey, normPass, idOf, passOf, pad2, normalizeAnswer, isCorrectText, speedScore, bingoCard, bingoStatus, bingoLetter, keepAwake } from './common.js?v=mxyu157b';
-import { gReady, relaySeq, secUnit, limText, SCR_LAYOUTS, scrLayout, SCR_AREAS, SHAPES, TYPE_SHORT, connBanner, toast, minhayaShown, startTicker, pageURL, withParams, rosterList, ranking, choiceHTML, dispName as pubDispName, stateKey, phoneMode, SCREEN_NAMES, drawTimer, drawEnd, teamScores, teamName, TEAM_COLORS, shrinkImage, qimgLoader , infoHTML, barAttrs, secAttrs, qTimerSource } from './ui.js?v=mxyu157b';
+import { initDB } from './db.js?v=mxyv3rp3';
+import { parse, check, has8, sortHand, TITLES } from './dfg.js?v=mxyv3rp3';
+import { GlassKit } from './glass.js?v=mxyv3rp3';
+import { SAMPLE_QS } from './samples.js?v=mxyv3rp3';
+import { initMemo } from './memo.js?v=mxyv3rp3';
+import { initWN } from './wnhost.js?v=mxyv3rp3';
+import { cardHTML, deck, deckCount, shuffle, dropPairs, splitTables, seatOrder, nextActive, isJoker, rankOf } from './baba.js?v=mxyv3rp3';
+import { $, esc, arr, QTYPES, loginKey, normPass, idOf, passOf, pad2, normalizeAnswer, isCorrectText, speedScore, bingoCard, bingoStatus, bingoLetter, keepAwake } from './common.js?v=mxyv3rp3';
+import { gReady, relaySeq, secUnit, limText, SCR_LAYOUTS, scrLayout, SCR_AREAS, SHAPES, TYPE_SHORT, connBanner, toast, minhayaShown, startTicker, pageURL, withParams, rosterList, ranking, choiceHTML, dispName as pubDispName, stateKey, phoneMode, SCREEN_NAMES, drawTimer, drawEnd, teamScores, teamName, TEAM_COLORS, shrinkImage, qimgLoader , infoHTML, barAttrs, secAttrs, qTimerSource } from './ui.js?v=mxyv3rp3';
 qTimerSource(() => S.game?.q);
 
 const S = { admins: undefined, settings: null, roster: null, claims: null, qbank: null, game: null, scores: null, bingo: null, invites: null, secrets: null, results: null, answers: {}, buzz: {} };
@@ -59,6 +59,9 @@ function showLogin() {
 
 // ---------- 起動 ----------
 let currentRk = null; let unsubA = null; let unsubB = null; const loaded = {};
+let ansIn = false; let buzzIn = false; // この問題の回答・早押しを読み終えたか
+// 読み込み直した直後は、点数や回答が届く前に採点しない（届く前に採点すると、点が上書きされたり正解が時間切れ扱いになる）
+const quizReady = () => !!(loaded.scores && loaded.qbank && loaded.results && loaded.roster && loaded.claims && ansIn && buzzIn);
 const WIDE = matchMedia('(min-width: 1200px)');
 function openWide() { if (WIDE.matches) for (const d of document.querySelectorAll('details.wide-open')) d.open = true; }
 // 右の列：上のボタンで下の中身だけ切り替える（この端末に覚える）
@@ -134,10 +137,10 @@ function startAdmin() {
 function watchRound() {
   const rk = S.game?.q?.key || null;
   if (rk === currentRk) return;
-  currentRk = rk; unsubA?.(); unsubB?.(); S.answers = {}; S.buzz = {}; judge = { rk, ok: {} }; award = {};
+  currentRk = rk; unsubA?.(); unsubB?.(); S.answers = {}; S.buzz = {}; ansIn = false; buzzIn = false; pendingSince = null;
   if (rk) {
-    unsubA = db.sub(`answers/${rk}`, (v) => { S.answers = v || {}; onChange('answers'); });
-    unsubB = db.sub(`buzz/${rk}`, (v) => { S.buzz = v || {}; onChange('buzz'); });
+    unsubA = db.sub(`answers/${rk}`, (v) => { if (rk !== currentRk) return; ansIn = true; S.answers = v || {}; onChange('answers'); });
+    unsubB = db.sub(`buzz/${rk}`, (v) => { if (rk !== currentRk) return; buzzIn = true; S.buzz = v || {}; onChange('buzz'); });
   }
 }
 
@@ -155,6 +158,7 @@ function onChange(k) {
   if (['game', 'qbank', 'answers', 'buzz', 'scores', 'roster', 'claims', 'bingo', 'ballots', 'voteLog'].includes(k) || (['photoThumbs', 'photoMeta', 'settings'].includes(k) && (S.game?.mode === 'photos' || mode2 === 'photos'))) renderRun();
   if (['scores', 'roster', 'claims'].includes(k)) { renderScores(); renderAward(); }
   if (['results', 'roster', 'claims', 'scores'].includes(k)) renderHistory();
+  if (k === 'results' && G()?.phase === 'judging') renderRun();
   if (k === 'game') renderTimerPanel();
   if (['game', 'roster', 'claims', 'scores'].includes(k)) renderTeams();
   if (k === 'qbank' || k === 'game') { if (!chipDrag) renderQList(); renderQLine(); }
@@ -225,6 +229,8 @@ const curQ = () => (G() ? S.qbank?.[G().qid] || {} : {});
 const acceptOf = (q) => arr(q.accept);
 // 裏の書き込み（回答数の更新など）の最中に押されたら、捨てずに終わるのを待ってから実行する。
 // 待っている間に場面が変わっていたら、各操作の中の確認（phase など）で何もしない
+const lock = () => { busy = true; busyAt = Date.now(); };
+const wfail = (e) => { console.error(e); toast('書き込みに失敗: ' + (e?.message || e)); };
 const busyWrap = (fn) => async (...a) => { for (const t = Date.now(); busy;) { if (Date.now() - t > 21000) return; await new Promise((res) => setTimeout(res, 25)); } busy = true; busyAt = Date.now(); try { await fn(...a); } catch (e) { console.error(e); toast('書き込みに失敗: ' + e.message); } finally { busy = false; } };
 let busy = false; let busyAt = 0;
 // 押している間に描き替えるとボタンが消えて「押したのに効かない」になるので、指を離すまで描き替えを待つ
@@ -246,8 +252,9 @@ function tapOK(once) {
 // 通信が切れて書き込みが返ってこないと busy のまま全部止まるので、20秒で解除する
 setInterval(() => { if (busy && Date.now() - busyAt > 20000) busy = false; }, 2000);
 const qimg = qimgLoader({ get: (p) => db.get(p) }, () => renderRun());
-let judge = { rk: null, ok: {} };
-let award = {}; // ポイント形式の問題で配る点 pid → 点
+// 自由記述の○×の切り替えは results/{rk}/j に置く（司会だけが読める。司会端末が2台でも同じ判定になる）
+const jKey = (k) => encodeURIComponent(k).replace(/\./g, '%2E');
+const awardOf = () => G()?.award || {}; // ポイント形式の問題で配る点 pid → 点（game/q/award。司会端末が2台でも同じ）
 
 // ---------- 進行：モード ----------
 const MODES = [['lobby', 'ロビー'], ['quiz', 'クイズ'], ['bingo', 'ビンゴ'], ['photos', '写真'], ['vote', '投票'], ['baba', 'ババ抜き'], ['dfg', '大富豪'], ['word', 'ワード人狼'], ['num', '数字ならべ'], ['ranking', 'ランキング']];
@@ -406,9 +413,9 @@ function renderStatus() {
         return gu[r.pid] != null ? { cls: 'now', v: '当てる人', act: g.phase === 'open' ? 'hint-ok' : null } : { cls: 'done', v: 'ヒントを出す' };
       };
     } else if (g.type === 'points') {
-      sum = `付与 <b>${rv ? Object.keys(gains).length : Object.keys(award).length}</b>人`;
+      sum = `付与 <b>${rv ? Object.keys(gains).length : Object.keys(awardOf()).length}</b>人`;
       cell = (r) => (rv ? { cls: gains[r.pid] ? 'good' : '', v: gains[r.pid] ? `+${gains[r.pid]}` : '—' }
-        : award[r.pid] != null ? { cls: 'now', v: `+${award[r.pid]}（タップで取り消し）`, act: 'pt-toggle' } : { cls: '', v: g.phase === 'open' ? 'タップで付与' : '—', act: g.phase === 'open' ? 'pt-toggle' : null });
+        : awardOf()[r.pid] != null ? { cls: 'now', v: `+${awardOf()[r.pid]}（タップで取り消し）`, act: 'pt-toggle' } : { cls: '', v: g.phase === 'open' ? 'タップで付与' : '—', act: g.phase === 'open' ? 'pt-toggle' : null });
     }
   } else if (m === 'baba' && S.game?.baba?.tables) {
     title = 'ババ抜きの状況';
@@ -679,7 +686,7 @@ function destBar(m) {
 // いますること（1〜2行）と、押すボタン
 function actBox(g, q, qs) {
   const step = nextStep(g, qs); const n = quizPids().length; let msg = ''; let btn = ''; let sub = '';
-  const big = (s) => `<button class="btn ${s.warn ? 'warn' : 'primary'} big stepbtn" data-act="step" title="→キー / スペース">${s.label}</button>`;
+  const big = (s) => `<button class="btn ${s.warn ? 'warn' : 'primary'} big stepbtn" data-act="step" data-sig="${stepSig()}" title="→キー / スペース">${s.label}</button>`;
   const end = (t) => `<button class="btn sm ghost" data-act="q-reveal">${t}</button>`;
   if (step) btn = big(step);
   if (g.phase === 'ready') {
@@ -688,7 +695,7 @@ function actBox(g, q, qs) {
     if (g.type === 'choice' && q.answer == null) sub = '<p class="warn">この問題は正解が未設定です（問題タブで設定できます）</p>';
   } else if (g.phase === 'open') {
     if (['choice', 'majority', 'free'].includes(g.type)) msg = g.tPause != null ? 'タイマーを止めています' : '時間切れか、全員が答えると自動で締め切ります';
-    else if (g.type === 'points') msg = Object.keys(award).length ? `${Object.keys(award).length}人を選択中。よければ確定` : '下で点をあげる人をタップ';
+    else if (g.type === 'points') msg = Object.keys(awardOf()).length ? `${Object.keys(awardOf()).length}人を選択中。よければ確定` : '下で点をあげる人をタップ';
     else if (g.type === 'buzzer') {
       const left = n - Object.keys(g.locked || {}).length;
       msg = g.answerer ? `<b class="who1">${esc(nameOf(g.answerer))}</b> さんの答えを聞いて、○か×` : left > 0 ? '誰かが押すのを待っています' : '全員お手つきです';
@@ -714,7 +721,7 @@ function nextStep(g, qs) {
     case 'ready': return (g.type === 'relay' && !arr(g.order).length) || (g.type === 'hint' && !Object.keys(g.guessers || {}).length) ? null : { label: '出題する', run: openQ };
     case 'open':
       if (['choice', 'majority', 'free'].includes(g.type)) return { label: '締め切る', run: closeQ, warn: true };
-      if (g.type === 'points') return { label: `確定して発表（${Object.keys(award).length}人）`, run: () => revealQ() };
+      if (g.type === 'points') return { label: `確定して発表（${Object.keys(awardOf()).length}人）`, run: () => revealQ() };
       return null; // 早押し・みんはや・リレーは上の ○/× で進める
     case 'closed': return { label: '正解を発表', run: () => revealQ() };
     case 'judging': return { label: '正解を発表', run: () => revealQ() };
@@ -732,13 +739,16 @@ const resetQuiz = busyWrap(async () => {
 });
 const redoQ = busyWrap(async () => {
   const g = G(); if (!g) return;
-  const h = S.results?.[g.key];
-  if (!confirm(h?.g ? 'この問題で入った得点を取り消して、もう一度出しますか？' : 'この問題を最初からやり直しますか？')) return;
+  if (!S.qbank?.[g.qid]) return toast('この問題は問題一覧から消されています');
+  const gains = S.results?.[g.key]?.g ?? (g.phase === 'reveal' ? g.result?.gains : null) ?? {}; // 履歴を消したあとでも、発表に出ている点を取り消す
+  const has = Object.values(gains).some(Boolean);
+  if (!confirm(has ? 'この問題で入った得点を取り消して、もう一度出しますか？' : 'この問題を最初からやり直しますか？')) return;
+  if (G()?.key !== g.key) return;
   const u = {};
-  for (const [pid, v] of Object.entries(h?.g || {})) u[`scores/${pid}`] = (S.scores?.[pid] || 0) - v;
-  u[`results/${g.key}`] = null;
+  for (const [pid, v] of Object.entries(gains)) if (v) u[`scores/${pid}`] = (S.scores?.[pid] || 0) - v;
+  u[`results/${g.key}`] = null; u[`hintWord/${g.key}`] = null;
+  Object.assign(u, newRound(g.qid, g.index)); // 取り消しと出し直しを1回で書く（途中で止まって点だけ消える、を防ぐ）
   await db.update('', u);
-  busy = false; await prepareQ(qPos(g), true);
 });
 
 function answerLine(q, g) {
@@ -771,7 +781,7 @@ function minhayaPanel(g) {
   return `<p class="mh-host"><span data-minhaya></span></p>
     <p>表示 <b data-minhaya-n></b> / ${len}文字 ${g.paused ? '（一時停止中）' : ''}</p>
     ${ans ? `<p class="big-num">「${esc(ans.v)}」</p>` : ''}
-    ${g.lastWrong ? `<p>直前の誤答: ${esc(nameOf(g.lastWrong.pid))}「${esc(g.lastWrong.v)}」 ${g.lastWrong.v !== '（時間切れ）' ? '<button class="btn sm ok" data-act="mh-override">やっぱり正解</button>' : ''}</p>` : ''}
+    ${g.lastWrong ? `<p>直前の誤答: ${esc(nameOf(g.lastWrong.pid))}「${esc(S.answers[g.lastWrong.pid]?.v ?? g.lastWrong.v)}」 ${g.lastWrong.v !== '（時間切れ）' || S.answers[g.lastWrong.pid] ? '<button class="btn sm ok" data-act="mh-override">やっぱり正解</button>' : ''}</p>` : ''}
     ${locked.length ? `<p class="muted">お手つき: ${locked.map((p) => esc(nameOf(p))).join('、')}</p>` : ''}
     `;
 }
@@ -779,9 +789,9 @@ function pointsPanel(g, q) {
   const people = rosterList(S.roster).filter((r) => S.claims?.[r.pid]).map((r) => ({ ...r, name: dispName(r) }));
   const def = g.points ?? 100;
   return `<p class="hint">ゲームの結果に合わせて、点をあげる人をタップ（もう一度で取り消し）。点数は個別に変えられる。</p>
-    <div class="award-grid">${people.map((r) => `<div class="aw ${award[r.pid] != null ? 'on' : ''}">
+    <div class="award-grid">${people.map((r) => `<div class="aw ${awardOf()[r.pid] != null ? 'on' : ''}">
       <button class="nm" data-act="pt-toggle" data-pid="${r.pid}" data-def="${def}">${esc(r.name)}</button>
-      ${award[r.pid] != null ? `<span class="adj"><button data-act="pt-adj" data-pid="${r.pid}" data-d="-10">−</button><b>${award[r.pid]}</b><button data-act="pt-adj" data-pid="${r.pid}" data-d="10">＋</button></span>` : ''}</div>`).join('')}</div>`;
+      ${awardOf()[r.pid] != null ? `<span class="adj"><button data-act="pt-adj" data-pid="${r.pid}" data-d="-10">−</button><b>${awardOf()[r.pid]}</b><button data-act="pt-adj" data-pid="${r.pid}" data-d="10">＋</button></span>` : ''}</div>`).join('')}</div>`;
 }
 
 // ---- リレー（順番に口頭で答える。○で次の人へ、×は同じ人がもう一度） ----
@@ -891,7 +901,8 @@ function freeGroups() {
   }
   const acc = acceptOf(curQ());
   const list = [...groups.values()].sort((a, b) => b.pids.length - a.pids.length);
-  for (const gr of list) gr.ok = judge.ok[gr.k] ?? isCorrectText(gr.t, acc);
+  const j = S.results?.[G()?.key]?.j || {};
+  for (const gr of list) gr.ok = j[jKey(gr.k)] ?? isCorrectText(gr.t, acc);
   return list;
 }
 function judgingPanel() {
@@ -907,13 +918,22 @@ function revealSummary(g) {
 }
 
 // ---- クイズの操作 ----
+// 新しいラウンドの書き込み内容。番号は、出す順番の中の位置（入っていなければ fallback）
+function newRound(qid, fallback = 0) {
+  const qs = runQs(); const q = { id: qid, ...S.qbank[qid] }; const at = qs.findIndex((x) => x.id === qid); const i = at >= 0 ? at : Math.min(fallback, Math.max(0, qs.length - 1));
+  const u = { 'game/driver': db.uid, 'game/q': { key: db.key(), qid, index: i, total: Math.max(qs.length, i + 1), set: curSet() || null, type: q.type, img: !!q.img, back: q.type === 'relay' && q.back ? true : null, runners: q.type === 'relay' ? +q.runners || 5 : null, limit: +q.limit || 20, points: Number.isFinite(+q.points) ? +(q.points ?? 100) : 100, phase: 'ready', acceptAnswers: false, acceptBuzz: false, answeredCount: 0 } };
+  if (!(mode2 === 'quiz' && S.game?.mode !== 'quiz')) u['game/mode'] = 'quiz'; // 「もう1つ」で進めているときは上のモードを変えない
+  return u;
+}
 const prepareQ = busyWrap(async (i, force) => {
-  const qs = runQs(); const q = qs[i]; if (!q) return;
-  if (!force && G() && ['open', 'closed', 'judging'].includes(G().phase) && !confirm('今の問題がまだ終わっていません。次へ進みますか？（点数は入りません）')) return;
-  await db.update('game', {
-    ...(mode2 === 'quiz' && S.game?.mode !== 'quiz' ? {} : { mode: 'quiz' }), driver: db.uid, // 「もう1つ」で進めているときは上のモードを変えない
-    q: { key: db.key(), qid: q.id, index: i, total: qs.length, set: curSet() || null, type: q.type, img: !!q.img, back: q.type === 'relay' && q.back ? true : null, runners: q.type === 'relay' ? +q.runners || 5 : null, limit: +q.limit || 20, points: q.points ?? 100, phase: 'ready', acceptAnswers: false, acceptBuzz: false, answeredCount: 0 },
-  });
+  const q = runQs()[i]; if (!q) return;
+  const old = G();
+  if (!force && old && ['open', 'closed', 'judging'].includes(old.phase) && !confirm('今の問題がまだ終わっていません。次へ進みますか？（点数は入りません）')) return;
+  if (G()?.key !== old?.key) return; // 確認している間に別の端末が進めていた
+  const u = newRound(q.id, i);
+  if (old && S.results?.[old.key] && !S.results[old.key].t) u[`results/${old.key}`] = null; // 判定の途中で離れた問題の○×の下書きを片付ける
+  if (old?.type === 'hint') u[`hintWord/${old.key}`] = null;
+  await db.update('', u);
 });
 
 const openQ = busyWrap(async () => {
@@ -931,8 +951,9 @@ const openQ = busyWrap(async () => {
     const gu = g.guessers || {}; if (!Object.keys(gu).length) { toast('当てる人を選んでね'); return; }
     const word = acceptOf(q)[0] || ''; if (!word) { toast('この問題にお題（正解欄）が入ってないで'); return; }
     const hg = hintGroups().map((x) => ({ n: x.name, g: Object.keys(gu).find((p) => gu[p] === x.i) || null, m: x.m })).filter((x) => x.g);
+    if (!hg.length || hg.some((x) => !arr(x.m).length)) { toast('当てる人を選び直してね（チーム分けが変わったか、クイズの画面の人がいません）'); return; }
     const pre = {}; for (const [k, v] of Object.entries(u)) pre[`game/${k}`] = v;
-    Object.assign(pre, { 'game/q/deadline': now + (g.limit || 60) * 1000, 'game/q/hg': hg, 'game/q/done': null, 'game/q/flash': null, 'game/q/guesserUids': hintUids(gu), [`hintWord/${g.key}`]: word });
+    Object.assign(pre, { 'game/q/deadline': now + (g.limit || 60) * 1000, 'game/q/hg': hg, 'game/q/done': null, 'game/q/flash': null, 'game/q/guesserUids': hintUids(gu), [`hintWord/${g.key}`]: word.slice(0, 60) });
     await db.update('', pre); return;
   }
   if (g.type === 'minhaya') Object.assign(u, { 'q/acceptBuzz': true, 'q/readStart': now + 3000, 'q/readOffset': 0, 'q/cps': +q.cps || 6, 'q/paused': false });
@@ -940,7 +961,7 @@ const openQ = busyWrap(async () => {
 });
 
 const closeQ = busyWrap(async () => {
-  const g = G(); if (!g || g.phase !== 'open') return;
+  const g = G(); if (!g || g.phase !== 'open' || !['choice', 'majority', 'free'].includes(g.type)) return;
   await db.update('game/q', { phase: g.type === 'free' ? 'judging' : 'closed', acceptAnswers: false, answeredCount: nAnswered(), tPause: null, tFull: null });
 });
 
@@ -954,7 +975,9 @@ function orderGains(pids, pts) {
 }
 // 結果：game/q/result と scores をまとめて1回で書く
 async function doReveal(extra = {}) {
-  const g = G(); if (!g || g.phase === 'reveal') return;
+  const g = G(); if (!g || g.phase === 'reveal' || g.phase === 'ready') return;
+  if (extra.key && extra.key !== g.key) return; // 確認している間に次の問題へ進んでいた
+  if (!quizReady()) { toast('読み込み中です。少し待ってからもう一度押してね'); return; }
   const q = curQ(); const pts = g.points ?? 100; const gains = {}; const result = {};
   switch (g.type) {
     case 'choice': {
@@ -983,7 +1006,7 @@ async function doReveal(extra = {}) {
       break;
     }
     case 'points': {
-      for (const [pid, v] of Object.entries(award)) if (v) gains[pid] = v;
+      for (const [pid, v] of Object.entries(awardOf())) if (v) gains[pid] = v;
       break;
     }
     case 'hint': {
@@ -1037,6 +1060,7 @@ const toggleGain = busyWrap(async (pid) => {
   const cur = g.result?.gains?.[pid] || 0; const pts = g.points ?? 100;
   const next = cur > 0 ? 0 : pts; const diff = next - cur;
   const u = { [`game/q/result/gains/${pid}`]: next || null, [`scores/${pid}`]: (S.scores?.[pid] || 0) + diff, [`results/${g.key}/g/${pid}`]: next || null };
+  if (g.type === 'buzzer' || g.type === 'minhaya') { if (next > 0 && !g.result?.winner) u['game/q/result/winner'] = pid; else if (!next && g.result?.winner === pid) u['game/q/result/winner'] = null; }
   await db.update('', u);
   toast(`${nameOf(pid)} さん ${diff > 0 ? '+' : ''}${diff}点`);
 });
@@ -1072,7 +1096,7 @@ function drive() {
   const v = S.game?.vote;
   if (S.game?.driver === db.uid && v?.phase === 'open' && !busy) {
     const n = Object.keys(S.ballots || {}).length;
-    if (n !== (v.count || 0)) { busy = true; db.set('game/vote/count', n).finally(() => { busy = false; }); }
+    if (n !== (v.count || 0)) { lock(); db.set('game/vote/count', n).finally(() => { busy = false; }); }
   }
   // 処理役（driver）の司会端末が閉じたり寝たりしてると、カードを引いても誰も処理せえへん。
   // 引く・出す操作が4秒以上たまったまま（または自動で引く時間を15秒過ぎても動かへん）なら、開いてるこの端末が引き取る
@@ -1085,13 +1109,13 @@ function drive() {
   const ph = S.game?.photo; const auto = S.game?.photoOpt?.auto;
   if ((S.game?.mode === 'photos' || mode2 === 'photos' || arr(S.game?.screen?.show).includes('photos')) && S.game?.driver === db.uid && auto && ph?.at && !busy && db.now() - ph.at > auto * 1000) return stepPhoto(1);
   const g = G();
-  if (!g || S.game?.driver !== db.uid || busy) return;
+  if (!g || S.game?.driver !== db.uid || busy || !quizReady()) return;
   const now = db.now();
   const n = nAnswered();
   if (g.phase === 'open' && ['choice', 'majority', 'free'].includes(g.type)) {
     const nc = quizPids().length;
     if (now > g.deadline + 400 || (nc > 0 && n >= nc)) return closeQ();
-    if (n !== (g.answeredCount || 0)) { busy = true; db.update('game/q', { answeredCount: n }).finally(() => { busy = false; }); }
+    if (n !== (g.answeredCount || 0)) { lock(); db.update('game/q', { answeredCount: n }).finally(() => { busy = false; }); }
     return;
   }
   if (g.phase === 'open' && g.type === 'buzzer') {
@@ -1107,7 +1131,7 @@ function drive() {
         Object.assign(u, { paused: true, readOffset: shown });
       } else if (!ans && g.paused) Object.assign(u, { paused: false, readStart: now });
     }
-    if (Object.keys(u).length) { busy = true; db.update('game/q', u).finally(() => { busy = false; }); }
+    if (Object.keys(u).length) { lock(); db.update('game/q', u).finally(() => { busy = false; }); }
     return;
   }
   if (g.phase === 'open' && g.type === 'minhaya') return minhayaTick(g, now);
@@ -1387,7 +1411,7 @@ function parseTSV(text) {
     if (li === 0 && c[0] === '形式') return;
     const type = TYPE_ALIASES[c[0]] || TYPE_ALIASES[normalizeAnswer(c[0])];
     if (!type) { errs.push(`${li + 1}行目: 形式「${c[0]}」がわからない`); return; }
-    const q = { type, text: c[1] || '', limit: +c[7] || (type === 'free' ? 60 : 20), points: c[8] !== undefined && c[8] !== '' ? +c[8] : 100 };
+    const q = { type, text: c[1] || '', limit: +c[7] || (type === 'free' ? 60 : 20), points: Number.isFinite(parseFloat(c[8])) ? parseFloat(c[8]) : 100 }; // 「100点」と書いてあっても読む
     if (!q.text) { errs.push(`${li + 1}行目: 問題文が空`); return; }
     if (type === 'choice' || type === 'majority') {
       q.choices = c.slice(2, 6).filter(Boolean);
@@ -1588,7 +1612,7 @@ document.addEventListener('click', async (e) => {
     case 'hist-del': {
       const h = S.results?.[d.k]; if (!h) return;
       const back = confirm(`第${(h.i ?? 0) + 1}問「${h.title || ''}」の履歴を消す？\n\nOK＝この問題で入った点も取り消す／キャンセル＝点はそのまま（次で確認）`);
-      if (back) { const u = { [`results/${d.k}`]: null }; for (const [p, g] of Object.entries(h.g || {})) if (g) u[`scores/${p}`] = (S.scores?.[p] || 0) - g; await db.update('', u); toast('履歴と点を取り消しました'); return; }
+      if (back) { const u = { [`results/${d.k}`]: null }; if (G()?.key === d.k) { u['game/q/result/gains'] = null; u['game/q/result/winner'] = null; } for (const [p, g] of Object.entries(h.g || {})) if (g) u[`scores/${p}`] = (S.scores?.[p] || 0) - g; await db.update('', u); toast('履歴と点を取り消しました'); return; }
       if (!confirm('点はそのままで、履歴だけ消す？')) return;
       await db.remove(`results/${d.k}`); toast('履歴を消しました'); return;
     }
@@ -1610,11 +1634,11 @@ document.addEventListener('click', async (e) => {
     case 'timer-add': { const t = S.game?.timer; if (!t) return; const base = Math.max(t.end, db.now()); return db.update('game/timer', { end: base + +d.s * 1000, total: Math.max(t.total, base + +d.s * 1000 - db.now()) }); }
     case 'timer-stop': return db.remove('game/timer');
     case 'hist-toggle': return toggleHist(d.k, d.pid);
-    case 'mh-override': { const g = G(); if (g?.lastWrong && confirm(`${nameOf(g.lastWrong.pid)} さんの「${g.lastWrong.v}」を正解にして結果発表しますか？`)) { return revealQ({ winner: g.lastWrong.pid, winnerText: g.lastWrong.v }); } return; }
+    case 'mh-override': { const g = G(); const lw = g?.lastWrong; if (!lw) return; const v = S.answers[lw.pid]?.v ?? lw.v; if (confirm(`${nameOf(lw.pid)} さんの「${v}」を正解にして結果発表しますか？`)) return revealQ({ winner: lw.pid, winnerText: String(v), key: g.key }); return; }
     case 'q-pause': { const g = G(); if (!g || g.phase !== 'open' || !g.deadline) return; const now = db.now();
-      if (g.tPause == null) return db.update('game/q', { tPause: Math.max(0, g.deadline - now), tFull: Math.max(1, g.deadline - (g.barStart ?? g.openedAt)), deadline: now + 6 * 3600000 });
-      const dl = now + g.tPause; return db.update('game/q', { deadline: dl, barStart: dl - (g.tFull || g.tPause), tPause: null, tFull: null }); }
-    case 'q-points': return db.update('game/q', { points: +d.p });
+      if (g.tPause == null) return db.update('game/q', { tPause: Math.max(0, g.deadline - now), tFull: Math.max(1, g.deadline - (g.barStart ?? g.openedAt)), deadline: now + 6 * 3600000 }).catch(wfail);
+      const dl = now + g.tPause; return db.update('game/q', { deadline: dl, barStart: dl - (g.tFull || g.tPause), tPause: null, tFull: null }).catch(wfail); }
+    case 'q-points': return db.update('game/q', { points: +d.p || 100 }).catch(wfail);
     case 'qset-pick': {
       const v = d.all ? null : d.set; const g = G();
       if (g && ['open', 'closed', 'judging'].includes(g.phase) && !confirm('今の問題がまだ終わってへん。セットを切り替える？')) return;
@@ -1629,7 +1653,7 @@ document.addEventListener('click', async (e) => {
       const u = {}; for (const q of sortedQ()) if ((q.set || '') === old) u[`${q.id}/set`] = n || null;
       await db.update('qbank', u); if ((S.game?.qset ?? null) === old) await db.set('game/qset', n || null); return;
     }
-    case 'step': { if (!tapOK(true)) return; const g = G(); const st = g && nextStep(g, runQs()); return st?.run(); }
+    case 'step': { if ((d.sig && d.sig !== stepSig()) || !tapOK(true)) return; const g = G(); const st = g && nextStep(g, runQs()); return st?.run(); }
     case 'q-redo': return redoQ();
     case 'quiz-reset': return resetQuiz();
     case 'ql-add': return setLine(lineInsert(qsel.has(d.id) && qsel.size > 1 ? sortedQ().map((q) => q.id).filter((x) => qsel.has(x)) : [d.id]));
@@ -1641,8 +1665,8 @@ document.addEventListener('click', async (e) => {
     case 'dest-phone': { const L = claimedPids().filter((p) => phoneMode(S.game, p) !== d.m && !sepBusy()[p]); return deliver(d.m, L); }
     case 'q-reveal': return tapOK() ? revealQ() : undefined;
     case 'buzz-judge': return tapOK() ? buzzJudge(d.ok === '1', d.pid) : undefined;
-    case 'judge': { const gr = freeGroups().find((x) => x.k === d.k); if (gr) { judge.ok[d.k] = !gr.ok; renderRun(); } return; }
-    case 'pt-toggle': if (award[d.pid] != null) delete award[d.pid]; else award[d.pid] = +d.def; return renderRun();
+    case 'judge': { const g = G(); const gr = freeGroups().find((x) => x.k === d.k); if (g?.phase === 'judging' && gr) await db.set(`results/${g.key}/j/${jKey(d.k)}`, !gr.ok); return; }
+    case 'pt-toggle': { const g = G(); if (g?.phase !== 'open' || g.type !== 'points') return; return db.set(`game/q/award/${d.pid}`, awardOf()[d.pid] != null ? null : +d.def || 100).catch(wfail); }
     case 'relay-pick': { const o = arr(G()?.order); const i = o.indexOf(d.pid); const N = G()?.runners || 5; if (i >= 0) o.splice(i, 1); else if (o.length >= N) return toast(`${N}人選んであるで。増やすなら「人数」を変えてね`); else o.push(d.pid); return relaySetOrder(o); }
     case 'relay-rand': { const c = quizPids().sort(() => Math.random() - 0.5); return relaySetOrder(c.slice(0, +d.n || 5)); }
     case 'relay-clear': return relaySetOrder([]);
@@ -1686,10 +1710,10 @@ document.addEventListener('click', async (e) => {
     case 'hint-pick': { const T = S.game?.teams; const gi = d.gi != null ? +d.gi : T?.on ? T.members?.[d.pid] : 0; if (gi == null) { toast('その人はまだチームに入ってへん'); return; } return hintPick(d.pid, gi); }
     case 'hint-rand': return hintRand();
     case 'hint-team': return hintTeam(+d.gi);
-    case 'hint-ok': return hintOk(+d.k);
+    case 'hint-ok': return hintOk(d.k != null ? +d.k : arr(G()?.hg).findIndex((x) => x.g === d.pid));
     case 'relay-ok': return relayJudge(true, d.a || '', +d.t);
     case 'relay-ng': return relayJudge(false);
-    case 'pt-adj': award[d.pid] = (award[d.pid] || 0) + +d.d; return renderRun();
+    case 'pt-adj': { const g = G(); if (g?.phase !== 'open' || g.type !== 'points' || awardOf()[d.pid] == null) return; return db.set(`game/q/award/${d.pid}`, awardOf()[d.pid] + +d.d).catch(wfail); }
     case 'bingo-draw': return drawBingo();
     case 'bingo-undo': return undoBingo();
     case 'bingo-new': if (confirm('カードを全員配り直して、抽選を最初からにしますか？')) { await newBingo(); } return;
@@ -1881,7 +1905,7 @@ const startTimer = busyWrap(async (sec, label) => {
 // ---------- 回答履歴（全員×全問） ----------
 function renderHistory() {
   const el = $('#historyPanel'); if (!el) return;
-  const hist = Object.entries(S.results || {}).map(([k, h]) => ({ k, ...h })).sort((a, b) => (a.at || 0) - (b.at || 0));
+  const hist = Object.entries(S.results || {}).filter(([, h]) => h?.t).map(([k, h]) => ({ k, ...h })).sort((a, b) => (a.at || 0) - (b.at || 0));
   const people = rosterList(S.roster).filter((r) => S.claims?.[r.pid] || S.scores?.[r.pid]);
   if (!hist.length) { el.innerHTML = '<p class="muted">結果発表した問題がここに並ぶ</p>'; return; }
   const cell = (h, pid) => {

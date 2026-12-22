@@ -74,7 +74,7 @@ export const bingoLetter = (n) => 'BINGO'[Math.floor((n - 1) / 15)];
 export async function keepAwake() {
   try {
     let lock = await navigator.wakeLock?.request('screen');
-    document.addEventListener('visibilitychange', async () => { if (document.visibilityState === 'visible') lock = await navigator.wakeLock?.request('screen'); });
+    document.addEventListener('visibilitychange', async () => { try { if (document.visibilityState === 'visible') lock = await navigator.wakeLock?.request('screen'); } catch { /* 断られても何もしない */ } });
   } catch { /* 非対応なら何もしない */ }
 }
 
