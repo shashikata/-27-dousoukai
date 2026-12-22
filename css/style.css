@@ -1418,3 +1418,25 @@ input.num.time { width: auto; min-width: 7.5em; }
   #tab-settings { columns: 2; column-gap: 14px; }
   #tab-settings > .card { break-inside: avoid; }
 }
+
+/* ---- 曲のリクエスト ---- */
+.songbtn { flex: none; display: inline-flex; align-items: center; gap: 4px; height: 34px; padding: 0 12px; border: 0; border-radius: 999px; background: rgba(var(--accent-rgb), .16); color: var(--accent); font: inherit; font-size: .85rem; font-weight: 600; cursor: pointer; white-space: nowrap; }
+.songbtn[hidden] { display: none; }
+.song-dlg h2 { margin-bottom: .6em; }
+.song-dlg textarea { width: 100%; box-sizing: border-box; font-size: 16px; resize: none; }
+.songs { list-style: none; margin: 6px 0 12px; padding: 0; max-height: 40vh; overflow: auto; }
+#songPanel .songs { max-height: none; }
+.songs li { display: flex; align-items: center; gap: 8px; padding: 8px 0; border-top: .5px solid var(--sep); }
+.songs .t { flex: 1; min-width: 0; overflow-wrap: anywhere; white-space: pre-wrap; }
+.songs .t small { display: block; color: var(--text-2); font-size: .78rem; }
+.songs li .btn { width: auto; margin: 0; flex: none; }
+.songs li.done .t { color: var(--text-2); }
+.songs .sg-st { flex: none; font-size: .8rem; color: var(--text-2); }
+.songs .sg-st.ok { color: var(--ok); } .songs .sg-st.ng { color: var(--ng); }
+.ox { flex: none; width: 40px; height: 40px; border-radius: 50%; border: 1px solid var(--sep); background: var(--fill); color: var(--text-2); font: inherit; font-size: 1.25rem; font-weight: 600; line-height: 1; cursor: pointer; padding: 0; }
+.ox.ok { color: var(--ok); } .ox.ng { color: var(--ng); }
+.ox.on { color: #000; border-color: transparent; } .ox.ok.on { background: var(--ok); } .ox.ng.on { background: var(--ng); }
+.tab-n { display: inline-block; min-width: 1.5em; margin-left: 5px; padding: 0 .4em; border-radius: 999px; background: var(--accent); color: var(--on-accent); font-size: .78em; font-weight: 600; text-align: center; }
+/* スマホ・タブレット：動く中身の上でぼかしを重ねない（iPhone で全面が曇って見えるのを防ぐ） */
+html.lite :is(#main, #tabBody) :is(*, .card) { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+html.lite .vpick { background: rgba(28, 28, 30, .97); }

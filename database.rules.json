@@ -110,6 +110,21 @@
         ".validate": "newData.hasChildren(['pid', 'at']) && newData.child('at').val() === now && (!newData.child('cap').exists() || (newData.child('cap').isString() && newData.child('cap').val().length <= 30))"
       }
     },
+    "songs": {
+      ".read": "auth != null && root.child('admins/' + auth.uid).exists()",
+      ".write": "auth != null && root.child('admins/' + auth.uid).exists()",
+      "$pid": {
+        ".read": "auth != null && root.child('claims/' + $pid).val() === auth.uid",
+        "$id": {
+          ".write": "auth != null && root.child('claims/' + $pid).val() === auth.uid && (!data.exists() || !newData.exists())",
+          ".validate": "newData.hasChildren(['t', 'at'])",
+          "t": { ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 200" },
+          "at": { ".validate": "newData.val() === now" },
+          "st": { ".validate": "(newData.val() === 'ok' || newData.val() === 'ng') && root.child('admins/' + auth.uid).exists()" },
+          "$other": { ".validate": false }
+        }
+      }
+    },
     "photoMine": {
       ".write": "auth != null && root.child('admins/' + auth.uid).exists()",
       "$pid": {

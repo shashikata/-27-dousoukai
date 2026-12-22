@@ -16,7 +16,9 @@ setTimeout(() => {
   el.innerHTML = '<p>つながりません</p><p style="font-size:.6em;opacity:.7">電波を確認して、読み込み直してね。' + (window.__loadErr ? '<br><small>' + window.__loadErr.replace(/[<>&]/g, '') + '</small>' : '') + '</p><button class="btn primary" onclick="location.reload()">読み込み直す</button>';
 }, 12000);
 </script>
-<link rel="stylesheet" href="css/style.css?v=mxydiaer">
+<!-- 開いたとき、動きの JS が読まれる前に中身を見せない（g-ready で外す。付け忘れても2.6秒で出る） -->
+<style>@media (prefers-reduced-motion:no-preference){@supports (clip-path:circle(1px at 0 0)){html:not(.g-ready) :is(#main,#tabBody){animation:g-pre 2.6s step-end both}}}@keyframes g-pre{from{opacity:0}to{opacity:1}}</style>
+<link rel="stylesheet" href="css/style.css?v=mxymsuw9">
 </head>
 <body class="host">
 <header class="topbar">
@@ -61,6 +63,7 @@ setTimeout(() => {
        <button data-side="dfg" id="dfgTab" hidden>別進行の大富豪</button>
        <button data-side="baba" id="babaTab" hidden>別進行のババ抜き</button>
        <button data-side="award">ポイント付与</button>
+       <button data-side="song" id="songTab">曲リクエスト</button>
        <button data-side="team">チーム戦</button>
        <button data-side="timer">タイマー</button>
        <button data-side="history">回答履歴</button>
@@ -70,6 +73,7 @@ setTimeout(() => {
      <div class="side-pane" data-pane="dfg" id="dfgBox" hidden><div id="dfgSide"></div></div>
      <div class="side-pane" data-pane="baba" id="babaBox" hidden><div id="babaSide"></div></div>
      <div class="side-pane" data-pane="award" id="awardBox" hidden><div id="awardPanel"></div></div>
+     <div class="side-pane" data-pane="song" id="songBox" hidden><div id="songPanel"></div></div>
      <div class="side-pane" data-pane="team" id="teamBox" hidden><div id="teamPanel"></div></div>
      <div class="side-pane" data-pane="timer" id="timerBox" hidden><div id="timerPanel"></div></div>
      <div class="side-pane" data-pane="history" id="historyBox" hidden><div id="historyPanel"></div></div>
@@ -210,7 +214,7 @@ setTimeout(() => {
   </form>
 </dialog>
 
-<script type="module" src="js/host.js?v=mxydiaer"></script>
+<script type="module" src="js/host.js?v=mxymsuw9"></script>
 <div id="scrModal" class="scr-modal" hidden><div class="scr-bar"><b id="scrTitle">大画面</b><button class="btn sm" type="button" id="scrFs">全画面</button><button class="btn sm" type="button" id="scrClose">閉じる</button></div><div class="scr-fit"><iframe id="scrFrame" title="大画面"></iframe></div></div>
 </body>
 </html>

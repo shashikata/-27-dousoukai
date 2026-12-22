@@ -1,5 +1,5 @@
 // 3画面で共通の表示まわり
-import { esc, arr } from './common.js?v=mxydiaer';
+import { esc, arr } from './common.js?v=mxymsuw9';
 
 // その人のスマホに出す画面。司会が「始める」で配信した画面（game/assign/{pid}）。phoneFollow なら司会のモードに合わせる
 export function phoneMode(game, pid) {
@@ -172,6 +172,8 @@ export function drawEnd(el, settings, now) {
 
 // 同じ見た目のときは描き直さない（入力中の欄が消えないように）
 // nav(kind, 前のkind, sig)：描き替える直前に呼ぶ。true を返したらガラスの動き（glass.js）に任せて、ふわっとは出さない
+// 最初の中身を描いた直後に呼ぶ（HTML の g-pre で隠していたのを外す。失敗の表示のときも必ず）
+export const gReady = () => document.documentElement.classList.add('g-ready');
 export function view(el, nav) {
   let last; let lastKind;
   const fn = (sig, html) => {
@@ -180,12 +182,16 @@ export function view(el, nav) {
     const glass = nav?.(kind, lastKind, sig);
     last = sig; lastKind = kind;
     el.innerHTML = typeof html === 'function' ? html() : html;
+    if (el.id === 'main' || el.id === 'stage') gReady();
     if (anim && !glass) fuwa(el);
     el.querySelector('[autofocus]')?.focus(); return true;
   };
   fn.reset = () => { last = undefined; };
   return fn;
 }
+// スマホ・タブレットは、ぼかし（backdrop-filter）を重ねて動かすと全面が曇って見えることがあるので使わない（html.lite）
+export const LITE = matchMedia('(pointer: coarse)').matches;
+if (LITE) document.documentElement.classList.add('lite');
 // 画面が切り替わったときに中身をふわっと出す（同じ画面の中の細かい更新では動かさない）
 export function fuwa(el) {
   if (!el) return;

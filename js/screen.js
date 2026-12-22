@@ -1,12 +1,12 @@
 // 大画面（プロジェクター用）。読むだけで、何も書き込まない。
-import { initDB } from './db.js?v=mxydiaer';
-import { $, esc, arr, bingoLetter, keepAwake, normalizeAnswer } from './common.js?v=mxydiaer';
-import { SCR_LAYOUTS, scrLayout, SCR_AREAS, SHAPES, TYPE_SHORT, connBanner, minhayaShown, startTicker, view, ranking, rosterList, visibleDrawn, pageURL, choiceHTML, dispName, stateKey, drawTimer, drawEnd, teamScores, TEAM_COLORS, qimgLoader, fuwa, barAttrs, secAttrs, qTimerSource } from './ui.js?v=mxydiaer';
+import { initDB } from './db.js?v=mxymsuw9';
+import { $, esc, arr, bingoLetter, keepAwake, normalizeAnswer } from './common.js?v=mxymsuw9';
+import { gReady, SCR_LAYOUTS, scrLayout, SCR_AREAS, SHAPES, TYPE_SHORT, connBanner, minhayaShown, startTicker, view, ranking, rosterList, visibleDrawn, pageURL, choiceHTML, dispName, stateKey, drawTimer, drawEnd, teamScores, TEAM_COLORS, qimgLoader, fuwa, barAttrs, secAttrs, qTimerSource } from './ui.js?v=mxymsuw9';
 qTimerSource(() => S.game?.q);
-import { TITLES } from './dfg.js?v=mxydiaer';
-import { cardHTML } from './baba.js?v=mxydiaer';
-import { GlassKit } from './glass.js?v=mxydiaer';
-import { screenHTML, startWnTicker } from './wnview.js?v=mxydiaer';
+import { TITLES } from './dfg.js?v=mxymsuw9';
+import { cardHTML } from './baba.js?v=mxymsuw9';
+import { GlassKit } from './glass.js?v=mxymsuw9';
+import { screenHTML, startWnTicker } from './wnview.js?v=mxymsuw9';
 
 const S = { roster: undefined, claims: undefined, game: undefined, settings: undefined, scores: undefined, bingo: undefined };
 const stage = $('#stage');
@@ -30,6 +30,7 @@ try {
   db = await initDB();
 } catch (e) {
   stage.innerHTML = `<div class="s-center"><p class="s-big">接続できませんでした</p><p>${esc(e.message)}</p></div>`;
+  gReady();
   throw e;
 }
 connBanner(db);

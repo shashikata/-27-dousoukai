@@ -1,13 +1,13 @@
 // 司会画面。判定・集計・得点計算はすべてここで行う。
-import { initDB } from './db.js?v=mxydiaer';
-import { parse, check, has8, sortHand, TITLES } from './dfg.js?v=mxydiaer';
-import { GlassKit } from './glass.js?v=mxydiaer';
-import { SAMPLE_QS } from './samples.js?v=mxydiaer';
-import { initMemo } from './memo.js?v=mxydiaer';
-import { initWN } from './wnhost.js?v=mxydiaer';
-import { cardHTML, deck, deckCount, shuffle, dropPairs, splitTables, seatOrder, nextActive, isJoker, rankOf } from './baba.js?v=mxydiaer';
-import { $, esc, arr, QTYPES, loginKey, normPass, idOf, passOf, pad2, normalizeAnswer, isCorrectText, speedScore, bingoCard, bingoStatus, bingoLetter, keepAwake } from './common.js?v=mxydiaer';
-import { SCR_LAYOUTS, scrLayout, SCR_AREAS, SHAPES, TYPE_SHORT, connBanner, toast, minhayaShown, startTicker, pageURL, withParams, rosterList, ranking, choiceHTML, dispName as pubDispName, stateKey, phoneMode, SCREEN_NAMES, drawTimer, drawEnd, teamScores, teamName, TEAM_COLORS, shrinkImage, qimgLoader , infoHTML, barAttrs, secAttrs, qTimerSource } from './ui.js?v=mxydiaer';
+import { initDB } from './db.js?v=mxymsuw9';
+import { parse, check, has8, sortHand, TITLES } from './dfg.js?v=mxymsuw9';
+import { GlassKit } from './glass.js?v=mxymsuw9';
+import { SAMPLE_QS } from './samples.js?v=mxymsuw9';
+import { initMemo } from './memo.js?v=mxymsuw9';
+import { initWN } from './wnhost.js?v=mxymsuw9';
+import { cardHTML, deck, deckCount, shuffle, dropPairs, splitTables, seatOrder, nextActive, isJoker, rankOf } from './baba.js?v=mxymsuw9';
+import { $, esc, arr, QTYPES, loginKey, normPass, idOf, passOf, pad2, normalizeAnswer, isCorrectText, speedScore, bingoCard, bingoStatus, bingoLetter, keepAwake } from './common.js?v=mxymsuw9';
+import { LITE, gReady, SCR_LAYOUTS, scrLayout, SCR_AREAS, SHAPES, TYPE_SHORT, connBanner, toast, minhayaShown, startTicker, pageURL, withParams, rosterList, ranking, choiceHTML, dispName as pubDispName, stateKey, phoneMode, SCREEN_NAMES, drawTimer, drawEnd, teamScores, teamName, TEAM_COLORS, shrinkImage, qimgLoader , infoHTML, barAttrs, secAttrs, qTimerSource } from './ui.js?v=mxymsuw9';
 qTimerSource(() => S.game?.q);
 
 const S = { admins: undefined, settings: null, roster: null, claims: null, qbank: null, game: null, scores: null, bingo: null, invites: null, secrets: null, results: null, answers: {}, buzz: {} };
@@ -18,6 +18,7 @@ try {
   db = await initDB();
 } catch (e) {
   main.innerHTML = `<div class="card error">接続できませんでした<br><small>${esc(e.message)}</small></div>`;
+  gReady();
   throw e;
 }
 connBanner(db);
@@ -28,6 +29,7 @@ let started = false;
 db.sub('admins', (a) => {
   S.admins = a;
   if (a?.[db.uid]) { if (!started) startAdmin(); } else if (!started) showLogin();
+  gReady();
 });
 
 function showLogin() {
@@ -60,10 +62,20 @@ let currentRk = null; let unsubA = null; let unsubB = null;
 const WIDE = matchMedia('(min-width: 1200px)');
 function openWide() { if (WIDE.matches) for (const d of document.querySelectorAll('details.wide-open')) d.open = true; }
 // 右の列：上のボタンで下の中身だけ切り替える（この端末に覚える）
-// 画面の切り替えのガラスの動き（glass.js）。動かすのはタブ・モード・右の列の切り替えだけ
-const glassTab = GlassKit({ root: '#tabBody', title: '#brand', pane: '.card, #modebar, #modebar2:not(.closed), #runPanel, #runPanel2, #deliverPanel', text: '#modebar2.closed, #memoList > :not(.card)', box: { '#runPanel': '.card', '#runPanel2': '.card', '#deliverPanel': '.card' }, tap: '#tabs button' });
-const glassMode = GlassKit({ root: '.run-grid', title: '#modebar .on', pane: '#runPanel, #runPanel2, #modebar2:not(.closed), #statusPanel', text: '#modebar2.closed', box: { '#runPanel': '.card', '#runPanel2': '.card' }, tap: '#modebar button, #runPanel .btn', open: false });
-const glassSide = GlassKit({ root: '.side-card', title: '#sideTabs .on', pane: '.side-pane', tap: '#sideTabs button', open: false });
+// 画面の切り替えのガラスの動き（glass.js）。動かすのはタブ・モード・場面・右の列の切り替え
+const glassTab = GlassKit({ light: LITE ? '*' : '', root: '#tabBody', title: '#brand', pane: '.card, #modebar, #modebar2:not(.closed), #runPanel, #runPanel2, #deliverPanel', text: '#modebar2.closed, #memoList > :not(.card)', box: { '#runPanel': '.card', '#runPanel2': '.card', '#deliverPanel': '.card' }, tap: '#tabs button' });
+const glassMode = GlassKit({ light: LITE ? '*' : '', root: '.run-grid', title: '#modebar .on', pane: '#runPanel, #runPanel2, #modebar2:not(.closed), #statusPanel', text: '#modebar2.closed', box: { '#runPanel': '.card', '#runPanel2': '.card' }, tap: '#modebar button, #runPanel .btn', open: false });
+const glassSide = GlassKit({ light: LITE ? '*' : '', root: '.side-card', title: '#sideTabs .on', pane: '.side-pane', tap: '#sideTabs button', open: false });
+// 場面（クイズの段階・投票・ワード人狼など）が変わったパネルだけを動かす
+const glassScene = ['#runPanel', '#runPanel2'].map((pane) => GlassKit({ light: LITE ? '*' : '', root: '.run-main', title: pane, pane, box: { [pane]: '.card' }, tap: `${pane} .btn`, open: false }));
+function sceneOf(m) {
+  const g = S.game || {}; const ks = {
+    quiz: () => [g.q?.key, g.q?.phase], vote: () => [g.vote?.key, g.vote?.phase], bingo: () => [S.bingo?.seed],
+    word: () => [g.ww?.key, g.ww?.phase, g.ww?.round], num: () => [g.nm?.key, g.nm?.phase, g.nm?.round],
+    baba: () => [g.baba?.key], dfg: () => [g.dfg?.key, ...Object.values(g.dfg?.tables || {}).map((t) => t.round || 1)],
+  }[m];
+  return `${m}:${ks ? ks().map((x) => x ?? '').join(':') : ''}`;
+}
 let sideSel = localStorage.getItem('hostSide') || 'screen';
 function showSide(name) {
   if (name) { sideSel = name; localStorage.setItem('hostSide', name); }
@@ -77,7 +89,7 @@ showSide();
 WIDE.addEventListener?.('change', openWide);
 // Firebase のルールが古いと、新しい機能の書き込みが全部はじかれる。起動時に確かめて、古ければ上に大きく出す
 async function checkRules() {
-  const paths = ['babaAct', 'babaHands', 'dfgAct', 'dfgHands', 'memos', 'memoFiles', 'memoThumbs', 'results', 'hintWord', 'qimg', 'ballots', 'voteLog', 'wwSec', 'wwAct', 'nmSec', 'nmAct', 'wnUndo', 'wnWords', 'paid', 'paidImg'];
+  const paths = ['babaAct', 'babaHands', 'dfgAct', 'dfgHands', 'memos', 'memoFiles', 'memoThumbs', 'results', 'hintWord', 'qimg', 'ballots', 'voteLog', 'wwSec', 'wwAct', 'nmSec', 'nmAct', 'wnUndo', 'wnWords', 'paid', 'paidImg', 'songs'];
   const ng = [];
   for (const p of paths) { try { await db.set(`${p}/_rulecheck`, null); } catch (e) { if (/permission|denied/i.test(String(e?.message || e))) ng.push(p); } }
   if (!ng.length) return;
@@ -95,6 +107,12 @@ function startAdmin() {
   $('#tabs').hidden = false;
   showTab('run');
   const subs = { settings: 'settings', roster: 'roster', claims: 'claims', qbank: 'qbank', game: 'game', scores: 'scores', bingo: 'bingo', invites: 'adminInvites', secrets: 'secrets', results: 'results', voteLog: 'voteLog', photoThumbs: 'photoThumbs', photoMeta: 'photoMeta' };
+  let songSeen = null; // 届いたら知らせる（開いたときに既にある分は知らせない）
+  db.sub('songs', (v) => {
+    SONGS = v || {}; const l = songList();
+    if (songSeen) { const n = l.filter((x) => !songSeen.has(x.id) && !x.st); if (n.length) toast(`曲のリクエスト：${nameOf(n[0].pid)}「${n[0].t.slice(0, 40)}」`, 4000); }
+    songSeen = new Set(l.map((x) => x.id)); renderSongs();
+  });
   db.sub('paid', (v) => { PAID = v || {}; renderPaid(); });
   for (const [k, path] of Object.entries(subs)) {
     db.sub(path, (v) => {
@@ -134,7 +152,7 @@ function onChange(k) {
   if (['qbank'].includes(k)) renderQList();
   if (['roster', 'claims', 'secrets'].includes(k)) renderRoster();
   if (['settings', 'invites', 'admins'].includes(k)) renderSettings();
-  if (['roster'].includes(k)) renderPaid();
+  if (['roster'].includes(k)) { renderPaid(); renderSongs(); }
 }
 
 function renderInfo() {
@@ -230,9 +248,12 @@ function renderRun() {
   el.dataset.state = stateKey(S.game);
   // モードのほか、カードを配った・ワード人狼などを始めた・片付けたときも切り替え
   const on = { baba: S.game?.baba?.tables, dfg: S.game?.dfg?.tables, word: S.game?.ww?.key, num: S.game?.nm?.key }[m]; const mk = `${m}:${on ? 1 : 0}`;
-  if (renderRun.m !== mk) { if (renderRun.m !== undefined && !$('#tab-run').hidden) glassMode.go(); renderRun.m = mk; }
-  el.innerHTML = panelHTML(m);
   const m2 = mode2 && mode2 !== m ? mode2 : '';
+  const sc = [sceneOf(m), m2 && sceneOf(m2)]; const was0 = renderRun.sc || []; const vis = renderRun.m !== undefined && !$('#tab-run').hidden;
+  if (renderRun.m !== mk) { if (vis) glassMode.go(); }
+  else if (vis) sc.forEach((s, i) => { if (s && s !== was0[i]) glassScene[i].go(); });
+  renderRun.m = mk; renderRun.sc = sc;
+  el.innerHTML = panelHTML(m);
   const el2 = $('#runPanel2'); const j2 = el2.querySelector('.qjump')?.open;
   el2.hidden = !m2; el2.innerHTML = m2 ? panelHTML(m2) : '';
   if (j2) { const j = el2.querySelector('.qjump'); if (j) j.open = true; }
@@ -1343,6 +1364,19 @@ function renderPaid() {
   const n = rosterList(S.roster).length; const v = Object.values(PAID || {});
   el.innerHTML = `<p class="muted">本人 ${v.filter((x) => x?.s).length}/${n}人　管理者 ${v.filter((x) => x?.a).length}/${n}人</p>${infoHTML({ list: true }, S.roster, PAID, { edit: 'a', photo: true })}`;
 }
+// 曲のリクエスト：まだの分を古い順に、○×を付けた分は下へ
+let SONGS = {};
+function songList() { return Object.entries(SONGS).flatMap(([pid, m]) => Object.entries(m || {}).map(([id, x]) => ({ pid, id, ...x }))).filter((x) => x.t).sort((a, b) => a.at - b.at); }
+function renderSongs() {
+  if (!started) return;
+  const l = songList(); const todo = l.filter((x) => !x.st); const done = l.filter((x) => x.st).reverse();
+  $('#songTab').innerHTML = `曲リクエスト${todo.length ? `<span class="tab-n">${todo.length}</span>` : ''}`;
+  const li = (x) => `<li class="${x.st ? 'done' : ''}"><span class="t">${esc(x.t)}<small>${esc(nameOf(x.pid))}　${new Date(x.at).toLocaleTimeString('ja-JP', { hour: '2-digit', minute: '2-digit' })}</small></span>
+    ${[['ok', '○', '通す'], ['ng', '×', '拒否する']].map(([k, m, n]) => `<button class="ox ${k} ${x.st === k ? 'on' : ''}" data-act="song-st" data-st="${k}" data-pid="${esc(x.pid)}" data-id="${esc(x.id)}" title="${n}" aria-label="${n}" aria-pressed="${x.st === k}">${m}</button>`).join('')}<button class="btn sm ghost" data-act="song-del" data-pid="${esc(x.pid)}" data-id="${esc(x.id)}">消す</button></li>`;
+  $('#songPanel').innerHTML = l.length ? `${todo.length ? `<ul class="songs">${todo.map(li).join('')}</ul>` : '<p class="muted">確認待ちのリクエストはありません</p>'}
+    ${done.length ? `<p class="muted">○×を付けた分（もう一回押すと戻る）</p><ul class="songs">${done.map(li).join('')}</ul>` : ''}<button class="btn sm" data-act="song-clear">全部消す</button>`
+    : '<p class="muted">まだ届いていません。参加者はスマホ右上の「曲」からいつでも送れます。</p>';
+}
 function inviteCode() { const a = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; let s = ''; const r = crypto.getRandomValues(new Uint8Array(6)); for (const x of r) s += a[x % a.length]; return s; }
 
 // ---------- クリック処理 ----------
@@ -1507,6 +1541,9 @@ document.addEventListener('click', async (e) => {
       await db.update('settings/info', { on: $('#infoOn').checked, list: $('#infoList').checked, title: $('#infoTitle').value.trim().slice(0, 40), text: $('#infoText').value.slice(0, 5000) });
       delete $('#infoText').dataset.dirty; delete $('#infoTitle').dataset.dirty; return toast('開催概要を保存しました');
     }
+    case 'song-st': { const x = SONGS?.[d.pid]?.[d.id]; if (x) await db.set(`songs/${d.pid}/${d.id}/st`, x.st === d.st ? null : d.st).catch(() => toast('保存できませんでした')); return; }
+    case 'song-del': if (confirm('このリクエストを消しますか？')) await db.remove(`songs/${d.pid}/${d.id}`).catch(() => toast('消せませんでした')); return;
+    case 'song-clear': if (confirm('曲のリクエストを全部消しますか？')) await db.remove('songs').catch(() => toast('消せませんでした')); return;
     case 'paid': { const on = !PAID?.[d.pid]?.a; await db.set(`paid/${d.pid}/a`, on ? true : null).catch(() => toast('保存できませんでした（ルールが古いかも）')); return; }
     case 'paid-img': {
       $('#paidDlgT').textContent = `${S.roster?.[d.pid]?.name || ''} さんの振込画面`; $('#paidDlgImg').src = ''; $('#paidDlg').showModal();

@@ -1,26 +1,29 @@
 // 参加者画面（スマホ）。answers / buzz に書くだけで、判定は司会画面が行う。
-import { initDB } from './db.js?v=mxydiaer';
-import { $, esc, arr, loginKey, normPass, bingoCard, bingoStatus, bingoLetter, keepAwake } from './common.js?v=mxydiaer';
-import { SHAPES, TYPE_SHORT, connBanner, toast, minhayaShown, startTicker, view, ranking, rosterList, visibleDrawn, choiceHTML, dispName, stateKey, phoneMode, drawTimer, drawEnd, teamScores, teamName, TEAM_COLORS, shrinkImage, qimgLoader , infoHTML, barAttrs, secAttrs, qTimerSource, fuwa } from './ui.js?v=mxydiaer';
+import { initDB } from './db.js?v=mxymsuw9';
+import { $, esc, arr, loginKey, normPass, bingoCard, bingoStatus, bingoLetter, keepAwake } from './common.js?v=mxymsuw9';
+import { SHAPES, TYPE_SHORT, connBanner, toast, minhayaShown, startTicker, view, ranking, rosterList, visibleDrawn, choiceHTML, dispName, stateKey, phoneMode, drawTimer, drawEnd, teamScores, teamName, TEAM_COLORS, shrinkImage, qimgLoader , infoHTML, barAttrs, secAttrs, qTimerSource, fuwa, LITE, gReady } from './ui.js?v=mxymsuw9';
 qTimerSource(() => S.game?.q);
-import { cardHTML, SUITS, rankLabel } from './baba.js?v=mxydiaer';
-import { check, canPlay, TITLES } from './dfg.js?v=mxydiaer';
-import { GlassKit } from './glass.js?v=mxydiaer';
-import { phoneHTML, startWnTicker } from './wnview.js?v=mxydiaer';
+import { cardHTML, SUITS, rankLabel } from './baba.js?v=mxymsuw9';
+import { check, canPlay, TITLES } from './dfg.js?v=mxymsuw9';
+import { GlassKit } from './glass.js?v=mxymsuw9';
+import { phoneHTML, startWnTicker } from './wnview.js?v=mxymsuw9';
 
 const S = { roster: undefined, claims: undefined, game: undefined, settings: undefined, scores: undefined, bingo: undefined };
 const main = $('#main');
 // 画面の切り替えはガラスの動き。クイズの答える場面は中身が遅れると不利なので使わない（ふわっとだけ）
 const glass = window.top !== window ? null : GlassKit({
   root: '#main', title: '#me:not([hidden]), body:not(:has(#me:not([hidden]))) #brand', pane: '.card, .bb-round, .bb-me, .wx-set, .wx-card',
-  light: '.bb-round, .bb-me', box: { '.bb-round': '.bb-oval' }, // カードゲームのテーブルと手元
+  light: LITE ? '*' : '.bb-round, .bb-me', box: { '.bb-round': '.bb-oval' }, // カードゲームのテーブルと手元
   text: '#main > :not(.card):not(.bb):not(:has(.card, .bb)), .bb > :not(.bb-round):not(.bb-me)', tap: '.btn, #me',
 });
 const TIMED = ['open', 'bz', 'mh', 'rl', 'hn', 'pt'];
 const QKINDS = [...TIMED, 'ready', 'watch', 'done', 'closed', 'rv', 'unk'];
 const grp = (k) => (QKINDS.includes(k) ? 'quiz' : k.split('-')[0]);
-let glassAt = -1e9; let scene = '';
+let glassAt = -1e9; let openAt = null; let scene = '';
 const show = view(main, (kind, last, sig) => {
+  // 開いた直後（円で広がっている間）に遅れて届いた分は、動きをやり直さずに中身だけ入れ替える
+  if (last === undefined && openAt == null) openAt = performance.now();
+  else if (glass && !TIMED.includes(kind) && performance.now() - openAt < 1400 && (kind === last || /-load$/.test(last || ''))) { scene = kind === 'word' || kind === 'num' ? sig.split(':').slice(0, 4).join(':') : ''; return true; }
   // ワード人狼・数字ならべは、配ったとき・場面（話し合い→投票→結果…）が変わったときも切り替えとして動かす
   if (kind === 'word' || kind === 'num') {
     const sc = sig.split(':').slice(0, 4).join(':'); const was = scene; scene = sc;
@@ -32,8 +35,8 @@ const show = view(main, (kind, last, sig) => {
   if (!glass) return false;
   const now = performance.now();
   // 同じ画面の細かい更新では動かさない（始まってすぐ届いた続きだけは、続けて動かす）
-  const same = kind === last ? now - glassAt < 350 : grp(kind) === grp(last || '') && kind !== 'ready' && !/-(wait|load)$/.test(last);
-  if (last !== undefined && (kind === last ? !same : same || TIMED.includes(kind))) { glass.off(); return false; }
+  const same = kind === last || /-load$/.test(last || '') ? now - glassAt < 400 : grp(kind) === grp(last || '') && kind !== 'ready' && !/-(wait|load)$/.test(last);
+  if (last !== undefined && (kind === last || /-load$/.test(last) ? !same : same || TIMED.includes(kind))) { glass.off(); return false; }
   if (kind !== last) glassAt = now;
   glass.go(); return true;
 });
@@ -42,7 +45,7 @@ try {
   db = await initDB();
 } catch (e) {
   main.innerHTML = `<div class="card error">接続できませんでした。電波のいい所で読み込み直してね。<br><small>${esc(e.message)}</small></div>`;
-  throw e;
+  gReady(); throw e;
 }
 connBanner(db);
 keepAwake();
@@ -122,6 +125,7 @@ function render() {
   const me = $('#me');
   me.hidden = !pid;
   if (pid) drawMe(pid);
+  $('#songBtn').hidden = !pid; watchSongs(pid);
   watchMine(pid);
   watchBaba(pid);
   watchDfg(pid);
@@ -195,13 +199,46 @@ payDlg.addEventListener('click', async (e) => {
 });
 payDlg.addEventListener('change', (e) => { const f = e.target.files?.[0]; if (f && payDlgPid) { payDlg.close(); payUpload(payDlgPid, f); } });
 
+// ---------- 曲のリクエスト（右上のボタンからいつでも。司会と本人だけが見られる） ----------
+const songDlg = $('#songDlg'); let songs = { pid: null, v: {}, off: null };
+songDlg.innerHTML = `<h2>曲をリクエスト</h2>
+  <form id="songForm"><textarea name="t" maxlength="200" rows="3" placeholder="曲名・歌手・ひとこと" aria-label="リクエストの内容"></textarea><button class="btn primary big">送る</button></form>
+  <div id="songMine"></div><button class="btn ghost" type="button" data-sg="close">閉じる</button>`;
+function watchSongs(pid) {
+  if (songs.pid === pid) return;
+  songs.off?.(); songs = { pid, v: {}, off: null }; $('#songForm').reset(); drawSongs();
+  if (!pid) { if (songDlg.open) songDlg.close(); return; }
+  songs.off = db.sub(`songs/${pid}`, (v) => { if (songs.pid !== pid) return; songs.v = v || {}; drawSongs(); });
+}
+function drawSongs() {
+  const l = Object.entries(songs.v).sort((a, b) => b[1].at - a[1].at);
+  $('#songMine').innerHTML = l.length ? `<p class="muted">送ったリクエスト</p><ul class="songs">${l.map(([id, x]) => `<li class="${x.st ? 'done' : ''}"><span class="t">${esc(x.t)}</span>${x.st ? (x.st === 'ok' ? '<span class="sg-st ok">○ 通りました</span>' : '<span class="sg-st ng">× 今回は見送り</span>') : `<span class="sg-st">確認待ち</span><button class="btn sm" type="button" data-sg="del" data-id="${esc(id)}">取り消す</button>`}</li>`).join('')}</ul>` : '';
+}
+$('#songBtn').addEventListener('click', () => { if (myPid() && !PEEK) songDlg.showModal(); });
+songDlg.addEventListener('click', async (e) => {
+  if (e.target === songDlg) return songDlg.close();
+  const b = e.target.closest('[data-sg]'); if (!b) return;
+  if (b.dataset.sg === 'close') return songDlg.close();
+  b.disabled = true; await db.remove(`songs/${songs.pid}/${b.dataset.id}`).catch(() => { b.disabled = false; toast('取り消せませんでした'); });
+});
+$('#songForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const f = e.target; const pid = songs.pid; const t = f.t.value.trim().slice(0, 200); const btn = f.querySelector('button');
+  if (!pid || PEEK || btn.disabled) return;
+  if (!t) { f.t.focus(); return toast('曲名を入れてね'); }
+  btn.disabled = true;
+  try { await db.set(`songs/${pid}/${db.key()}`, { t, at: db.TS }); f.reset(); songDlg.close(); toast('リクエストを送りました'); }
+  catch (err) { toast(/permission/i.test(String(err?.message || err)) ? '送れませんでした（司会に「ルールを更新して」と伝えてね）' : '送れませんでした。もう一回ためしてね', 5000); }
+  btn.disabled = false;
+});
+
 // ---------- 懐かしの写真（送るだけ。見るのは大画面） ----------
 const PHOTO_MAX = 10;
 let mine = { pid: null, ids: {}, off: null }; let upBusy = '';
 function watchMine(pid) {
   if (mine.pid === pid) return;
   mine.off?.(); mine = { pid, ids: {}, off: null };
-  if (pid) mine.off = db.sub(`photoMine/${pid}`, (v) => { mine.ids = v || {}; show.reset(); render(); });
+  if (pid) mine.off = db.sub(`photoMine/${pid}`, (v) => { const n = Object.keys(mine.ids).length; mine.ids = v || {}; if (Object.keys(mine.ids).length !== n) show.reset(); render(); });
 }
 const photoOpen = () => S.settings?.photoUpload === true;
 const photoSig = (pid) => (photoOpen() ? `${Object.keys(mine.ids).length}:${upBusy}` : 'x');
