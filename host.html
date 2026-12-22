@@ -18,7 +18,7 @@ setTimeout(() => {
 </script>
 <!-- 開いたとき、動きの JS が読まれる前に中身を見せない（g-ready で外す。付け忘れても2.6秒で出る） -->
 <style>@media (prefers-reduced-motion:no-preference){@supports (clip-path:circle(1px at 0 0)){html:not(.g-ready) :is(#main,#tabBody){animation:g-pre 2.6s step-end both}}}@keyframes g-pre{from{opacity:0}to{opacity:1}}</style>
-<link rel="stylesheet" href="css/style.css?v=mxytmahu">
+<link rel="stylesheet" href="css/style.css?v=mxyu157b">
 </head>
 <body class="host">
 <header class="topbar">
@@ -84,9 +84,15 @@ setTimeout(() => {
 </section>
 
 <section id="tab-qbank" class="tab" hidden>
+  <div class="qb-grid">
   <div class="card">
     <div class="row between wrap qb-head"><h2>問題一覧</h2><div class="row gap"><button class="btn" data-act="q-samples">例題を追加</button><button class="btn primary" data-act="q-new">＋ 問題を追加</button></div></div>
     <div id="qList"></div>
+  </div>
+  <div class="card ql-card">
+    <h2>出題する順番</h2>
+    <div id="qLine"></div>
+  </div>
   </div>
   <details class="card">
     <summary>スプレッドシートから一括登録（TSV）</summary>
@@ -110,10 +116,16 @@ setTimeout(() => {
 <section id="tab-roster" class="tab" hidden>
   <div class="card">
     <h2>名簿</h2>
-    <p class="hint">1行に1人、<b>出席番号, 名前</b>（カンマかタブ区切り）。スプレッドシートの「番号・名前」の2列をコピーして貼ればOK（ID・パスワードの列も一緒に貼ってもいい）。<br>
-    参加者は <b>ID＝06＋番号</b>（3番なら 0603）、<b>パスワード＝番号を2回</b>（0303）でログインする。</p>
-    <textarea id="rosterText" rows="14" placeholder="3, 山田 太郎&#10;5, 山田 花子"></textarea>
-    <button class="btn primary" data-act="roster-save">名簿を保存</button>
+    <p class="hint">番号と名前をそのまま打って「名簿を保存」。Enter で次の人へ進む。ログインは <b>ID＝06＋番号</b>（3番なら 0603）、<b>パスワード＝番号を2回</b>（0303）。</p>
+    <div class="rt-h" aria-hidden="true"><span>番号</span><span>名前</span><span>ID / パス</span><span></span></div>
+    <div id="rosterTable"></div>
+    <div class="row wrap gap rt-add"><button class="btn sm" data-act="rt-add" data-n="1">＋ 1人追加</button><button class="btn sm" data-act="rt-add" data-n="10">＋ 10人分の欄</button></div>
+    <details class="qjump" id="rosterPaste"><summary>スプレッドシートからまとめて貼り付ける</summary>
+      <p class="hint">「番号・名前」の2列をコピーして貼る（ID・パスワードの列も一緒でOK）。同じ番号の人は名前が置き換わる。上の表に直接貼ってもOK。</p>
+      <textarea id="rosterText" rows="6" placeholder="1, 山田 太郎&#10;2, 山田 花子"></textarea>
+      <button class="btn sm" data-act="rt-import">表に入れる</button>
+    </details>
+    <div class="rt-save"><span class="muted" id="rtState"></span><button class="btn primary" data-act="roster-save">名簿を保存</button></div>
   </div>
   <div class="card">
     <h2>参加状況 <span id="claimCount" class="muted"></span></h2>
@@ -216,7 +228,7 @@ setTimeout(() => {
   </form>
 </dialog>
 
-<script type="module" src="js/host.js?v=mxytmahu"></script>
+<script type="module" src="js/host.js?v=mxyu157b"></script>
 <div id="scrModal" class="scr-modal" hidden><div class="scr-bar"><b id="scrTitle">大画面</b><button class="btn sm" type="button" id="scrFs">全画面</button><button class="btn sm" type="button" id="scrClose">閉じる</button></div><div class="scr-fit"><iframe id="scrFrame" title="大画面"></iframe></div></div>
 </body>
 </html>

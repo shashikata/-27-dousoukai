@@ -1,13 +1,13 @@
 // 司会画面。判定・集計・得点計算はすべてここで行う。
-import { initDB } from './db.js?v=mxytmahu';
-import { parse, check, has8, sortHand, TITLES } from './dfg.js?v=mxytmahu';
-import { GlassKit } from './glass.js?v=mxytmahu';
-import { SAMPLE_QS } from './samples.js?v=mxytmahu';
-import { initMemo } from './memo.js?v=mxytmahu';
-import { initWN } from './wnhost.js?v=mxytmahu';
-import { cardHTML, deck, deckCount, shuffle, dropPairs, splitTables, seatOrder, nextActive, isJoker, rankOf } from './baba.js?v=mxytmahu';
-import { $, esc, arr, QTYPES, loginKey, normPass, idOf, passOf, pad2, normalizeAnswer, isCorrectText, speedScore, bingoCard, bingoStatus, bingoLetter, keepAwake } from './common.js?v=mxytmahu';
-import { gReady, relaySeq, secUnit, limText, SCR_LAYOUTS, scrLayout, SCR_AREAS, SHAPES, TYPE_SHORT, connBanner, toast, minhayaShown, startTicker, pageURL, withParams, rosterList, ranking, choiceHTML, dispName as pubDispName, stateKey, phoneMode, SCREEN_NAMES, drawTimer, drawEnd, teamScores, teamName, TEAM_COLORS, shrinkImage, qimgLoader , infoHTML, barAttrs, secAttrs, qTimerSource } from './ui.js?v=mxytmahu';
+import { initDB } from './db.js?v=mxyu157b';
+import { parse, check, has8, sortHand, TITLES } from './dfg.js?v=mxyu157b';
+import { GlassKit } from './glass.js?v=mxyu157b';
+import { SAMPLE_QS } from './samples.js?v=mxyu157b';
+import { initMemo } from './memo.js?v=mxyu157b';
+import { initWN } from './wnhost.js?v=mxyu157b';
+import { cardHTML, deck, deckCount, shuffle, dropPairs, splitTables, seatOrder, nextActive, isJoker, rankOf } from './baba.js?v=mxyu157b';
+import { $, esc, arr, QTYPES, loginKey, normPass, idOf, passOf, pad2, normalizeAnswer, isCorrectText, speedScore, bingoCard, bingoStatus, bingoLetter, keepAwake } from './common.js?v=mxyu157b';
+import { gReady, relaySeq, secUnit, limText, SCR_LAYOUTS, scrLayout, SCR_AREAS, SHAPES, TYPE_SHORT, connBanner, toast, minhayaShown, startTicker, pageURL, withParams, rosterList, ranking, choiceHTML, dispName as pubDispName, stateKey, phoneMode, SCREEN_NAMES, drawTimer, drawEnd, teamScores, teamName, TEAM_COLORS, shrinkImage, qimgLoader , infoHTML, barAttrs, secAttrs, qTimerSource } from './ui.js?v=mxyu157b';
 qTimerSource(() => S.game?.q);
 
 const S = { admins: undefined, settings: null, roster: null, claims: null, qbank: null, game: null, scores: null, bingo: null, invites: null, secrets: null, results: null, answers: {}, buzz: {} };
@@ -58,7 +58,7 @@ function showLogin() {
 }
 
 // ---------- 起動 ----------
-let currentRk = null; let unsubA = null; let unsubB = null;
+let currentRk = null; let unsubA = null; let unsubB = null; const loaded = {};
 const WIDE = matchMedia('(min-width: 1200px)');
 function openWide() { if (WIDE.matches) for (const d of document.querySelectorAll('details.wide-open')) d.open = true; }
 // 右の列：上のボタンで下の中身だけ切り替える（この端末に覚える）
@@ -116,7 +116,7 @@ function startAdmin() {
   db.sub('paid', (v) => { PAID = v || {}; renderPaid(); });
   for (const [k, path] of Object.entries(subs)) {
     db.sub(path, (v) => {
-      S[k] = v;
+      S[k] = v; loaded[k] = true;
       if (k === 'game') { watchRound(); watchVote(); watchBaba(); watchDfg(); wn.watch(); }
       onChange(k);
     });
@@ -141,7 +141,15 @@ function watchRound() {
   }
 }
 
+// 出している問題が問題一覧から消されたら、司会・スマホ・大画面から下げる
+let staleT = 0;
+const isStale = () => loaded.qbank && loaded.game && G()?.qid && !S.qbank?.[G().qid];
+function dropStale() {
+  if (!isStale() || staleT) return;
+  staleT = setTimeout(() => { staleT = 0; if (isStale()) db.update('game', { q: null }).then(() => toast('消した問題を画面から下げました')).catch(() => {}); }, 700);
+}
 function onChange(k) {
+  if (k === 'qbank' || k === 'game') dropStale();
   if (k === 'settings' || k === 'game') { $('#brand').textContent = `司会｜${S.settings?.title || '同窓会'}`; }
   renderInfo();
   if (['game', 'qbank', 'answers', 'buzz', 'scores', 'roster', 'claims', 'bingo', 'ballots', 'voteLog'].includes(k) || (['photoThumbs', 'photoMeta', 'settings'].includes(k) && (S.game?.mode === 'photos' || mode2 === 'photos'))) renderRun();
@@ -149,7 +157,7 @@ function onChange(k) {
   if (['results', 'roster', 'claims', 'scores'].includes(k)) renderHistory();
   if (k === 'game') renderTimerPanel();
   if (['game', 'roster', 'claims', 'scores'].includes(k)) renderTeams();
-  if (['qbank'].includes(k)) renderQList();
+  if (k === 'qbank' || k === 'game') { if (!chipDrag) renderQList(); renderQLine(); }
   if (['roster', 'claims', 'secrets'].includes(k)) renderRoster();
   if (['settings', 'invites', 'admins'].includes(k)) renderSettings();
   if (['roster'].includes(k)) { renderPaid(); renderSongs(); }
@@ -165,7 +173,7 @@ function showTab(name) {
   if ($(`#tab-${name}`).hidden) glassTab.go();
   for (const b of document.querySelectorAll('#tabs button')) b.classList.toggle('on', b.dataset.tab === name);
   for (const s of document.querySelectorAll('.tab')) s.hidden = s.id !== `tab-${name}`;
-  if (name === 'roster') fillRosterText(true);
+  if (name === 'roster') drawRosterTable();
   if (name === 'settings') renderSettings();
 }
 $('#tabs').addEventListener('click', (e) => { const t = e.target.closest('button')?.dataset.tab; if (t) showTab(t); });
@@ -174,13 +182,27 @@ $('#tabs').addEventListener('click', (e) => { const t = e.target.closest('button
 const sortedQ = () => Object.entries(S.qbank || {}).map(([id, q]) => ({ id, ...q })).sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
 // クイズのセット（分野）。qbank/{qid}/set に名前。game/qset で出題するセットを選ぶ（空なら全部）
 const qsetNames = () => { const o = []; for (const q of sortedQ()) { const n = q.set || ''; if (!o.includes(n)) o.push(n); } return o; };
+// 出題する順番：game/qline に問題IDの並び。game/qset が '*' のときはこの順で出す（IDだけなので、全員に読めてもネタバレしない）
+const qLine = () => [...new Set(arr(S.game?.qline))].filter((id) => S.qbank?.[id]);
+const useLine = () => S.game?.qset === '*' && qLine().length > 0;
+async function setLine(ids) {
+  const was = useLine(); const L = [...new Set(ids)];
+  await db.update('game', L.length ? { qline: L, qset: '*' } : { qline: null, ...(S.game?.qset === '*' ? { qset: null } : {}) });
+  if (L.length && !was) toast('この順番で出題します');
+}
+// ids を、at の問題の前（after なら後ろ）に入れる。at が無ければ最後
+function lineInsert(ids, at, after) {
+  const rest = qLine().filter((x) => !ids.includes(x)); let i = at ? rest.indexOf(at) : -1;
+  if (at && ids.includes(at)) return null; // 自分の上に落とした
+  i = i < 0 ? rest.length : i + (after ? 1 : 0); rest.splice(i, 0, ...ids); return rest;
+}
 const curSet = () => { const s = S.game?.qset; return s != null && qsetNames().includes(s) ? s : null; };
-const runQs = () => { const s = curSet(); return s == null ? sortedQ() : sortedQ().filter((q) => (q.set || '') === s); };
+const runQs = () => { if (useLine()) return qLine().map((id) => ({ id, ...S.qbank[id] })); const s = curSet(); return s == null ? sortedQ() : sortedQ().filter((q) => (q.set || '') === s); };
 const setLabel = (n) => n || 'セットなし';
 function setBar() {
-  const names = qsetNames(); if (names.length < 2 && !names[0]) return '';
-  const cur = curSet(); const cnt = (n) => sortedQ().filter((q) => (q.set || '') === n).length;
-  return `<div class="qset-bar"><span class="muted">出題するセット</span><div class="seg">${[[null, `全部（${sortedQ().length}）`], ...names.map((n) => [n, `${setLabel(n)}（${cnt(n)}）`])].map(([n, l]) => `<button class="btn sm ${cur === n ? 'on' : ''}" data-act="qset-pick" data-set="${n == null ? '' : esc(n)}" data-all="${n == null ? 1 : ''}">${esc(l)}</button>`).join('')}</div></div>`;
+  const names = qsetNames(); const ln = qLine().length; const sets = names.length > 1 || names[0]; if (!sets && !ln) return '';
+  const cur = useLine() ? '*' : curSet(); const cnt = (n) => sortedQ().filter((q) => (q.set || '') === n).length;
+  return `<div class="qset-bar"><span class="muted">出題するセット</span><div class="seg">${[...(ln ? [['*', `並べた順（${ln}）`]] : []), [null, `全部（${sortedQ().length}）`], ...(sets ? names : []).map((n) => [n, `${setLabel(n)}（${cnt(n)}）`])].map(([n, l]) => `<button class="btn sm ${cur === n ? 'on' : ''}" data-act="qset-pick" data-set="${n == null ? '' : esc(n)}" data-all="${n == null ? 1 : ''}">${esc(l)}</button>`).join('')}</div></div>`;
 }
 const claimedPids = () => Object.keys(S.claims || {}).filter((p) => S.roster?.[p]);
 // クイズに参加する人（名簿で「見学」にした人を除く）
@@ -198,7 +220,7 @@ const nameOf = (pid) => (S.roster?.[pid] ? dispName(S.roster[pid]) : '（不明�
 const pubName = (pid) => (S.roster?.[pid] ? pubDispName(S.roster[pid]) : '');
 const G = () => S.game?.q;
 // いまの問題が一覧の何番目か（途中で並べ替えても、次・前がずれないように問題そのもので探す）
-const qPos = (g) => { const i = runQs().findIndex((q) => q.id === g.qid); return i >= 0 ? i : g.index; };
+const qPos = (g) => { const i = runQs().findIndex((q) => q.id === g.qid); return i >= 0 ? i : useLine() ? -1 : g.index; }; // 並べた順に入っていない問題のときは -1（次は1番目から）
 const curQ = () => (G() ? S.qbank?.[G().qid] || {} : {});
 const acceptOf = (q) => arr(q.accept);
 // 裏の書き込み（回答数の更新など）の最中に押されたら、捨てずに終わるのを待ってから実行する。
@@ -293,6 +315,36 @@ function renderRun() {
   for (const x of document.querySelectorAll('#runPanel details[data-keep], #runPanel2 details[data-keep]')) if (keep.has(x.dataset.keep)) x.open = true;
   drawPeekSel(); loadPeek(); loadLive();
   renderStatus();
+}
+
+// クイズの全員の正誤：pid → 'ok' | 'ng' | 'none'（未回答）。発表前でも司会にだけ見せる（4択は正解の番号、自由記述は○×の判定、早押しはお手つきから）
+function quizMarks() {
+  const g = G(); const o = {}; if (!g || g.phase === 'ready') return o;
+  const rv = g.phase === 'reveal'; const gains = g.result?.gains || {}; const ans = S.answers; const q = curQ();
+  if (['choice', 'majority', 'free'].includes(g.type)) {
+    const okBy = {}; if (g.type === 'free' && !rv) for (const gr of freeGroups()) for (const p of gr.pids) okBy[p] = gr.ok;
+    for (const p of new Set([...quizPids(), ...Object.keys(ans)])) {
+      if (rv) o[p] = gains[p] > 0 ? 'ok' : ans[p] ? 'ng' : 'none';
+      else if (!ans[p]) o[p] = 'none';
+      else if (g.type === 'free') o[p] = okBy[p] ? 'ok' : 'ng';
+      else if (g.type === 'choice' && q.answer != null) o[p] = ans[p].v === q.answer ? 'ok' : 'ng';
+    }
+  } else if (g.type === 'buzzer' || g.type === 'minhaya') for (const p of Object.keys(g.locked || {})) o[p] = 'ng';
+  else if (g.type === 'relay' && rv) for (const p of arr(g.order)) o[p] = 'ng';
+  else if (g.type === 'hint' && rv) arr(g.hg).forEach((x, k) => { for (const p of arr(x.m)) o[p] = arr(g.result?.ok)[k] ? 'ok' : 'ng'; });
+  if (rv) for (const [p, v] of Object.entries(gains)) { if (v > 0) o[p] = 'ok'; else if (v < 0) o[p] = 'ng'; }
+  return o;
+}
+// 正解・不正解・未回答の人数と名前
+function marksBar(mk) {
+  const g = G(); const by = { ok: [], ng: [], none: [] };
+  for (const x of rosterList(S.roster)) if (mk[x.pid]) by[mk[x.pid]].push(pubDispName(x));
+  if (!g || g.phase === 'ready' || !Object.keys(mk).length) return '';
+  const wait = ['choice', 'majority', 'free'].includes(g.type); const rv = g.phase === 'reveal';
+  const row = (k, m, n) => `<div class="mk-row ${k}"><b>${m} ${n} ${by[k].length}人</b><span>${by[k].map(esc).join('、') || 'なし'}</span></div>`;
+  const known = rv || !(g.type === 'majority' || (g.type === 'choice' && curQ().answer == null)); // 多数派は発表まで○×が決まらない
+  const ng = g.type === 'buzzer' || g.type === 'minhaya' ? 'お手つき' : '不正解';
+  return `<div class="mk-bar">${known ? row('ok', '○', '正解') + row('ng', '×', ng) : ''}${wait ? row('none', '－', g.phase === 'open' ? 'まだの人' : '未回答') : ''}${!rv && known ? '<p class="muted">○×は司会だけに見えています</p>' : ''}</div>`;
 }
 
 // ---------- 参加者の状況（全員を一覧） ----------
@@ -410,12 +462,14 @@ function renderStatus() {
     const rk = Object.fromEntries(ranking(S.roster, S.claims, S.scores).map((x) => [x.pid, x.rank]));
     cell = (r) => ({ cls: rk[r.pid] <= 3 ? 'good' : 'done', v: `${rk[r.pid] ?? '-'}位` });
   }
+  const mk = m === 'quiz' && g ? quizMarks() : {};
+  const ox = { ok: '<span class="mk ok" aria-label="正解">○</span>', ng: '<span class="mk ng" aria-label="不正解">×</span>' };
   if (m === 'quiz' && g) { const base = cell; cell = (r) => (r.noQuiz ? { cls: 'off', v: '見学' } : base(r)); }
   const sorted = m === 'ranking' ? [...inn].sort((a, b) => (S.scores?.[b.pid] || 0) - (S.scores?.[a.pid] || 0)) : inn;
   const revealTap = m === 'quiz' && g?.phase === 'reveal';
-  const card = (r, c0) => { const c = revealTap && !r.noQuiz ? { ...c0, act: 'gain-toggle' } : c0; return `<div class="st ${c.cls || ''}" data-pid="${r.pid}" ${c.act ? `data-act="${c.act}" data-def="${G()?.points ?? 100}" role="button"` : ''}>
-      <span class="nm">${S.game?.teams?.on && S.game.teams.members?.[r.pid] != null ? `<span class="tdot" style="--tc:${TEAM_COLORS[S.game.teams.members[r.pid] % 6]}"></span>` : ''}${esc(pubDispName(r))}</span>${r.nick && r.nick !== r.name ? `<span class="rn">${esc(r.name)}</span>` : ''}<span class="v">${c.raw ? c.v : esc(c.v)}</span>${S.claims?.[r.pid] && !S.game?.phoneFollow && phoneMode(S.game, r.pid) !== m ? `<span class="st-where">スマホ: ${SCREEN_NAMES[phoneMode(S.game, r.pid)]}</span>` : ''}<span class="sc">${S.scores?.[r.pid] || 0}</span>${m === 'lobby' ? `<span class="st-btns"><button class="st-nick" data-act="nick-edit" data-pid="${r.pid}" title="ニックネームを変える">名前</button>${S.claims?.[r.pid] ? `<button class="st-out" data-act="unclaim" data-pid="${r.pid}" title="ログアウトさせる" aria-label="ログアウトさせる">ログアウト</button>` : ''}</span>` : ''}</div>`; };
-  setHTML(el, `<div class="st-head"><h2>${title}</h2><span class="st-sum">${sum}</span></div>
+  const card = (r, c0) => { const c = revealTap && !r.noQuiz ? { ...c0, act: 'gain-toggle' } : c0; return `<div class="st ${c.cls || ''} ${mk[r.pid] ? `v-${mk[r.pid]}` : ''}" data-pid="${r.pid}" ${c.act ? `data-act="${c.act}" data-def="${G()?.points ?? 100}" role="button"` : ''}>
+      ${ox[mk[r.pid]] || ''}<span class="nm">${S.game?.teams?.on && S.game.teams.members?.[r.pid] != null ? `<span class="tdot" style="--tc:${TEAM_COLORS[S.game.teams.members[r.pid] % 6]}"></span>` : ''}${esc(pubDispName(r))}</span>${r.nick && r.nick !== r.name ? `<span class="rn">${esc(r.name)}</span>` : ''}<span class="v">${c.raw ? c.v : esc(c.v)}</span>${S.claims?.[r.pid] && !S.game?.phoneFollow && phoneMode(S.game, r.pid) !== m ? `<span class="st-where">スマホ: ${SCREEN_NAMES[phoneMode(S.game, r.pid)]}</span>` : ''}<span class="sc">${S.scores?.[r.pid] || 0}</span>${m === 'lobby' ? `<span class="st-btns"><button class="st-nick" data-act="nick-edit" data-pid="${r.pid}" title="ニックネームを変える">名前</button>${S.claims?.[r.pid] ? `<button class="st-out" data-act="unclaim" data-pid="${r.pid}" title="ログアウトさせる" aria-label="ログアウトさせる">ログアウト</button>` : ''}</span>` : ''}</div>`; };
+  setHTML(el, `<div class="st-head"><h2>${title}</h2><span class="st-sum">${sum}</span></div>${marksBar(mk)}
     <div class="st-grid">${sorted.map((r) => card(r, sb[r.pid] && m !== 'baba' && m !== 'dfg' ? { cls: 'now', v: 'カードゲーム中' } : cell(r))).join('')}${out.map((r) => card(r, { cls: 'off', v: '未ログイン' })).join('')}</div>
     ${all.length ? '' : '<p class="muted">名簿がまだありません</p>'}`);
 }
@@ -557,14 +611,15 @@ document.addEventListener('change', (e) => {
 });
 
 // ---------- 進行：クイズ ----------
+const RESET_BTN = '<div class="row gap"><button class="btn sm ghost ngt" data-act="quiz-reset">クイズを初期化</button></div>';
 function quizPanel() {
   const g = G(); const qs = runQs();
   const list = `${setBar()}<details class="qjump"><summary>問題を選んで出す（${curSet() != null ? esc(setLabel(curSet())) + '・' : ''}全${qs.length}問）</summary>
     ${qs.map((q, i) => `<div class="qrow"><span class="qn">${i + 1}</span><span class="tag t-${q.type}">${TYPE_SHORT[q.type]}</span><span class="qt">${esc(q.text)}</span><button class="btn sm" data-act="q-prepare" data-i="${i}">出す</button></div>`).join('')}</details>`;
   if (!g) {
-    return `<div class="card"><h2>クイズ</h2>${qs.length ? `<button class="btn primary big" data-act="q-prepare" data-i="0">第1問へ</button>` : '<p class="warn">問題がありません</p>'}${list}</div>`;
+    return `<div class="card"><h2>クイズ</h2>${qs.length ? `<button class="btn primary big" data-act="q-prepare" data-i="0">第1問へ</button>` : '<p class="warn">問題がありません</p>'}${list}${RESET_BTN}</div>`;
   }
-  const q = curQ(); const pos = qPos(g);
+  const q = curQ(); const pos = qPos(g); const no = pos >= 0 ? pos + 1 : g.index + 1;
   const answered = nAnswered(); const nClaim = quizPids().length;
   let body = '';
   switch (g.phase) {
@@ -593,7 +648,7 @@ function quizPanel() {
     g.phase === 'open' && g.deadline ? `<button class="btn sm" data-act="q-pause">${g.tPause != null ? 'タイマーを再開' : 'タイマーを止める'}</button>` : '',
     g.phase !== 'ready' ? `<button class="btn sm ghost" data-act="q-redo">${g.phase === 'reveal' ? '得点を取り消してやり直す' : 'この問題を最初から'}</button>` : '',
   ].join('');
-  return `<div class="card qz"><div class="qhead"><span class="qno">${g.set ? `${esc(g.set)}　` : ''}第${pos + 1}問 / ${qs.length}</span><span class="tag t-${g.type}">${TYPE_SHORT[g.type]}</span></div>
+  return `<div class="card qz"><div class="qhead"><span class="qno">${g.set ? `${esc(g.set)}　` : ''}第${no}問 / ${qs.length}</span><span class="tag t-${g.type}">${TYPE_SHORT[g.type]}</span></div>
     ${stepsBar(g)}
     <p class="qtext">${esc(q.text ?? g.text)}</p>${g.img ? (qimg(g.qid) ? `<img class="qimg-host" src="${qimg(g.qid)}" alt="">` : '<p class="muted">（写真を読み込み中）</p>') : ''}${answerLine(q, g)}
     ${destBar('quiz')}
@@ -601,9 +656,9 @@ function quizPanel() {
     ${g.type === 'relay' && g.phase === 'ready' ? relayMemo(q) : ''}${body}${g.type === 'relay' && g.phase !== 'ready' ? relayMemo(q) : ''}${pts}${opts ? `<div class="row wrap gap qopts">${opts}</div>` : ''}
     <div class="navbar">
       <button class="btn sm" data-act="q-prepare" data-i="${pos - 1}" ${pos > 0 ? '' : 'disabled'} title="←キー">‹ 前の問題</button>
-      <span class="navpos">第${pos + 1}問 / ${qs.length}</span>
+      <span class="navpos">第${no}問 / ${qs.length}</span>
       <button class="btn sm" data-act="${pos + 1 < qs.length ? 'q-prepare' : 'mode'}" data-i="${pos + 1}" data-mode="ranking">${pos + 1 < qs.length ? '次の問題 ›' : 'ランキング ›'}</button>
-    </div>${list}</div>`;
+    </div>${list}${RESET_BTN}</div>`;
 }
 // 段階の帯：いまどこにいるか
 function stepsBar(g) {
@@ -668,6 +723,13 @@ function nextStep(g, qs) {
   return null;
 }
 // 得点を取り消して、同じ問題をもう一度
+// クイズを最初の状態に戻す（問題と出題順は残す）
+const resetQuiz = busyWrap(async () => {
+  if (!confirm('クイズを最初の状態に戻しますか？\n\n消えるもの: いま出ている問題、みんなの回答、回答履歴\n残るもの: 登録した問題、出題する順番、名簿')) return;
+  const zero = confirm('点数も全員0に戻しますか？\n\nOK＝0に戻す／キャンセル＝点数はそのまま');
+  await db.update('', { 'game/q': null, answers: null, buzz: null, results: null, hintWord: null, ...(zero ? { scores: null } : {}) });
+  toast(`クイズを初期化しました${zero ? '（点数も0）' : ''}`);
+});
 const redoQ = busyWrap(async () => {
   const g = G(); if (!g) return;
   const h = S.results?.[g.key];
@@ -1181,15 +1243,27 @@ function renderQList() {
   for (const id of [...qsel]) if (!S.qbank?.[id]) qsel.delete(id);
   const bar = qs.length ? `<div class="qsel-bar row wrap gap"><button class="btn sm" data-act="qsel-all">${qsel.size === qs.length ? '選択を外す' : 'すべて選ぶ'}</button><button class="btn sm ghost ngt" data-act="qsel-del" ${qsel.size ? '' : 'disabled'}>選んだ${qsel.size}問を削除</button><span class="muted">左のチェックで選べる</span></div>` : '';
   const names = qsetNames(); const grouped = names.length > 1 || names[0];
+  const line = qLine();
   const row = (q, i) => `<div class="qrow ${qsel.has(q.id) ? 'sel' : ''}">
-    <input type="checkbox" class="qchk" data-id="${q.id}" ${qsel.has(q.id) ? 'checked' : ''} aria-label="選ぶ"><span class="qn">${i + 1}</span><span class="tag t-${q.type}">${TYPE_SHORT[q.type] || q.type}</span>
-    <span class="qt">${esc(q.text)}<small>${esc(qSummary(q))}</small></span>
-    <span class="qbtns"><button class="btn sm" data-act="q-up" data-id="${q.id}" ${i === 0 ? 'disabled' : ''}>↑</button><button class="btn sm" data-act="q-down" data-id="${q.id}" ${i === qs.length - 1 ? 'disabled' : ''}>↓</button><button class="btn sm" data-act="q-edit" data-id="${q.id}">編集</button><button class="btn sm ghost" data-act="q-del" data-id="${q.id}">削除</button></span>
+    ${GRIP(q.id)}<input type="checkbox" class="qchk" data-id="${q.id}" ${qsel.has(q.id) ? 'checked' : ''} aria-label="選ぶ"><span class="qn">${i + 1}</span><span class="tag t-${q.type}">${TYPE_SHORT[q.type] || q.type}</span>
+    <span class="qt dragq" data-pid="${q.id}">${esc(q.text)}<small>${esc(qSummary(q))}</small></span>
+    <span class="qbtns">${line.includes(q.id) ? `<span class="ql-in">${line.indexOf(q.id) + 1}番目</span>` : `<button class="btn sm" data-act="ql-add" data-id="${q.id}">順番に入れる</button>`}<button class="btn sm" data-act="q-up" data-id="${q.id}" ${i === 0 ? 'disabled' : ''}>↑</button><button class="btn sm" data-act="q-down" data-id="${q.id}" ${i === qs.length - 1 ? 'disabled' : ''}>↓</button><button class="btn sm" data-act="q-edit" data-id="${q.id}">編集</button><button class="btn sm ghost" data-act="q-del" data-id="${q.id}">削除</button></span>
   </div>`;
   const setTool = qsel.size ? `<div class="qsel-bar row wrap gap"><input id="qselSet" list="qsetList2" maxlength="20" placeholder="セット名（例: セットA）"><datalist id="qsetList2">${names.filter(Boolean).map((n) => `<option value="${esc(n)}">`).join('')}</datalist><button class="btn sm primary" data-act="qsel-set">選んだ${qsel.size}問をこのセットに</button></div>` : '';
   const body = !qs.length ? '<p class="muted">まだ問題がありません</p>' : !grouped ? qs.map(row).join('') : names.map((n) => { const L = qs.map((q, i) => [q, i]).filter(([q]) => (q.set || '') === n);
     return `<div class="qset-h"><b>${esc(setLabel(n))}</b><span class="muted">${L.length}問</span>${n ? `<button class="btn sm ghost" data-act="qset-rename" data-set="${esc(n)}">名前を変える</button>` : ''}</div>${L.map(([q, i]) => row(q, i)).join('')}`; }).join('');
-  $('#qList').innerHTML = bar + setTool + body;
+  setHTML($('#qList'), bar + setTool + body);
+}
+const GRIP = (id) => `<span class="qgrip dragq" data-pid="${id}" title="ドラッグで動かす" aria-hidden="true"><svg viewBox="0 0 10 16" width="10" height="16"><g fill="currentColor"><circle cx="2.5" cy="3" r="1.3"/><circle cx="7.5" cy="3" r="1.3"/><circle cx="2.5" cy="8" r="1.3"/><circle cx="7.5" cy="8" r="1.3"/><circle cx="2.5" cy="13" r="1.3"/><circle cx="7.5" cy="13" r="1.3"/></g></svg></span>`;
+function renderQLine() {
+  if (!started || chipDrag) return;
+  const L = qLine(); const cur = G()?.qid; const all = sortedQ().length;
+  setHTML($('#qLine'), `<div class="ql-box ${L.length ? '' : 'empty'}" data-drop-qline="">${L.map((id, i) => { const q = S.qbank[id];
+    return `<div class="ql ${id === cur ? 'cur' : ''}" data-drop-qline="${id}">${GRIP(id)}<b class="qn">${i + 1}</b><span class="tag t-${q.type}">${TYPE_SHORT[q.type] || q.type}</span><span class="qt dragq" data-pid="${id}">${esc(q.text)}${id === cur ? '<small>いま出している問題</small>' : ''}</span>
+      <span class="ql-b"><button class="btn sm" data-act="ql-mv" data-id="${id}" data-d="-1" ${i ? '' : 'disabled'} aria-label="上へ">↑</button><button class="btn sm" data-act="ql-mv" data-id="${id}" data-d="1" ${i < L.length - 1 ? '' : 'disabled'} aria-label="下へ">↓</button><button class="btn sm ghost" data-act="ql-del" data-id="${id}" aria-label="順番から外す">×</button></span></div>`; }).join('')}
+    <p class="ql-tip">${L.length ? 'ここに落とすと最後に入る' : '問題をここへドラッグ'}</p></div>
+    <div class="row wrap gap"><button class="btn sm" data-act="ql-all" ${all > L.length ? '' : 'disabled'}>残りを全部入れる</button><button class="btn sm ghost" data-act="ql-clear" ${L.length ? '' : 'disabled'}>空にする</button></div>
+    <p class="hint">${L.length ? (useLine() ? `上から順に出題します（${L.length}問）。` : '今は使っていません。進行タブの「出題するセット」で「並べた順」を選ぶと、この順で出ます。') : '空のときは、左の一覧の順に出ます。'}</p>`);
 }
 function qSummary(q) { return (q.img ? ' 写真あり ·' : '') + qSummary0(q); }
 function qSummary0(q) {
@@ -1346,21 +1420,72 @@ async function importQs(list, replace) {
 }
 
 // ---------- 名簿 ----------
-function rosterLines() {
-  return rosterList(S.roster).map((r) => {
-    const pw = S.secrets?.[r.pid] || '';
-    const std = r.no != null && r.pid === idOf(r.no) && pw === passOf(r.no);
-    return std ? `${r.no}, ${r.name}` : `${r.no ?? ''}, ${r.name}, ${r.pid}, ${pw}`;
-  }).join('\n');
+// 名簿の表：1人1行。番号と名前をそのまま打つ。data-pid は元の人（番号を変えても点数とログインを引き継ぐため）
+let rtDirty = false;
+const rtNums = () => [...document.querySelectorAll('#rosterTable .rt-no')].map((x) => +x.value.normalize('NFKC')).filter((n) => n > 0);
+const rtNext = () => Math.min(99, Math.max(0, ...rtNums()) + 1);
+function rtRow({ pid = '', no = '', name = '', login = '', pass = '' } = {}) {
+  const el = document.createElement('div'); el.className = 'rt'; el.dataset.pid = pid; el.dataset.no0 = no; el.dataset.login = login; el.dataset.pass = pass;
+  el.innerHTML = `<input class="rt-no" inputmode="numeric" maxlength="2" autocomplete="off" aria-label="番号" value="${esc(String(no))}"><input class="rt-name" maxlength="30" autocomplete="off" enterkeyhint="next" aria-label="名前" placeholder="名前" value="${esc(name)}"><span class="rt-id"></span><button class="rt-del" type="button" data-act="rt-del" title="この人を消す" aria-label="この人を消す">×</button>`;
+  return el;
 }
-function fillRosterText(force) {
-  const ta = $('#rosterText');
-  if (!force && (document.activeElement === ta || ta.dataset.dirty)) return;
-  ta.value = rosterLines(); delete ta.dataset.dirty;
+// 1行の中身。番号が元のままなら、個別に決めた ID・パスワードも残す
+function rtRead(el) {
+  const raw = el.querySelector('.rt-no').value.normalize('NFKC').trim(); const no = /^\d{1,2}$/.test(raw) && +raw > 0 ? +raw : null;
+  const name = el.querySelector('.rt-name').value.trim().slice(0, 30); const same = no != null && String(no) === String(el.dataset.no0);
+  const login = (same && el.dataset.login) || (no != null ? idOf(no) : ''); const pass = (same && el.dataset.pass) || (no != null ? passOf(no) : '');
+  return { el, old: el.dataset.pid || null, raw, no, name, login, pid: login ? loginKey(login) : '', pass };
 }
-$('#rosterText').addEventListener('input', (e) => { e.target.dataset.dirty = '1'; });
+function rtCheck() {
+  const rows = [...document.querySelectorAll('#rosterTable .rt')].map(rtRead); const cnt = {}; let bad = 0; let n = 0;
+  for (const x of rows) if (x.name || x.old) cnt[x.pid] = (cnt[x.pid] || 0) + 1;
+  for (const x of rows) {
+    const use = x.name || x.old; const err = !use ? '' : x.no == null ? '番号を入れてね' : !x.name ? '名前を入れてね' : cnt[x.pid] > 1 ? '番号が重なってる' : '';
+    x.err = err; if (err) bad++; if (use) n++;
+    x.el.classList.toggle('bad', !!err); x.el.querySelector('.rt-id').textContent = err || (x.no != null && x.name ? `${x.pid} / ${x.pass}` : '');
+  }
+  $('#rtState').textContent = `${n}人${bad ? `　直す所が${bad}か所` : rtDirty ? '　まだ保存していません' : ''}`;
+  return rows;
+}
+function drawRosterTable(force) {
+  const box = $('#rosterTable'); if (!force && rtDirty) return;
+  rtDirty = false;
+  const L = rosterList(S.roster).map((x) => ({ pid: x.pid, no: x.no ?? '', name: x.name, login: x.login || x.pid, pass: S.secrets?.[x.pid] || '' }));
+  const sig = JSON.stringify(L);
+  if (force || box.dataset.sig !== sig) { box.dataset.sig = sig; box.replaceChildren(...L.map(rtRow)); if (!L.length) for (let i = 1; i <= 5; i++) box.append(rtRow({ no: i })); }
+  rtCheck();
+}
+function rtAdd(n) { let el; for (let i = 0; i < n; i++) { const e = rtRow({ no: rtNext() }); $('#rosterTable').append(e); el ||= e; } rtCheck(); el.querySelector('.rt-name').focus(); }
+// 「番号, 名前」の行、またはスプレッドシートの列（番号・名前・チェック欄・ID・パスワード）を表に入れる
+function rtImport(text) {
+  const errs = []; let n = 0; const box = $('#rosterTable');
+  text.split('\n').forEach((line, i) => {
+    if (!line.trim()) return;
+    const c = line.split(/\t|,|，|、/).map((x) => x.normalize('NFKC').trim()).filter((x) => x && !/^(TRUE|FALSE)$/i.test(x));
+    const no = c.find((x) => /^\d{1,2}$/.test(x)); const name = c.find((x) => !/^\d+$/.test(x)); const four = c.filter((x) => /^\d{4}$/.test(x));
+    if (!name || no == null) { errs.push(`${i + 1}行目: 番号と名前が必要（例: 3, 山田 太郎）`); return; }
+    const rows = [...box.querySelectorAll('.rt')].map(rtRead); const hit = rows.find((x) => x.no === +no);
+    const add = { no: +no, name: name.slice(0, 30), login: four[0] || '', pass: four[1] ? normPass(four[1]) : '' };
+    if (hit) hit.el.replaceWith(rtRow({ ...add, pid: hit.old || '', login: add.login || (hit.old ? hit.login : ''), pass: add.pass || (hit.old ? hit.pass : '') }));
+    else { const free = rows.find((x) => !x.old && !x.name && x.no == null); const el = rtRow(add); if (free) free.el.replaceWith(el); else box.append(el); }
+    n++;
+  });
+  if (n) rtDirty = true; rtCheck();
+  if (errs.length) alert('読めなかった行があります:\n' + errs.join('\n'));
+  return !errs.length;
+}
+$('#rosterTable').addEventListener('input', () => { rtDirty = true; rtCheck(); });
+$('#rosterTable').addEventListener('keydown', (e) => {
+  if (e.key !== 'Enter' || e.isComposing || e.keyCode === 229) return; // 変換の確定では動かさない
+  e.preventDefault(); const row = e.target.closest('.rt'); if (!row) return;
+  if (e.target.classList.contains('rt-no')) return row.querySelector('.rt-name').focus();
+  if (!row.nextElementSibling) { if (row.querySelector('.rt-name').value.trim()) rtAdd(1); return; }
+  const nx = row.nextElementSibling; nx.querySelector(nx.querySelector('.rt-no').value ? '.rt-name' : '.rt-no').focus();
+});
+$('#rosterTable').addEventListener('paste', (e) => { const t = e.clipboardData?.getData('text') || ''; if (!/[\n\t]/.test(t.trim())) return; e.preventDefault(); rtImport(t); });
+window.addEventListener('beforeunload', (e) => { if (rtDirty) e.preventDefault(); });
 function renderRoster() {
-  fillRosterText(false);
+  drawRosterTable();
   const r = rosterList(S.roster);
   $('#claimCount').textContent = `${claimedPids().length} / ${r.length}人`;
   $('#rosterList').innerHTML = r.map((x) => `<div class="srow"><span>${esc(x.name)}${x.nick ? ` <small class="muted">「${esc(x.nick)}」</small>` : ''}<small class="muted"> ID: ${esc(x.pid)}${S.secrets?.[x.pid] ? '' : ' ⚠パスワード未設定'}</small></span>
@@ -1369,34 +1494,25 @@ function renderRoster() {
     <button class="chip ${x.noVote ? '' : 'on'}" data-act="roster-flag" data-f="noVote" data-pid="${x.pid}">投票候補${x.noVote ? 'から外す' : ''}</button>${S.claims?.[x.pid] ? `<span class="chip on">参加中</span><button class="btn sm ghost" data-act="unclaim" data-pid="${x.pid}">ログアウトさせる</button>` : '<span class="muted">未参加</span>'}</div>`).join('');
 }
 const saveRoster = busyWrap(async () => {
-  const errs = []; const seen = new Map(); const rows = [];
-  $('#rosterText').value.split('\n').forEach((line, i) => {
-    if (!line.trim()) return;
-    // 「番号, 名前」が基本。スプレッドシートの列（番号・名前・チェック欄・ID・パスワード）をそのまま貼ってもいい
-    const c = line.split(/\t|,|，|、/).map((x) => x.normalize('NFKC').trim()).filter((x) => x && !/^(TRUE|FALSE)$/i.test(x));
-    const no = c.find((x) => /^\d{1,2}$/.test(x));
-    const name = c.find((x) => !/^\d+$/.test(x));
-    const four = c.filter((x) => /^\d{4}$/.test(x));
-    if (!name || no == null) { errs.push(`${i + 1}行目: 出席番号と名前が必要（例: 3, 山田 太郎）`); return; }
-    const login = four[0] || idOf(no); const pw = four[1] || passOf(no);
-    const pid = loginKey(login);
-    if (seen.has(pid)) { errs.push(`${i + 1}行目: ID「${login}」が ${seen.get(pid)} さんと同じ`); return; }
-    seen.set(pid, name);
-    rows.push({ name: name.slice(0, 30), login, pid, no: +no, pass: normPass(pw) });
+  if (!loaded.secrets || !loaded.roster) return toast('読み込み中です。少し待ってからもう一度押してね'); // 読む前に保存すると個別のパスワードを上書きしてしまう
+  const ta = $('#rosterText'); if (ta.value.trim()) { if (!rtImport(ta.value)) return; ta.value = ''; }
+  const rows = rtCheck().filter((x) => x.name || x.old); const bad = rows.find((x) => x.err);
+  if (bad) { toast('赤い行を直してね'); (bad.no == null || bad.name ? bad.el.querySelector('.rt-no') : bad.el.querySelector('.rt-name')).focus(); return; }
+  rows.sort((a, b) => a.no - b.no);
+  const keep = new Set(rows.map((x) => x.pid)); const kept = new Set(rows.map((x) => x.old).filter(Boolean));
+  const moved = rows.filter((x) => x.old && x.old !== x.pid); const gone = rosterList(S.roster).filter((x) => !kept.has(x.pid) && !keep.has(x.pid));
+  const msg = [gone.length ? `名簿から消える人: ${gone.map((x) => x.name).join('、')}` : '', moved.length ? `番号が変わる人（ID・パスワードも変わる。点数は引き継ぐ）: ${moved.map((x) => `${x.name} ${x.old}→${x.pid}`).join('、')}` : ''].filter(Boolean);
+  if (msg.length && !confirm(`${msg.join('\n')}\nよろしいですか？`)) return;
+  const u = {}; const was = { roster: S.roster || {}, claims: S.claims || {}, scores: S.scores || {} };
+  for (const p of [...gone.map((x) => x.pid), ...moved.map((x) => x.old)]) if (!keep.has(p)) { u[`roster/${p}`] = null; u[`claims/${p}`] = null; u[`secrets/${p}`] = null; if (moved.some((x) => x.old === p)) u[`scores/${p}`] = null; }
+  rows.forEach((x, i) => {
+    const base = { name: x.name, login: x.login, order: i + 1, no: x.no };
+    if (x.old && x.old !== x.pid) { u[`roster/${x.pid}`] = { ...was.roster[x.old], ...base }; u[`claims/${x.pid}`] = was.claims[x.old] ?? null; u[`scores/${x.pid}`] = was.scores[x.old] ?? null; }
+    else for (const [k, v] of Object.entries(base)) u[`roster/${x.pid}/${k}`] = v; // ニックネームは残すため、項目ごとに書く
+    u[`secrets/${x.pid}`] = normPass(x.pass);
   });
-  if (errs.length) { alert('直してほしい行があります:\n' + errs.join('\n')); return; }
-  const removed = rosterList(S.roster).filter((r) => !seen.has(r.pid));
-  if (removed.length && !confirm(`名簿から消える人: ${removed.map((r) => r.name).join('、')}\nよろしいですか？`)) return;
-  const u = {};
-  rows.forEach((r, i) => {
-    // ニックネームは残すため、項目ごとに書く
-    u[`roster/${r.pid}/name`] = r.name; u[`roster/${r.pid}/login`] = r.login; u[`roster/${r.pid}/order`] = i + 1; u[`roster/${r.pid}/no`] = r.no;
-    u[`secrets/${r.pid}`] = r.pass;
-  });
-  for (const r of removed) { u[`roster/${r.pid}`] = null; u[`claims/${r.pid}`] = null; u[`secrets/${r.pid}`] = null; }
   await db.update('', u);
-  delete $('#rosterText').dataset.dirty;
-  fillRosterText(true);
+  drawRosterTable(true);
   toast(`名簿を保存しました（${rows.length}人）`);
 });
 
@@ -1515,6 +1631,12 @@ document.addEventListener('click', async (e) => {
     }
     case 'step': { if (!tapOK(true)) return; const g = G(); const st = g && nextStep(g, runQs()); return st?.run(); }
     case 'q-redo': return redoQ();
+    case 'quiz-reset': return resetQuiz();
+    case 'ql-add': return setLine(lineInsert(qsel.has(d.id) && qsel.size > 1 ? sortedQ().map((q) => q.id).filter((x) => qsel.has(x)) : [d.id]));
+    case 'ql-all': return setLine([...qLine(), ...sortedQ().map((q) => q.id)]);
+    case 'ql-del': return setLine(qLine().filter((x) => x !== d.id));
+    case 'ql-clear': if (confirm('出題する順番を空にしますか？（問題は消えません）')) await setLine([]); return;
+    case 'ql-mv': { const L = qLine(); const i = L.indexOf(d.id); const j = i + +d.d; if (i < 0 || j < 0 || j >= L.length) return; [L[i], L[j]] = [L[j], L[i]]; return setLine(L); }
     case 'q-close': return closeQ();
     case 'dest-phone': { const L = claimedPids().filter((p) => phoneMode(S.game, p) !== d.m && !sepBusy()[p]); return deliver(d.m, L); }
     case 'q-reveal': return tapOK() ? revealQ() : undefined;
@@ -1604,6 +1726,9 @@ document.addEventListener('click', async (e) => {
       return;
     }
     case 'roster-save': return saveRoster();
+    case 'rt-add': return rtAdd(+d.n);
+    case 'rt-del': { const row = b.closest('.rt'); const x = rtRead(row); if (x.old && !confirm(`${x.name || x.pid} さんを名簿から消す？（「名簿を保存」を押すと反映）`)) return; row.remove(); rtDirty = true; rtCheck(); return; }
+    case 'rt-import': { const ta = $('#rosterText'); if (!ta.value.trim()) return toast('貼り付けてから押してね'); if (rtImport(ta.value)) { ta.value = ''; $('#rosterPaste').open = false; toast('表に入れました。確認して「名簿を保存」を押してね'); } return; }
     case 'nick-edit': {
       const cur = S.roster?.[d.pid]?.nick || '';
       const v = prompt(`${S.roster?.[d.pid]?.name} さんのニックネーム（12文字まで。空にすると本名）`, cur);
@@ -1631,7 +1756,7 @@ document.addEventListener('click', async (e) => {
     case 'reset-scores': if (confirm('全員の点数を0にしますか？')) await db.remove('scores'); return;
     case 'reset-all':
       if (confirm('点数・回答・ビンゴをすべて消して、ロビーに戻しますか？') && confirm('本当に消しますか？元に戻せません。')) {
-        await db.update('', { game: { mode: 'lobby', driver: db.uid }, answers: null, buzz: null, scores: null, bingo: null, results: null });
+        await db.update('', { game: { mode: 'lobby', driver: db.uid, qline: S.game?.qline ?? null, qset: S.game?.qset ?? null }, answers: null, buzz: null, scores: null, bingo: null, results: null });
         toast('リセットしました');
       }
       return;
@@ -1689,13 +1814,18 @@ document.addEventListener('change', (e) => {
 // チーム分け（#teamPanel → data-drop-team）とスマホに配信（#deliverPanel → data-drop-dlv）で使う
 let chipDrag = null;
 const DRAGS = [
+  // 出題する順番：一覧から入れる・中で並べ替える。スマホでは左の点々だけがつまみ（文字の所は画面のスクロールに使う）
+  { sel: '#qList .dragq, #qLine .dragq', zone: 'data-drop-qline', half: true, skip: (e, c) => e.pointerType !== 'mouse' && !c.classList.contains('qgrip'),
+    many: (c) => (c.closest('#qList') && qsel.has(c.dataset.pid) ? sortedQ().map((q) => q.id).filter((x) => qsel.has(x)) : [c.dataset.pid]),
+    label: (c, ids) => String(S.qbank?.[ids[0]]?.text || '').slice(0, 20) + (ids.length > 1 ? ` ほか${ids.length - 1}問` : ''),
+    drop: async (pid, to, d) => { const L = lineInsert(d.k.many(d.c), to || null, d.low); if (L) await setLine(L); }, after: () => { renderQList(); renderQLine(); } },
   { sel: '#teamPanel .dragc', zone: 'data-drop-team', drop: async (pid, to) => { const cur = S.game?.teams?.members?.[pid]; const v = to === 'none' ? null : +to; if ((cur ?? null) !== v) await db.set(`game/teams/members/${pid}`, v); }, after: () => renderTeams() },
   { sel: '#screenPanel .scr-map .dragc', zone: 'data-drop-scr', drop: async (from, to) => { const L = scrShow(); const a = +from; const b = +to; if (a === b || !L[a] || !L[b]) return; [L[a], L[b]] = [L[b], L[a]]; await db.set('game/screen/show', L); }, after: () => renderRun() },
   { sel: '#deliverPanel .dragc', zone: 'data-drop-dlv', drop: async (pid, to) => { const ps = dsel.has(pid) ? [...dsel] : [pid]; const moving = ps.filter((p) => phoneMode(S.game, p) !== to); if (moving.length) await deliver(to, moving); else ps.forEach((p) => dsel.delete(p)); }, after: () => renderRun() },
 ];
 document.addEventListener('pointerdown', (e) => {
   if (e.button > 0) return;
-  for (const k of DRAGS) { const c = e.target.closest?.(k.sel); if (c) { chipDrag = { k, pid: c.dataset.pid, c, x: e.clientX, y: e.clientY, on: false, ghost: null, zone: null }; return; } }
+  for (const k of DRAGS) { const c = e.target.closest?.(k.sel); if (c && !k.skip?.(e, c)) { chipDrag = { k, pid: c.dataset.pid, c, x: e.clientX, y: e.clientY, on: false, ghost: null, zone: null }; return; } }
 });
 document.addEventListener('pointermove', (e) => {
   const d = chipDrag; if (!d) return;
@@ -1704,21 +1834,23 @@ document.addEventListener('pointermove', (e) => {
     d.on = true; d.c.classList.add('dragging');
     d.ghost = d.c.cloneNode(true); d.ghost.className = 'chip drag-ghost';
     const many = d.k.zone === 'data-drop-dlv' && dsel.has(d.pid) && dsel.size > 1;
+    if (d.k.label) d.ghost.textContent = d.k.label(d.c, d.k.many(d.c));
     if (many) d.ghost.textContent = `${nameOf(d.pid)} ほか${dsel.size - 1}人`;
     document.body.append(d.ghost);
   }
   e.preventDefault();
   d.ghost.style.transform = `translate(${e.clientX - d.ghost.offsetWidth / 2}px, ${e.clientY - d.ghost.offsetHeight / 2}px)`;
   const z = document.elementFromPoint(e.clientX, e.clientY)?.closest(`[${d.k.zone}]`);
+  if (d.k.half) { d.zone?.classList.remove('low'); d.low = false; if (z) { const b = z.getBoundingClientRect(); d.low = e.clientY > b.top + b.height / 2; z.classList.toggle('low', d.low); } }
   if (z !== d.zone) { d.zone?.classList.remove('drop-on'); z?.classList.add('drop-on'); d.zone = z; }
 }, { passive: false });
 const endChipDrag = async (e) => {
   const d = chipDrag; if (!d) return; chipDrag = null;
   if (!d.on) return; // ただのタップ
-  d.ghost?.remove(); d.c.classList.remove('dragging'); d.zone?.classList.remove('drop-on');
+  d.ghost?.remove(); d.c.classList.remove('dragging'); d.zone?.classList.remove('drop-on', 'low');
   const swallow = (ev) => { ev.stopPropagation(); ev.preventDefault(); }; document.addEventListener('click', swallow, { capture: true }); setTimeout(() => document.removeEventListener('click', swallow, { capture: true }), 60);
   const to = e.type === 'pointerup' ? d.zone?.getAttribute(d.k.zone) : null;
-  try { if (to != null) await d.k.drop(d.pid, to); } catch (err) { toast('動かせへんかった: ' + (err?.message || err)); }
+  try { if (to != null) await d.k.drop(d.pid, to, d); } catch (err) { toast('動かせへんかった: ' + (err?.message || err)); }
   d.k.after();
 };
 document.addEventListener('pointerup', endChipDrag);
@@ -1754,17 +1886,17 @@ function renderHistory() {
   if (!hist.length) { el.innerHTML = '<p class="muted">結果発表した問題がここに並ぶ</p>'; return; }
   const cell = (h, pid) => {
     const g = h.g?.[pid]; const a = h.a?.[pid];
-    const tip = esc(a ?? '');
+    const tip = esc(a ?? ''); const said = a != null && a !== '' ? `<i>${esc(String(a).slice(0, 8))}</i>` : '';
     const at = `data-act="hist-toggle" data-k="${h.k}" data-pid="${pid}"`;
-    if (g > 0) return `<td class="o" ${at} title="${tip}">○<small>${g}</small></td>`;
-    if (g < 0) return `<td class="x" ${at} title="${tip}">×<small>${g}</small></td>`;
-    if (a != null) return `<td class="x" ${at} title="${tip}">×</td>`;
+    if (g > 0) return `<td class="o" ${at} title="${tip}">○<small>${g}</small>${said}</td>`;
+    if (g < 0) return `<td class="x" ${at} title="${tip}">×<small>${g}</small>${said}</td>`;
+    if (a != null) return `<td class="x" ${at} title="${tip}">×${said}</td>`;
     return `<td class="n" ${at}>·</td>`;
   };
   el.innerHTML = `<div class="hist-wrap"><table class="hist"><thead><tr><th></th>${hist.map((h) => `<th title="${esc(h.title)}">${h.i + 1}<small>${esc(TYPE_SHORT[h.t] || '')}</small><button class="hist-del" data-act="hist-del" data-k="${h.k}" aria-label="この問題の履歴を消す" title="この問題の履歴を消す">×</button></th>`).join('')}<th>計</th></tr></thead>
     <tbody>${people.map((r) => `<tr><th>${esc(dispName(r))}</th>${hist.map((h) => cell(h, r.pid)).join('')}<td class="tot">${S.scores?.[r.pid] || 0}</td></tr>`).join('')}</tbody>
     <tfoot><tr><th>正解数</th>${hist.map((h) => `<td>${Object.values(h.g || {}).filter((v) => v > 0).length}</td>`).join('')}<td></td></tr></tfoot></table></div>
-    <p class="hint">○＝点が入った、×＝答えたけど0点。マスにカーソルを当てると答えが出る。<b>マスをタップすると○×を切り替えて点も直す</b>（最終判定は司会）。番号の横の×でその問題の履歴を消せる。</p>
+    <p class="hint">○＝点が入った、×＝答えたけど0点、・＝未回答。下の小さい字はその人の答え。<b>マスをタップすると○×を切り替えて点も直す</b>（最終判定は司会）。番号の横の×でその問題の履歴を消せる。</p>
     <div class="row wrap gap"><button class="btn sm ghost ngt" data-act="hist-clear">回答履歴を全部消す</button></div>`;
 }
 

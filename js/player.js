@@ -1,12 +1,12 @@
 // 参加者画面（スマホ）。answers / buzz に書くだけで、判定は司会画面が行う。
-import { initDB } from './db.js?v=mxytmahu';
-import { $, esc, arr, loginKey, normPass, bingoCard, bingoStatus, bingoLetter, keepAwake } from './common.js?v=mxytmahu';
-import { SHAPES, TYPE_SHORT, connBanner, toast, minhayaShown, startTicker, view, ranking, rosterList, visibleDrawn, choiceHTML, dispName, stateKey, phoneMode, drawTimer, drawEnd, teamScores, teamName, TEAM_COLORS, shrinkImage, qimgLoader , infoHTML, barAttrs, secAttrs, qTimerSource, fuwa, gReady, relaySeq, secUnit, limText } from './ui.js?v=mxytmahu';
+import { initDB } from './db.js?v=mxyu157b';
+import { $, esc, arr, loginKey, normPass, bingoCard, bingoStatus, bingoLetter, keepAwake } from './common.js?v=mxyu157b';
+import { SHAPES, TYPE_SHORT, connBanner, toast, minhayaShown, startTicker, view, ranking, rosterList, visibleDrawn, choiceHTML, dispName, stateKey, phoneMode, drawTimer, drawEnd, teamScores, teamName, TEAM_COLORS, shrinkImage, qimgLoader , infoHTML, barAttrs, secAttrs, qTimerSource, fuwa, gReady, relaySeq, secUnit, limText } from './ui.js?v=mxyu157b';
 qTimerSource(() => S.game?.q);
-import { cardHTML, SUITS, rankLabel } from './baba.js?v=mxytmahu';
-import { check, canPlay, TITLES } from './dfg.js?v=mxytmahu';
-import { GlassKit } from './glass.js?v=mxytmahu';
-import { phoneHTML, startWnTicker } from './wnview.js?v=mxytmahu';
+import { cardHTML, SUITS, rankLabel } from './baba.js?v=mxyu157b';
+import { check, canPlay, TITLES } from './dfg.js?v=mxyu157b';
+import { GlassKit } from './glass.js?v=mxyu157b';
+import { phoneHTML, startWnTicker } from './wnview.js?v=mxyu157b';
 
 const S = { roster: undefined, claims: undefined, game: undefined, settings: undefined, scores: undefined, bingo: undefined };
 const main = $('#main');
