@@ -1,6 +1,6 @@
 // ワード人狼・数字ならべの表示（スマホ・大画面・司会で共通の部品）。27旅行のアプリの画面に合わせている
-import { esc } from './common.js?v=mxyn8rpj';
-import { gArr, numRounds, numMax, gPhaseText, gPrompt, gPhaseShort, G_EN, G_LABEL } from './wn.js?v=mxyn8rpj';
+import { esc } from './common.js?v=mxyt1rbs';
+import { gArr, numRounds, numMax, gPhaseText, gPrompt, gPhaseShort, G_EN, G_LABEL } from './wn.js?v=mxyt1rbs';
 
 // 残り時間（data-wn-ends をティッカーが書き換える）。止めている間は「停止中」
 export function timeHTML(g, now) {

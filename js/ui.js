@@ -1,5 +1,5 @@
 // 3画面で共通の表示まわり
-import { esc, arr } from './common.js?v=mxyn8rpj';
+import { esc, arr } from './common.js?v=mxyt1rbs';
 
 // その人のスマホに出す画面。司会が「始める」で配信した画面（game/assign/{pid}）。phoneFollow なら司会のモードに合わせる
 export function phoneMode(game, pid) {
@@ -72,7 +72,22 @@ export function minhayaShown(q, now) {
 // クイズの制限時間の表示（司会が止めている間は残りを固定して点滅）
 // data-qt の付いた要素は、描き直さなくても毎回いまの game/q から残りを計算する
 export const barAttrs = (q) => `data-qt data-bar-start="${q.barStart ?? q.openedAt}" data-bar-end="${q.deadline}"`;
-export const secAttrs = (q) => `data-qt data-deadline="${q.deadline}"`;
+// リレーで1分以上なら「1:45」の形で出す（秒は付けない）
+const isMS = (q) => q.type === 'relay' && q.limit >= 60;
+export const secAttrs = (q) => `data-qt data-deadline="${q.deadline}"${isMS(q) ? ' data-ms="1"' : ''}`;
+export const secUnit = (q) => (isMS(q) ? '' : '秒');
+export const limText = (s) => (s >= 60 ? `${Math.floor(s / 60)}分${s % 60 ? `${s % 60}秒` : ''}` : `${s}秒`);
+// リレーの答える順番。往復（back）なら 1→5 のあと 5→1（最後の人は続けて2回）
+export const relaySeq = (q) => { const o = arr(q?.order); return q?.back ? [...o, ...[...o].reverse()] : o; };
+// 大画面用のマス目。人数ぶんの列に分ける。往復は上の段が行き、下の段が帰り（同じ人が縦に並ぶ）。slots＝選ばれる前の空きも出す
+export function relayHTML(q, name, { t = 0, steps = [], now = false, cls = '', slots = 0 } = {}) {
+  const o = arr(q.order); const n = Math.max(o.length, slots); const all = Array.from({ length: n }, (_, i) => o[i] || null);
+  const seq = q.back ? [...all, ...[...all].reverse()] : all;
+  const st = (i) => (i < t ? 'done' : now && i === t ? 'now' : '');
+  const cell = (p, i) => `<div class="${st(i)} ${p ? '' : 'blank'}" style="grid-area:${i < n ? `${q.back ? 2 : 1}/${i + 1}` : `4/${2 * n - i}`}"><span class="n">${i < t ? '○' : i + 1}</span><b>${p ? esc(name(p)) : '？'}</b><small>${i < t ? esc(steps[i]?.a || '正解') : now && i === t ? '回答中' : ''}</small></div>`;
+  const dir = q.back ? '<p class="rl-dir" style="grid-row:1">行き →</p><p class="rl-dir back" style="grid-row:3">← 帰り</p>' : '';
+  return `<div class="s-relay cols ${q.back ? 'back' : ''} ${cls}" style="--n:${n}">${dir}${seq.map(cell).join('')}</div>`;
+}
 let qSrc = () => null;
 export const qTimerSource = (fn) => { qSrc = fn; };
 
@@ -88,7 +103,7 @@ export function startTicker(db, extra) {
     }
     for (const el of document.querySelectorAll('[data-deadline]')) {
       const left = el.dataset.pause != null ? +el.dataset.pause : +el.dataset.deadline - now;
-      const r = String(Math.max(0, Math.ceil(left / 1000)));
+      const sec = Math.max(0, Math.ceil(left / 1000)); const r = el.dataset.ms ? `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}` : String(sec);
       if (el.textContent !== r) el.textContent = r;
     }
     for (const el of document.querySelectorAll('[data-bar-end]')) {

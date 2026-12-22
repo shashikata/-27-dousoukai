@@ -1,13 +1,13 @@
 // 司会画面。判定・集計・得点計算はすべてここで行う。
-import { initDB } from './db.js?v=mxyn8rpj';
-import { parse, check, has8, sortHand, TITLES } from './dfg.js?v=mxyn8rpj';
-import { GlassKit } from './glass.js?v=mxyn8rpj';
-import { SAMPLE_QS } from './samples.js?v=mxyn8rpj';
-import { initMemo } from './memo.js?v=mxyn8rpj';
-import { initWN } from './wnhost.js?v=mxyn8rpj';
-import { cardHTML, deck, deckCount, shuffle, dropPairs, splitTables, seatOrder, nextActive, isJoker, rankOf } from './baba.js?v=mxyn8rpj';
-import { $, esc, arr, QTYPES, loginKey, normPass, idOf, passOf, pad2, normalizeAnswer, isCorrectText, speedScore, bingoCard, bingoStatus, bingoLetter, keepAwake } from './common.js?v=mxyn8rpj';
-import { gReady, SCR_LAYOUTS, scrLayout, SCR_AREAS, SHAPES, TYPE_SHORT, connBanner, toast, minhayaShown, startTicker, pageURL, withParams, rosterList, ranking, choiceHTML, dispName as pubDispName, stateKey, phoneMode, SCREEN_NAMES, drawTimer, drawEnd, teamScores, teamName, TEAM_COLORS, shrinkImage, qimgLoader , infoHTML, barAttrs, secAttrs, qTimerSource } from './ui.js?v=mxyn8rpj';
+import { initDB } from './db.js?v=mxyt1rbs';
+import { parse, check, has8, sortHand, TITLES } from './dfg.js?v=mxyt1rbs';
+import { GlassKit } from './glass.js?v=mxyt1rbs';
+import { SAMPLE_QS } from './samples.js?v=mxyt1rbs';
+import { initMemo } from './memo.js?v=mxyt1rbs';
+import { initWN } from './wnhost.js?v=mxyt1rbs';
+import { cardHTML, deck, deckCount, shuffle, dropPairs, splitTables, seatOrder, nextActive, isJoker, rankOf } from './baba.js?v=mxyt1rbs';
+import { $, esc, arr, QTYPES, loginKey, normPass, idOf, passOf, pad2, normalizeAnswer, isCorrectText, speedScore, bingoCard, bingoStatus, bingoLetter, keepAwake } from './common.js?v=mxyt1rbs';
+import { gReady, relaySeq, secUnit, limText, SCR_LAYOUTS, scrLayout, SCR_AREAS, SHAPES, TYPE_SHORT, connBanner, toast, minhayaShown, startTicker, pageURL, withParams, rosterList, ranking, choiceHTML, dispName as pubDispName, stateKey, phoneMode, SCREEN_NAMES, drawTimer, drawEnd, teamScores, teamName, TEAM_COLORS, shrinkImage, qimgLoader , infoHTML, barAttrs, secAttrs, qTimerSource } from './ui.js?v=mxyt1rbs';
 qTimerSource(() => S.game?.q);
 
 const S = { admins: undefined, settings: null, roster: null, claims: null, qbank: null, game: null, scores: null, bingo: null, invites: null, secrets: null, results: null, answers: {}, buzz: {} };
@@ -308,15 +308,16 @@ function renderStatus() {
         return { cls: '', v: g.phase === 'ready' ? '待機中' : '—' };
       };
     } else if (g.type === 'relay') {
-      const order = arr(g.order); const t = g.turn || 0; const steps = arr(g.steps);
-      sum = `<b>${steps.length}</b> / ${order.length}人正解`;
+      const order = relaySeq(g); const t = g.turn || 0; const steps = arr(g.steps);
+      sum = `<b>${steps.length}</b> / ${order.length}${g.back ? '回' : '人'}正解`;
       cell = (r) => {
-        const i = order.indexOf(r.pid);
-        if (i < 0) return { cls: g.phase === 'ready' ? '' : 'off', v: g.phase === 'ready' ? 'タップで順番に入れる' : '—', act: g.phase === 'ready' ? 'relay-pick' : null };
-        if (rv) return { cls: gains[r.pid] > 0 ? 'good' : 'bad', v: `${i + 1}番 ${steps[i] ? `○ ${steps[i].a || ''}` : '×'}${gainTxt(r.pid)}` };
-        if (i < t) return { cls: 'good', v: `${i + 1}番 ○ ${steps[i]?.a || ''}` };
-        if (i === t && g.phase === 'open') return { cls: 'now', v: `${i + 1}番 回答中` };
-        return { cls: 'done', v: `${i + 1}番`, act: g.phase === 'ready' ? 'relay-pick' : null };
+        const my = order.flatMap((p, i) => (p === r.pid ? [i] : [])); const no = `${my.map((i) => i + 1).join('・')}番`;
+        if (!my.length) return { cls: g.phase === 'ready' ? '' : 'off', v: g.phase === 'ready' ? 'タップで順番に入れる' : '—', act: g.phase === 'ready' ? 'relay-pick' : null };
+        const said = my.filter((i) => i < t).map((i) => `○ ${steps[i]?.a || ''}`).join(' ');
+        if (rv) return { cls: gains[r.pid] > 0 ? 'good' : 'bad', v: `${no} ${my.map((i) => (steps[i] ? `○ ${steps[i].a || ''}` : '×')).join(' ')}${gainTxt(r.pid)}` };
+        if (my.includes(t) && g.phase === 'open') return { cls: 'now', v: `${t + 1}番 回答中${said ? `　${said}` : ''}` };
+        if (my.every((i) => i < t)) return { cls: 'good', v: `${no} ${said}` };
+        return { cls: 'done', v: `${no}${said ? ` ${said}` : ''}`, act: g.phase === 'ready' ? 'relay-pick' : null };
       };
     } else if (g.type === 'hint') {
       const gu = g.guessers || {}; const hg = arr(g.hg); const done = g.done || {};
@@ -670,18 +671,21 @@ function pointsPanel(g, q) {
 
 // ---- リレー（順番に口頭で答える。○で次の人へ、×は同じ人がもう一度） ----
 function relayPicker(g, q) {
-  const order = arr(g.order);
+  const order = arr(g.order); const N = g.runners || 5;
   const people = rosterList(S.roster).filter((r) => S.claims?.[r.pid]);
-  return `<p class="hint">答える人を順番にタップ（もう一度で外す）。大画面とスマホに順番が出る。</p>
+  return `<p class="muted rl-h">人数</p><div class="row wrap gap">${[...new Set([4, 5, 6, 7, N])].sort((a, b) => a - b).map((n) => `<button class="btn sm ${n === N ? 'on' : ''}" data-act="relay-size" data-n="${n}">${n}人</button>`).join('')}</div>
+    <p class="hint">答える人を順番にタップ（もう一度で外す）。大画面とスマホに順番が出る。</p>
     <div class="award-grid">${people.map((r) => { const i = order.indexOf(r.pid); return `<div class="aw ${i >= 0 ? 'on' : ''}"><button class="nm" data-act="relay-pick" data-pid="${r.pid}">${i >= 0 ? `${i + 1}. ` : ''}${esc(dispName(r))}</button></div>`; }).join('')}</div>
-    <div class="row wrap gap"><button class="btn sm" data-act="relay-rand" data-n="${+q.runners || 5}">ランダムで${+q.runners || 5}人</button>${order.length ? '<button class="btn sm ghost" data-act="relay-clear">選び直す</button>' : ''}<span class="muted">${order.length}人 ／ 制限時間 ${g.limit}秒</span></div>`;
+    <div class="row wrap gap"><button class="btn sm" data-act="relay-rand" data-n="${N}">ランダムで${N}人</button>${order.length ? '<button class="btn sm ghost" data-act="relay-clear">選び直す</button>' : ''}<span class="muted"><b>${order.length}</b> / ${N}人</span></div>
+    <p class="muted rl-h">回り方</p><div class="row wrap gap">${[[0, '1周'], [1, '往復']].map(([v, n]) => `<button class="btn sm ${!!g.back === !!v ? 'on' : ''}" data-act="relay-back" data-v="${v}">${n}</button>`).join('')}${g.back && order.length ? `<span class="muted">${relaySeq(g).map((p) => order.indexOf(p) + 1).join('→')}（${order.length * 2}回答）</span>` : ''}</div>
+    <p class="muted rl-h">合計の制限時間：<b>${limText(g.limit)}</b></p><div class="row wrap gap">${[30, 60, 90, 120, 180, 300].map((n) => `<button class="btn sm ${+g.limit === n ? 'on' : ''}" data-act="relay-limit" data-n="${n}">${limText(n)}</button>`).join('')}<button class="btn sm" data-act="relay-limit" data-d="-10">−10秒</button><button class="btn sm" data-act="relay-limit" data-d="10">+10秒</button></div>`;
 }
 function relayPanel(g, q) {
-  const order = arr(g.order); const t = g.turn || 0; const steps = arr(g.steps);
+  const order = relaySeq(g); const u = g.back ? '回' : '人'; const t = g.turn || 0; const steps = arr(g.steps);
   const used = new Set(steps.map((x) => normalizeAnswer(x.a)).filter(Boolean));
-  return `<div class="timer"><div class="bar"><i ${barAttrs(g)}></i></div><span class="sec"><b ${secAttrs(g)}></b>秒</span></div>
+  return `<div class="timer"><div class="bar"><i ${barAttrs(g)}></i></div><span class="sec"><b ${secAttrs(g)}></b>${secUnit(g)}</span></div>
     <div class="row gap"><button class="btn" data-act="q-pause">${g.tPause != null ? 'タイマーを再開' : 'タイマーを止める'}</button></div>
-    <div class="relay-now"><small>${t + 1}人目 / ${order.length}人</small><b>${esc(nameOf(order[t]))}</b>${order[t + 1] ? `<span>次: ${esc(nameOf(order[t + 1]))}</span>` : '<span>ラスト</span>'}</div>
+    <div class="relay-now"><small>${t + 1}${u}目 / ${order.length}${u}</small><b>${esc(nameOf(order[t]))}</b>${order[t + 1] ? `<span>次: ${esc(nameOf(order[t + 1]))}</span>` : '<span>ラスト</span>'}</div>
     <div class="row gap"><button class="btn ok big" data-act="relay-ok">○ 正解 → 次の人へ</button><button class="btn ng big" data-act="relay-ng">× 不正解</button></div>
     ${acceptOf(q).length ? `<p class="hint">言った答えをタップすると、○にして答えも記録する（灰色はもう出た答え）</p>
     <div class="chips sel">${acceptOf(q).map((a) => `<button class="chip ${used.has(normalizeAnswer(a)) ? 'neg' : ''}" data-act="relay-ok" data-a="${esc(a)}">${esc(a)}</button>`).join('')}</div>` : ''}
@@ -691,7 +695,7 @@ function relayPanel(g, q) {
 const relaySetOrder = busyWrap(async (order) => { await db.update('game/q', { order: order.length ? order : null }); });
 const relayJudge = busyWrap(async (ok, ans) => {
   const g = G(); if (!g || g.phase !== 'open' || g.type !== 'relay') return;
-  const order = arr(g.order); const t = g.turn || 0; const pid = order[t]; if (!pid) return;
+  const order = relaySeq(g); const t = g.turn || 0; const pid = order[t]; if (!pid) return;
   const now = db.now();
   if (!ok) { await db.update('game/q', { flash: { t: 'ng', at: now, pid } }); return; }
   if (ans && arr(g.steps).some((x) => normalizeAnswer(x.a) === normalizeAnswer(ans))) { toast('その答えはもう出てるで'); return; }
@@ -790,7 +794,7 @@ const prepareQ = busyWrap(async (i, force) => {
   if (!force && G() && ['open', 'closed', 'judging'].includes(G().phase) && !confirm('今の問題がまだ終わっていません。次へ進みますか？（点数は入りません）')) return;
   await db.update('game', {
     mode: 'quiz', driver: db.uid,
-    q: { key: db.key(), qid: q.id, index: i, total: qs.length, set: curSet() || null, type: q.type, img: !!q.img, limit: +q.limit || 20, points: q.points ?? 100, phase: 'ready', acceptAnswers: false, acceptBuzz: false, answeredCount: 0 },
+    q: { key: db.key(), qid: q.id, index: i, total: qs.length, set: curSet() || null, type: q.type, img: !!q.img, back: q.type === 'relay' && q.back ? true : null, runners: q.type === 'relay' ? +q.runners || 5 : null, limit: +q.limit || 20, points: q.points ?? 100, phase: 'ready', acceptAnswers: false, acceptBuzz: false, answeredCount: 0 },
   });
 });
 
@@ -872,9 +876,9 @@ async function doReveal(extra = {}) {
     }
     case 'relay': {
       const steps = arr(g.steps); const order = arr(g.order);
-      result.cleared = !!extra.cleared; result.answers = acceptOf(q); result.steps = steps; result.total = order.length;
+      result.cleared = !!extra.cleared; result.answers = acceptOf(q); result.steps = steps; result.total = relaySeq(g).length;
       for (const x of steps) gains[x.pid] = (gains[x.pid] || 0) + pts;
-      if (result.cleared) for (const pid of order) gains[pid] = (gains[pid] || 0) + pts; // 全員クリアのボーナス
+      if (result.cleared) for (const pid of order) gains[pid] = (gains[pid] || 0) + pts; // 全員クリアのボーナス（往復でも1人1回）
       break;
     }
   }
@@ -885,7 +889,7 @@ async function doReveal(extra = {}) {
   // 回答履歴（司会だけが読める results に置く）
   const short = {};
   for (const [pid, a] of Object.entries(S.answers)) short[pid] = typeof a.v === 'number' ? (SHAPES[a.v]?.mark || '') : String(a.v).slice(0, 12);
-  if (g.type === 'relay') for (const x of arr(g.steps)) short[x.pid] = String(x.a || '○').slice(0, 12);
+  if (g.type === 'relay') for (const x of arr(g.steps)) short[x.pid] = `${short[x.pid] ? `${short[x.pid]}・` : ''}${String(x.a || '○').slice(0, 12)}`;
   if (g.type === 'hint') arr(g.hg).forEach((x, k) => { short[x.g] = g.done?.[k] ? '○当てた' : '×'; });
   u[`results/${g.key}`] = { i: g.index, t: g.type, p: pts, title: String(q.text || g.text || '').slice(0, 24), g: Object.keys(gains).length ? gains : null, a: Object.keys(short).length ? short : null, at: db.TS };
   await db.update('', u);
@@ -1139,7 +1143,7 @@ const TYPE_HINT = {
   free: '締切後に答えをまとめて表示。正解欄と一致するものは最初から○になっていて、タップで変更できる。○の人は早く答えた順に高得点（最低は半分）。',
   majority: '一番多く選ばれた選択肢を選んだ人が得点（同数なら全部）。早く答えた順に高得点（最低は半分）。正解の設定は不要。',
   minhaya: '問題文が1文字ずつ出る。押した人がスマホで入力→正解欄と照合して自動判定（ひらがな/カタカナ・全角半角の違いは吸収）。',
-  relay: '答えがたくさんあるお題用。選んだ人が順番に口頭で答えて、司会が○を押すと次の人へ（×なら同じ人がもう一度）。全体の制限時間内に全員正解でクリア。正解1回ごとに配点、クリアしたら全員にもう一度配点ぶんのボーナス。正解欄に答えの候補を入れておくと、司会画面でタップして記録できる。',
+  relay: '答えがたくさんあるお題用。選んだ人が順番に口頭で答えて、司会が○を押すと次の人へ（×なら同じ人がもう一度）。全体の制限時間内に全員正解でクリア。正解1回ごとに配点、クリアしたら全員にもう一度配点ぶんのボーナス。「往復」にすると 1→5 のあと 5→1 で、5人なら10回答（回り方と時間は出題前にも変えられる）。正解欄に答えの候補を入れておくと、司会画面でタップして記録できる。',
   points: 'ゲームやお題用。問題文（お題）を表示して、司会が点をあげる人を選んで発表する。',
   hint: 'チーム戦なら、司会が答えるチームを選んで、そのチームから当てる人を1人選ぶ（チーム戦でなければ全員から1人）。ほかの人のスマホにだけ「正解」欄の1つ目がお題として出るので、答えそのものを言わずにヒントを出す。当てる人が口で答えたら司会が○。当てたチームの全員に配点。問題文は大画面に出るルール説明（例: お題を当てろ！）。',
 };
@@ -1162,7 +1166,7 @@ function openEditor(id) {
   f.accept.value = acceptOf(q).join('／');
   edImg = undefined; drawEdImg(null); $('#qImgPick').hidden = true;
   if (id && q.img) db.get(`qimg/${id}`).then((d) => { if (editingId === id && edImg === undefined) drawEdImg(d); });
-  f.limit.value = q.limit ?? (q.type === 'relay' ? 30 : q.type === 'hint' ? 60 : 20); f.runners.value = q.runners ?? 5; f.points.value = q.points ?? 100; f.penalty.value = q.penalty ?? 0; f.cps.value = q.cps ?? 6;
+  f.limit.value = q.limit ?? (q.type === 'relay' ? 30 : q.type === 'hint' ? 60 : 20); f.runners.value = q.runners ?? 5; f.back.checked = !!q.back; f.points.value = q.points ?? 100; f.penalty.value = q.penalty ?? 0; f.cps.value = q.cps ?? 6;
   syncForm();
   $('#qDialog').showModal();
 }
@@ -1187,7 +1191,7 @@ $('#qForm').addEventListener('submit', async (ev) => {
     }
   }
   if (type === 'hint') { q.accept = splitAccept(f.accept.value).slice(0, 1); if (!q.accept.length) return toast('お題（正解）を入れてね'); }
-  if (type === 'relay') { q.accept = splitAccept(f.accept.value); q.runners = Math.max(1, +f.runners.value || 5); q.limit = +f.limit.value || 30; }
+  if (type === 'relay') { q.accept = splitAccept(f.accept.value); q.runners = Math.max(1, +f.runners.value || 5); q.limit = +f.limit.value || 30; if (f.back.checked) q.back = true; }
   if (['buzzer', 'free', 'minhaya'].includes(type)) {
     q.accept = splitAccept(f.accept.value);
     if (type === 'minhaya' && !q.accept.length) return toast('みんはやは正解を入れてね（自動判定に使う）');
@@ -1235,7 +1239,7 @@ async function moveQ(id, d) {
   await db.update('qbank', u);
 }
 
-const TYPE_ALIASES = { '4択': 'choice', 'よんたく': 'choice', choice: 'choice', '早押し': 'buzzer', buzzer: 'buzzer', '自由記述': 'free', '自由': 'free', '記述': 'free', free: 'free', '多数派': 'majority', majority: 'majority', 'みんはや': 'minhaya', 'みんはや風': 'minhaya', minhaya: 'minhaya', 'ポイント': 'points', 'ポイント付与': 'points', 'ゲーム': 'points', points: 'points', 'リレー': 'relay', '5ボンバー': 'relay', 'ボンバー': 'relay', relay: 'relay', 'ヒント': 'hint', 'ヒント当て': 'hint', hint: 'hint' };
+const TYPE_ALIASES = { '4択': 'choice', 'よんたく': 'choice', choice: 'choice', '早押し': 'buzzer', buzzer: 'buzzer', '自由記述': 'free', '自由': 'free', '記述': 'free', free: 'free', '多数派': 'majority', majority: 'majority', 'みんはや': 'minhaya', 'みんはや風': 'minhaya', minhaya: 'minhaya', 'ポイント': 'points', 'ポイント付与': 'points', 'ゲーム': 'points', points: 'points', 'リレー': 'relay', '往復リレー': 'relay', 'リレー往復': 'relay', '5ボンバー': 'relay', 'ボンバー': 'relay', relay: 'relay', 'ヒント': 'hint', 'ヒント当て': 'hint', hint: 'hint' };
 function parseTSV(text) {
   const out = []; const errs = [];
   const lines = text.replace(/\r/g, '').split('\n').filter((l) => l.trim());
@@ -1258,7 +1262,7 @@ function parseTSV(text) {
       q.accept = splitAccept(c[6]).slice(0, 1); q.limit = +c[7] || 60;
       if (!q.accept.length) { errs.push(`${li + 1}行目: ヒント当てのお題（正解）が空`); return; }
     } else if (type === 'relay') {
-      q.accept = splitAccept(c[6]); q.runners = 5; q.limit = +c[7] || 30;
+      q.accept = splitAccept(c[6]); q.runners = 5; if (/往復/.test(c[0])) q.back = true; q.limit = +c[7] || (q.back ? 120 : 30);
     } else if (type !== 'points') {
       q.accept = splitAccept(c[6]);
       if (type === 'buzzer' || type === 'minhaya') q.penalty = 0;
@@ -1452,9 +1456,14 @@ document.addEventListener('click', async (e) => {
     case 'buzz-judge': return buzzJudge(d.ok === '1');
     case 'judge': { const gr = freeGroups().find((x) => x.k === d.k); if (gr) { judge.ok[d.k] = !gr.ok; renderRun(); } return; }
     case 'pt-toggle': if (award[d.pid] != null) delete award[d.pid]; else award[d.pid] = +d.def; return renderRun();
-    case 'relay-pick': { const o = arr(G()?.order); const i = o.indexOf(d.pid); if (i >= 0) o.splice(i, 1); else o.push(d.pid); return relaySetOrder(o); }
+    case 'relay-pick': { const o = arr(G()?.order); const i = o.indexOf(d.pid); const N = G()?.runners || 5; if (i >= 0) o.splice(i, 1); else if (o.length >= N) return toast(`${N}人選んであるで。増やすなら「人数」を変えてね`); else o.push(d.pid); return relaySetOrder(o); }
     case 'relay-rand': { const c = quizPids().sort(() => Math.random() - 0.5); return relaySetOrder(c.slice(0, +d.n || 5)); }
     case 'relay-clear': return relaySetOrder([]);
+    case 'relay-size': { const g = G(); if (!g || g.type !== 'relay' || g.phase !== 'ready') return; const o = arr(g.order).slice(0, +d.n); return db.update('game/q', { runners: +d.n, order: o.length ? o : null }); }
+    case 'relay-back': case 'relay-limit': {
+      const g = G(); if (!g || g.type !== 'relay' || g.phase !== 'ready') return;
+      return db.update('game/q', d.act === 'relay-back' ? { back: d.v === '1' || null } : { limit: Math.max(10, Math.min(1800, d.n ? +d.n : (+g.limit || 30) + +d.d)) });
+    }
     case 'baba-size': return db.set('game/babaOpt/size', +d.s);
     case 'baba-deal': return babaDeal(!!d.sep);
     case 'baba-pick': return db.set(`game/babaOpt/pick/${d.pid}`, S.game?.babaOpt?.pick?.[d.pid] ? null : true);

@@ -1,12 +1,12 @@
 // 大画面（プロジェクター用）。読むだけで、何も書き込まない。
-import { initDB } from './db.js?v=mxyn8rpj';
-import { $, esc, arr, bingoLetter, keepAwake, normalizeAnswer } from './common.js?v=mxyn8rpj';
-import { gReady, SCR_LAYOUTS, scrLayout, SCR_AREAS, SHAPES, TYPE_SHORT, connBanner, minhayaShown, startTicker, view, ranking, rosterList, visibleDrawn, pageURL, choiceHTML, dispName, stateKey, drawTimer, drawEnd, teamScores, TEAM_COLORS, qimgLoader, fuwa, barAttrs, secAttrs, qTimerSource } from './ui.js?v=mxyn8rpj';
+import { initDB } from './db.js?v=mxyt1rbs';
+import { $, esc, arr, bingoLetter, keepAwake, normalizeAnswer } from './common.js?v=mxyt1rbs';
+import { gReady, relaySeq, relayHTML, limText, SCR_LAYOUTS, scrLayout, SCR_AREAS, SHAPES, TYPE_SHORT, connBanner, minhayaShown, startTicker, view, ranking, rosterList, visibleDrawn, pageURL, choiceHTML, dispName, stateKey, drawTimer, drawEnd, teamScores, TEAM_COLORS, qimgLoader, fuwa, barAttrs, secAttrs, qTimerSource } from './ui.js?v=mxyt1rbs';
 qTimerSource(() => S.game?.q);
-import { TITLES } from './dfg.js?v=mxyn8rpj';
-import { cardHTML } from './baba.js?v=mxyn8rpj';
-import { GlassKit } from './glass.js?v=mxyn8rpj';
-import { screenHTML, startWnTicker } from './wnview.js?v=mxyn8rpj';
+import { TITLES } from './dfg.js?v=mxyt1rbs';
+import { cardHTML } from './baba.js?v=mxyt1rbs';
+import { GlassKit } from './glass.js?v=mxyt1rbs';
+import { screenHTML, startWnTicker } from './wnview.js?v=mxyt1rbs';
 
 const S = { roster: undefined, claims: undefined, game: undefined, settings: undefined, scores: undefined, bingo: undefined };
 const stage = $('#stage');
@@ -379,8 +379,8 @@ function renderLobby() {
 function renderQuiz(q) {
   const head = `<div class="s-qhead"><span class="s-qno">${q.set ? `<small>${esc(q.set)}　</small>` : ''}第${q.index + 1}問<small> / ${q.total}</small></span><span class="tag t-${q.type}">${TYPE_SHORT[q.type]}</span></div>`;
   if (q.phase === 'ready') {
-    const lineup = q.type === 'relay' && arr(q.order).length ? `<div class="s-relay ready">${arr(q.order).map((p, i) => `<div><span class="n">${i + 1}</span><b>${esc(nameOf(p))}</b></div>`).join('')}</div>` : '';
-    return show(`ready:${q.key}:${arr(q.order).join()}`, () => `<div class="s-center pop">${q.set ? `<p class="s-sub">${esc(q.set)}</p>` : ''}<p class="s-qbig">第${q.index + 1}問</p><p class="s-sub"><span class="tag t-${q.type}">${TYPE_SHORT[q.type]}</span></p>${lineup}</div>`);
+    const lineup = q.type === 'relay' ? `${relayHTML(q, nameOf, { cls: 'ready', slots: q.runners || 0 })}<p class="s-sub">${q.back ? `往復で${Math.max(arr(q.order).length, q.runners || 0) * 2}回答　` : ''}制限時間 ${limText(q.limit)}</p>` : '';
+    return show(`ready:${q.key}:${arr(q.order).join()}:${!!q.back}:${q.limit}:${q.runners}`, () => `<div class="s-center pop">${q.set ? `<p class="s-sub">${esc(q.set)}</p>` : ''}<p class="s-qbig">第${q.index + 1}問</p><p class="s-sub"><span class="tag t-${q.type}">${TYPE_SHORT[q.type]}</span></p>${lineup}</div>`);
   }
   const timer = q.deadline && q.phase === 'open' ? `<div class="s-timer"><b ${secAttrs(q)}></b><div class="bar"><i ${barAttrs(q)}></i></div></div>` : '';
   const sb = {}; if (S.game?.baba?.sep) for (const t of Object.values(S.game.baba.tables || {})) if (t.turn) for (const p of arr(t.seats)) sb[p] = 1;
@@ -414,10 +414,10 @@ function renderQuiz(q) {
         </div><div class="s-countin" data-countin="${q.readStart}"></div>`);
     }
     case 'relay': {
-      const order = arr(q.order); const t = q.turn || 0; const steps = arr(q.steps);
+      const seq = relaySeq(q); const t = q.turn || 0; const steps = arr(q.steps);
       return show(`rl:${q.key}:${t}`, () => `${head}<p class="s-qtext">${esc(q.text)}</p>
-        <div class="s-relay">${order.map((p, i) => `<div class="${i < t ? 'done' : i === t ? 'now' : ''}"><span class="n">${i < t ? '○' : i + 1}</span><b>${esc(nameOf(p))}</b><small>${i < t ? esc(steps[i]?.a || '正解') : i === t ? '回答中' : ''}</small></div>`).join('')}</div>
-        <div class="s-foot">${timer}<div class="s-answered"><b>${t}</b> / ${order.length}人</div></div>`);
+        ${relayHTML(q, nameOf, { t, steps, now: true })}
+        <div class="s-foot">${timer}<div class="s-answered"><b>${t}</b> / ${seq.length}${q.back ? '回' : '人'}</div></div>`);
     }
     case 'hint': {
       const hg = arr(q.hg); const done = q.done || {};
@@ -457,7 +457,7 @@ function renderReveal(q, head) {
     } else if (q.type === 'relay') {
       const steps = arr(r.steps); const left = arr(r.answers).filter((a) => !steps.some((x) => normalizeAnswer(x.a) === normalizeAnswer(a)));
       body = `<p class="s-qtext sm">${esc(q.text)}</p><p class="s-answer ${r.cleared ? 'clear' : 'fail'}">${r.cleared ? 'クリア' : '時間切れ'}</p>
-        <div class="s-relay">${steps.map((x) => `<div class="done"><span class="n">○</span><b>${esc(nameOf(x.pid))}</b><small>${esc(x.a || '正解')}</small></div>`).join('')}</div>
+        ${q.back ? relayHTML(q, nameOf, { t: steps.length, steps }) : `<div class="s-relay">${steps.map((x) => `<div class="done"><span class="n">○</span><b>${esc(nameOf(x.pid))}</b><small>${esc(x.a || '正解')}</small></div>`).join('')}</div>`}
         ${left.length ? `<p class="s-sub">ほかの答え：${left.slice(0, 12).map(esc).join('、')}</p>` : ''}`;
     } else if (q.type === 'points') {
       body = `<p class="s-qtext sm">${esc(q.text)}</p><div class="s-award-list">${gains.map(([p, v]) => `<div><b>${esc(nameOf(p))}</b><span>+${v}点</span></div>`).join('') || '<p class="s-sub">得点なし</p>'}</div>`;

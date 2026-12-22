@@ -1442,3 +1442,18 @@ html.lite :is(#main, #tabBody) :is(*, .card) { -webkit-backdrop-filter: none !im
 html.lite .vpick { background: rgba(28, 28, 30, .97); }
 html.lite .glx > i { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
 #gl0 { position: absolute; left: 16px; top: 50%; width: 0; height: 0; } /* ガラスの動きが広がり始める所（左上） */
+/* ---- リレー：人数ぶんの列に分ける。往復は上の段が行き、下の段が帰り ---- */
+.s-relay.cols { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); gap: .8vh .8vw; width: 100%; }
+.s-relay.cols > div { min-width: 0; padding: 1.5vh .5vw; gap: .4vh; }
+.s-relay.cols b, .s-relay.cols small { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.s-relay.cols b { font-size: min(2.6vw, calc(14vw / var(--n))); line-height: 1.2; white-space: normal; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.s-relay.cols small { font-size: min(1.6vw, calc(12vw / var(--n))); }
+.s-relay.cols .n { width: 3vw; height: 3vw; font-size: 1.6vw; }
+.s-relay.cols .now { background: var(--accent); color: var(--on-accent); transform: scale(1.04); z-index: 1; }
+.s-relay.cols .now .n { background: var(--on-accent); color: var(--accent); }
+.s-relay.cols .now small { color: var(--on-accent); font-weight: 600; }
+.s-relay.cols .blank { opacity: .45; }
+.s-relay.cols.ready { margin-top: 3vh; }
+.s-relay .rl-dir { grid-column: 1 / -1; margin: 0; font-size: 1.4vw; font-weight: 600; color: var(--text-2); text-align: left; }
+.s-relay .rl-dir.back { text-align: right; }
+.rl-h { margin: 12px 0 4px; } .rl-h b { color: var(--text); }
