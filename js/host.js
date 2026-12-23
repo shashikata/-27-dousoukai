@@ -1,13 +1,13 @@
 // 司会画面。判定・集計・得点計算はすべてここで行う。
-import { initDB } from './db.js?v=mxzfetn1';
-import { parse, check, has8, sortHand, TITLES } from './dfg.js?v=mxzfetn1';
-import { GlassKit } from './glass.js?v=mxzfetn1';
-import { SAMPLE_QS } from './samples.js?v=mxzfetn1';
-import { initMemo } from './memo.js?v=mxzfetn1';
-import { initWN } from './wnhost.js?v=mxzfetn1';
-import { cardHTML, deck, deckCount, shuffle, dropPairs, splitTables, seatOrder, nextActive, isJoker, rankOf } from './baba.js?v=mxzfetn1';
-import { $, esc, arr, QTYPES, loginKey, normPass, idOf, passOf, pad2, normalizeAnswer, isCorrectText, speedScore, bingoCard, bingoStatus, bingoLetter, keepAwake } from './common.js?v=mxzfetn1';
-import { gReady, relaySeq, secUnit, limText, SCR_LAYOUTS, scrLayout, SCR_AREAS, SHAPES, TYPE_SHORT, connBanner, toast, minhayaShown, startTicker, pageURL, withParams, rosterList, ranking, choiceHTML, dispName as pubDispName, stateKey, phoneMode, SCREEN_NAMES, drawTimer, drawEnd, teamScores, teamName, TEAM_COLORS, shrinkImage, qimgLoader , infoHTML, barAttrs, secAttrs, qTimerSource , ONLY_TYPES, onlyOf } from './ui.js?v=mxzfetn1';
+import { initDB } from './db.js?v=mxzlbhum';
+import { parse, check, has8, sortHand, TITLES } from './dfg.js?v=mxzlbhum';
+import { GlassKit } from './glass.js?v=mxzlbhum';
+import { SAMPLE_QS } from './samples.js?v=mxzlbhum';
+import { initMemo } from './memo.js?v=mxzlbhum';
+import { initWN } from './wnhost.js?v=mxzlbhum';
+import { cardHTML, deck, deckCount, shuffle, dropPairs, splitTables, seatOrder, nextActive, isJoker, rankOf } from './baba.js?v=mxzlbhum';
+import { $, esc, arr, QTYPES, loginKey, normPass, idOf, passOf, pad2, normalizeAnswer, isCorrectText, speedScore, bingoCard, bingoStatus, bingoLetter, keepAwake } from './common.js?v=mxzlbhum';
+import { gReady, relaySeq, secUnit, limText, SCR_LAYOUTS, scrLayout, SCR_AREAS, SHAPES, TYPE_SHORT, connBanner, toast, minhayaShown, startTicker, pageURL, withParams, rosterList, ranking, choiceHTML, dispName as pubDispName, stateKey, phoneMode, SCREEN_NAMES, drawTimer, drawEnd, teamScores, teamName, TEAM_COLORS, shrinkImage, qimgLoader , infoHTML, barAttrs, secAttrs, qTimerSource , ONLY_TYPES, onlyOf } from './ui.js?v=mxzlbhum';
 qTimerSource(() => S.game?.q);
 
 const S = { admins: undefined, settings: null, roster: null, claims: null, qbank: null, game: null, scores: null, bingo: null, invites: null, secrets: null, results: null, answers: {}, buzz: {} };

@@ -1355,6 +1355,8 @@ button.num-slot.taken { cursor: default; }
 .info-p th { color: var(--text-2); font-weight: 600; font-size: .72rem; }
 .info-p td:nth-child(2) { text-align: left; }
 .info-p tr.done td { background: rgba(48, 209, 88, .10); }
+/* 本人だけがチェックした（管理者の確認待ち）＝黄色 */
+.info-p tr.wait td { background: rgba(255, 214, 10, .16); }
 .info-p tr.me td { box-shadow: inset 0 0 0 9999px rgba(var(--accent-rgb), .10); }
 .pchk { display: inline-block; width: 1.05em; height: 1.05em; border: 1.5px solid var(--text-3); border-radius: 4px; vertical-align: -.15em; position: relative; background: none; padding: 0; }
 .pchk.on { background: var(--ok); border-color: var(--ok); }

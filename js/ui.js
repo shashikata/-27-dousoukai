@@ -1,5 +1,5 @@
 // 3画面で共通の表示まわり
-import { esc, arr } from './common.js?v=mxzfetn1';
+import { esc, arr } from './common.js?v=mxzlbhum';
 
 // その人のスマホに出す画面。司会が「始める」で配信した画面（game/assign/{pid}）。phoneFollow なら司会のモードに合わせる
 export function phoneMode(game, pid) {
@@ -299,7 +299,7 @@ export function infoHTML(info, roster, paid, { edit = '', me = null, compact = f
   };
   const pic = (pid) => (photo && paid?.[pid]?.img ? `<button class="btn sm pimg" data-act="paid-img" data-pid="${esc(pid)}">写真</button>` : '');
   const part = (list) => `<table class="info-p"><thead><tr><th>番号</th><th>名前</th><th>本人</th><th>管理者</th></tr></thead><tbody>
-    ${list.map((r) => `<tr class="${paid?.[r.pid]?.s && paid?.[r.pid]?.a ? 'done' : ''}${r.pid === me ? ' me' : ''}"><td>${esc(r.no ?? '')}</td><td>${esc(r.name)}</td><td>${box(r.pid, 's')}${pic(r.pid)}</td><td>${box(r.pid, 'a')}</td></tr>`).join('')}</tbody></table>`;
+    ${list.map((r) => `<tr class="${paid?.[r.pid]?.s && paid?.[r.pid]?.a ? 'done' : paid?.[r.pid]?.s ? 'wait' : ''}${r.pid === me ? ' me' : ''}"><td>${esc(r.no ?? '')}</td><td>${esc(r.name)}</td><td>${box(r.pid, 's')}${pic(r.pid)}</td><td>${box(r.pid, 'a')}</td></tr>`).join('')}</tbody></table>`;
   const half = compact && ppl.length > 10 ? Math.ceil(ppl.length / 2) : 0;
   const list = ppl.length ? `<div class="info-ph">費用徴収（本人確認用／管理者確認用）</div><div class="info-pw${half ? ' two' : ''}">${half ? part(ppl.slice(0, half)) + part(ppl.slice(half)) : part(ppl)}</div>` : '';
   return `<section class="card info${compact ? ' compact' : ''}">${info.title ? `<h2>${esc(info.title)}</h2>` : ''}${tbl}${list}</section>`;
