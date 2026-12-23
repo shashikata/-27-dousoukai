@@ -70,6 +70,7 @@ game: 全員読み・司会書き
        acceptAnswers: bool, acceptBuzz: bool,
        answeredCount,
        // 早押し・みんはや
+       only/{pid}: true,                // この問題に答える人（無ければ全員）
        queue[], answerer: pid, answerDeadline, locked/{pid}: true, lastWrong: {pid, v},
        readStart, readOffset, cps, paused,   // みんはやの表示文字数 = paused ? readOffset : readOffset + floor((now - readStart)/1000*cps)
        result: { correct, counts[], gains/{pid}: 点, answerText, winner, groups[{t,n,ok}] } }
@@ -173,6 +174,7 @@ bingo: { seed, drawn{0..n}: 番号, winners/{pid}: 何番目の抽選で揃っ�
 - 消した問題: 出している問題が `qbank` から消えたら `dropStale()` が `game/q` を消す。「クイズを初期化」（`resetQuiz()`）は game/q・answers・buzz・results・hintWord（選べば scores も）を消す
 - 全員の○×: 司会の「参加者の状況」に、正解・不正解・未回答の人数と名前（`marksBar()`）、各カードに○×（`quizMarks()`）。4択・自由記述は発表前から司会にだけ出る。多数派は発表後。履歴表のマスには答えも出す
 - クイズの精査で決めたこと: 司会が2台でも同じ結果になるよう、自由記述の○×の切り替えは `results/{rk}/j/{答え}`（`t` が無い results は下書きなので履歴に出さない）、ポイント形式で選んだ人は `game/q/award/{pid}` に置く（端末の変数に持たない）。採点（`doReveal`・`drive()`）は `quizReady()`（点数・問題・履歴・その問題の回答を読み終えた）まで動かさない。やり直し `redoQ` は点の取り消しと出し直しを1回の update で書き、問題は qid で探す（`newRound()`）。スマホは送る前に `pend:{rk}` を残し、送信中に読み込み直しても開き直したときに送り直す（`resumeSend`）。受付中なのに断られたら「受け付け済み」（`mine.v == null`）として出す。壊しにいくテストは 遅い回線＋司会2台＋途中の読み込み直し＋点数の検算（scores＝results の合計）
+- 問題ごとの回答者の指定: `game/q/only/{pid}: true`（無ければ全員。効くのは 4択・多数派・自由記述・早押し・みんはや＝ui.js の `ONLY_TYPES`/`onlyOf()`）。出題前（ready）の進行パネル「答える人」で名前かチームをタップ（`onlyPicker()`/`setOnly()`）。`qbank/{qid}/only` にも保存し、次に出すとき `newRound()` が引き継ぐ（名簿にいない人・見学は外す）。指定外の人のスマホは「この問題は見るだけ」、大画面は準備中に答える人の名前。司会の人数・自動の締め切り・全員お手つきの判定は `quizPids()`（指定の人だけ）。ルールでも answers/buzz を断り、司会側でも指定外の回答は数えない（`onlyPick()`）
 - 曲のリクエスト: スマホ右上の「曲」（ログイン後はどの画面でも出る）→ 書いて送る。送った分の取り消しと結果（通りました／見送り／確認待ち）もそこで見える。司会は右の列「曲リクエスト」（未対応の数が付く。届いたら下に知らせ）で ○（通す）×（拒否）を押す（もう一回押すと戻る）・消す。大画面とほかの参加者には出さない
 - いまの画面: 参加者の状況の下に、大画面のプレビューと参加者のスマホ（`index.html?as=pid` の見るだけモード、390px幅で描いて縮小）を並べる。「大画面を大きく」「テーブルを大きく見る」で司会端末に16:9で開ける
 

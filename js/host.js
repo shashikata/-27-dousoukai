@@ -1,13 +1,13 @@
 // 司会画面。判定・集計・得点計算はすべてここで行う。
-import { initDB } from './db.js?v=mxyv3rp3';
-import { parse, check, has8, sortHand, TITLES } from './dfg.js?v=mxyv3rp3';
-import { GlassKit } from './glass.js?v=mxyv3rp3';
-import { SAMPLE_QS } from './samples.js?v=mxyv3rp3';
-import { initMemo } from './memo.js?v=mxyv3rp3';
-import { initWN } from './wnhost.js?v=mxyv3rp3';
-import { cardHTML, deck, deckCount, shuffle, dropPairs, splitTables, seatOrder, nextActive, isJoker, rankOf } from './baba.js?v=mxyv3rp3';
-import { $, esc, arr, QTYPES, loginKey, normPass, idOf, passOf, pad2, normalizeAnswer, isCorrectText, speedScore, bingoCard, bingoStatus, bingoLetter, keepAwake } from './common.js?v=mxyv3rp3';
-import { gReady, relaySeq, secUnit, limText, SCR_LAYOUTS, scrLayout, SCR_AREAS, SHAPES, TYPE_SHORT, connBanner, toast, minhayaShown, startTicker, pageURL, withParams, rosterList, ranking, choiceHTML, dispName as pubDispName, stateKey, phoneMode, SCREEN_NAMES, drawTimer, drawEnd, teamScores, teamName, TEAM_COLORS, shrinkImage, qimgLoader , infoHTML, barAttrs, secAttrs, qTimerSource } from './ui.js?v=mxyv3rp3';
+import { initDB } from './db.js?v=mxzfetn1';
+import { parse, check, has8, sortHand, TITLES } from './dfg.js?v=mxzfetn1';
+import { GlassKit } from './glass.js?v=mxzfetn1';
+import { SAMPLE_QS } from './samples.js?v=mxzfetn1';
+import { initMemo } from './memo.js?v=mxzfetn1';
+import { initWN } from './wnhost.js?v=mxzfetn1';
+import { cardHTML, deck, deckCount, shuffle, dropPairs, splitTables, seatOrder, nextActive, isJoker, rankOf } from './baba.js?v=mxzfetn1';
+import { $, esc, arr, QTYPES, loginKey, normPass, idOf, passOf, pad2, normalizeAnswer, isCorrectText, speedScore, bingoCard, bingoStatus, bingoLetter, keepAwake } from './common.js?v=mxzfetn1';
+import { gReady, relaySeq, secUnit, limText, SCR_LAYOUTS, scrLayout, SCR_AREAS, SHAPES, TYPE_SHORT, connBanner, toast, minhayaShown, startTicker, pageURL, withParams, rosterList, ranking, choiceHTML, dispName as pubDispName, stateKey, phoneMode, SCREEN_NAMES, drawTimer, drawEnd, teamScores, teamName, TEAM_COLORS, shrinkImage, qimgLoader , infoHTML, barAttrs, secAttrs, qTimerSource , ONLY_TYPES, onlyOf } from './ui.js?v=mxzfetn1';
 qTimerSource(() => S.game?.q);
 
 const S = { admins: undefined, settings: null, roster: null, claims: null, qbank: null, game: null, scores: null, bingo: null, invites: null, secrets: null, results: null, answers: {}, buzz: {} };
@@ -134,13 +134,14 @@ function startAdmin() {
   } catch { setInterval(drive, 150); }
 }
 
+let rawA = {}; let rawB = {};
 function watchRound() {
   const rk = S.game?.q?.key || null;
   if (rk === currentRk) return;
-  currentRk = rk; unsubA?.(); unsubB?.(); S.answers = {}; S.buzz = {}; ansIn = false; buzzIn = false; pendingSince = null;
+  currentRk = rk; unsubA?.(); unsubB?.(); S.answers = {}; S.buzz = {}; rawA = {}; rawB = {}; ansIn = false; buzzIn = false; pendingSince = null;
   if (rk) {
-    unsubA = db.sub(`answers/${rk}`, (v) => { if (rk !== currentRk) return; ansIn = true; S.answers = v || {}; onChange('answers'); });
-    unsubB = db.sub(`buzz/${rk}`, (v) => { if (rk !== currentRk) return; buzzIn = true; S.buzz = v || {}; onChange('buzz'); });
+    unsubA = db.sub(`answers/${rk}`, (v) => { if (rk !== currentRk) return; ansIn = true; rawA = v || {}; S.answers = onlyPick(rawA); onChange('answers'); });
+    unsubB = db.sub(`buzz/${rk}`, (v) => { if (rk !== currentRk) return; buzzIn = true; rawB = v || {}; S.buzz = onlyPick(rawB); onChange('buzz'); });
   }
 }
 
@@ -215,7 +216,11 @@ const sepBusy = () => { const o = {}; for (const b of [S.game?.baba, S.game?.dfg
 // クイズに参加できる人（見学でない・ログイン中）と、いまスマホがクイズの画面の人
 const quizEligible = () => claimedPids().filter((p) => !S.roster[p].noQuiz);
 const onScreen = (m) => { const sb = sepBusy(); return claimedPids().filter((p) => !sb[p] && phoneMode(S.game, p) === m); };
-const quizPids = () => onScreen('quiz').filter((p) => !S.roster[p].noQuiz);
+const quizAll = () => onScreen('quiz').filter((p) => !S.roster[p].noQuiz);
+// この問題に答える人（回答者を指定した問題では、その人だけ）
+const quizPids = () => { const o = onlyOf(G()); return o ? quizAll().filter((p) => o[p]) : quizAll(); };
+// 指定した人以外の回答・早押しは数えない（ルールでも断るが、ルールが古いままでも点に入らないように）
+const onlyPick = (v) => { const o = onlyOf(G()); return !v ? {} : o ? Object.fromEntries(Object.entries(v).filter(([p]) => o[p])) : v; };
 const nAnswered = () => quizPids().filter((p) => S.answers[p]).length;
 const voteCands = () => rosterList(S.roster).filter((r) => !r.noVote);
 // 司会画面ではニックネームと本名を両方出す（例: はなこ（山田 花子））。大画面やスマホに出す名前は pubName
@@ -471,7 +476,7 @@ function renderStatus() {
   }
   const mk = m === 'quiz' && g ? quizMarks() : {};
   const ox = { ok: '<span class="mk ok" aria-label="正解">○</span>', ng: '<span class="mk ng" aria-label="不正解">×</span>' };
-  if (m === 'quiz' && g) { const base = cell; cell = (r) => (r.noQuiz ? { cls: 'off', v: '見学' } : base(r)); }
+  if (m === 'quiz' && g) { const base = cell; const oo = onlyOf(g); cell = (r) => (r.noQuiz ? { cls: 'off', v: '見学' } : oo && !oo[r.pid] && !(g.phase === 'reveal' && g.result?.gains?.[r.pid]) ? { cls: 'off', v: 'この問題は答えない' } : base(r)); }
   const sorted = m === 'ranking' ? [...inn].sort((a, b) => (S.scores?.[b.pid] || 0) - (S.scores?.[a.pid] || 0)) : inn;
   const revealTap = m === 'quiz' && g?.phase === 'reveal';
   const card = (r, c0) => { const c = revealTap && !r.noQuiz ? { ...c0, act: 'gain-toggle' } : c0; return `<div class="st ${c.cls || ''} ${mk[r.pid] ? `v-${mk[r.pid]}` : ''}" data-pid="${r.pid}" ${c.act ? `data-act="${c.act}" data-def="${G()?.points ?? 100}" role="button"` : ''}>
@@ -633,6 +638,7 @@ function quizPanel() {
     case 'ready':
       if (g.type === 'relay') body = relayPicker(g, q);
       else if (g.type === 'hint') body = hintPicker(g);
+      else if (ONLY_TYPES.includes(g.type)) body = onlyPicker(g);
       break;
     case 'open':
       if (['choice', 'majority', 'free'].includes(g.type)) {
@@ -693,6 +699,8 @@ function actBox(g, q, qs) {
     if (!step) { msg = g.type === 'relay' ? '下で答える人を順番に選んでください' : '下で当てる人を選んでください'; btn = '<button class="btn primary big stepbtn" disabled>出題する（先に下で選ぶ）</button>'; }
     else msg = { buzzer: '押すと問題文が1文字ずつ出て、早押しが始まります', minhaya: '押すと問題文が1文字ずつ出ます。判定は自動です', points: '押すとお題が出ます。終わったら点をあげる人を選びます', relay: `押すとタイマー（${limText(g.limit)}）が始まります`, hint: `押すと当てる人以外のスマホにお題が出て、タイマー（${limText(g.limit)}）が始まります` }[g.type] || `押すと問題が出て、タイマー（${limText(g.limit)}）が始まります`;
     if (g.type === 'choice' && q.answer == null) sub = '<p class="warn">この問題は正解が未設定です（問題タブで設定できます）</p>';
+    const aw = onlyAway(g); if (aw.length) sub += `<p class="warn">答える人のうち ${aw.map((p) => esc(nameOf(p))).join('・')} のスマホがクイズの画面になっていません${n ? '' : '（このままだと誰も答えられません）'}</p>`;
+    else if (onlyOf(g)) sub += `<p class="muted">この問題に答えるのは ${n}人（${quizPids().map((p) => esc(nameOf(p))).join('・')}）</p>`;
   } else if (g.phase === 'open') {
     if (['choice', 'majority', 'free'].includes(g.type)) msg = g.tPause != null ? 'タイマーを止めています' : '時間切れか、全員が答えると自動で締め切ります';
     else if (g.type === 'points') msg = Object.keys(awardOf()).length ? `${Object.keys(awardOf()).length}人を選択中。よければ確定` : '下で点をあげる人をタップ';
@@ -797,6 +805,28 @@ function pointsPanel(g, q) {
 // ---- リレー（順番に口頭で答える。○で次の人へ、×は同じ人がもう一度） ----
 // リレーの運営メモ（解答例など）。司会だけに見える。大画面・参加者には出さない
 let memoOpen = true;
+// ---- 問題ごとの回答者の指定 ----
+let onlyOpen = false;
+document.addEventListener('toggle', (e) => { if (e.target.classList?.contains('onlybox') && e.target.isConnected) onlyOpen = e.target.open; }, true);
+function onlyPicker(g) {
+  const o = onlyOf(g) || {}; const n = Object.keys(o).length; const T = S.game?.teams; const sb = sepBusy();
+  const people = rosterList(S.roster).filter((r) => !r.noQuiz);
+  const where = (r) => (!S.claims?.[r.pid] ? '未ログイン' : sb[r.pid] || phoneMode(S.game, r.pid) !== 'quiz' ? '別の画面' : '');
+  const teams = T?.on ? Array.from({ length: T.n || 2 }, (_, i) => { const m = people.filter((r) => T.members?.[r.pid] === i); const all = m.length && m.every((r) => o[r.pid]); return m.length ? `<button class="btn sm ${all ? 'on' : ''}" data-act="only-team" data-t="${i}">${esc(arr(T.names)[i] || `チーム${i + 1}`)}</button>` : ''; }).join('') : '';
+  return `<details class="onlybox" ${n || onlyOpen ? 'open' : ''}><summary>答える人：<b>${n ? `${n}人を指定` : '全員'}</b>${n ? '' : '<span class="muted">　タップで指定できます</span>'}</summary>
+    <p class="hint">この問題に答える人をタップ（もう一度で外す）。選ばなければ全員。指定はこの問題に保存されます。</p>
+    <div class="row wrap gap"><button class="btn sm ${n ? '' : 'on'}" data-act="only-all">全員</button>${teams}</div>
+    <div class="award-grid">${people.map((r) => `<div class="aw ${o[r.pid] ? 'on' : ''}"><button class="nm" data-act="only-pick" data-pid="${r.pid}">${esc(dispName(r))}${where(r) ? `<small class="aw-w">${where(r)}</small>` : ''}</button></div>`).join('')}</div></details>`;
+}
+// 出題前だけ変えられる。いまの問題（game/q）と問題そのもの（qbank）の両方に書く
+async function setOnly(next) {
+  const g = G(); if (!g || g.phase !== 'ready' || !ONLY_TYPES.includes(g.type)) return;
+  const v = Object.keys(next).length ? next : null; const u = { 'game/q/only': v };
+  if (S.qbank?.[g.qid]) u[`qbank/${g.qid}/only`] = v;
+  await db.update('', u).catch(wfail);
+}
+// 指定した人のうち、いまクイズの画面にいない人
+const onlyAway = (g) => { const o = onlyOf(g); if (!o) return []; const here = new Set(quizAll()); return Object.keys(o).filter((p) => !here.has(p)); };
 document.addEventListener('toggle', (e) => { if (e.target.classList?.contains('qmemo') && e.target.isConnected) memoOpen = e.target.open; }, true);
 function relayMemo(q) {
   return `<details class="qmemo" ${memoOpen ? 'open' : ''}><summary>運営メモ（解答例）${q.memo ? '' : '　まだありません'}</summary>${q.memo ? `<p class="qmemo-t">${esc(q.memo)}</p>` : ''}<div class="row between"><span class="muted">司会だけに見えます</span><button class="btn sm" data-act="q-edit" data-id="${esc(G()?.qid || '')}">メモを${q.memo ? '直す' : '書く'}</button></div></details>`;
@@ -922,6 +952,7 @@ function revealSummary(g) {
 function newRound(qid, fallback = 0) {
   const qs = runQs(); const q = { id: qid, ...S.qbank[qid] }; const at = qs.findIndex((x) => x.id === qid); const i = at >= 0 ? at : Math.min(fallback, Math.max(0, qs.length - 1));
   const u = { 'game/driver': db.uid, 'game/q': { key: db.key(), qid, index: i, total: Math.max(qs.length, i + 1), set: curSet() || null, type: q.type, img: !!q.img, back: q.type === 'relay' && q.back ? true : null, runners: q.type === 'relay' ? +q.runners || 5 : null, limit: +q.limit || 20, points: Number.isFinite(+q.points) ? +(q.points ?? 100) : 100, phase: 'ready', acceptAnswers: false, acceptBuzz: false, answeredCount: 0 } };
+  if (ONLY_TYPES.includes(q.type) && q.only) { const o = {}; for (const p of Object.keys(q.only)) if (S.roster?.[p] && !S.roster[p].noQuiz) o[p] = true; if (Object.keys(o).length) u['game/q'].only = o; }
   if (!(mode2 === 'quiz' && S.game?.mode !== 'quiz')) u['game/mode'] = 'quiz'; // 「もう1つ」で進めているときは上のモードを変えない
   return u;
 }
@@ -1269,7 +1300,7 @@ function renderQList() {
   const names = qsetNames(); const grouped = names.length > 1 || names[0];
   const line = qLine();
   const row = (q, i) => `<div class="qrow ${qsel.has(q.id) ? 'sel' : ''}">
-    ${GRIP(q.id)}<input type="checkbox" class="qchk" data-id="${q.id}" ${qsel.has(q.id) ? 'checked' : ''} aria-label="選ぶ"><span class="qn">${i + 1}</span><span class="tag t-${q.type}">${TYPE_SHORT[q.type] || q.type}</span>
+    ${GRIP(q.id)}<input type="checkbox" class="qchk" data-id="${q.id}" ${qsel.has(q.id) ? 'checked' : ''} aria-label="選ぶ"><span class="qn">${i + 1}</span><span class="tag t-${q.type}">${TYPE_SHORT[q.type] || q.type}</span>${onlyOf(q) ? `<span class="tag">指定${Object.keys(q.only).length}人</span>` : ''}
     <span class="qt dragq" data-pid="${q.id}">${esc(q.text)}<small>${esc(qSummary(q))}</small></span>
     <span class="qbtns">${line.includes(q.id) ? `<span class="ql-in">${line.indexOf(q.id) + 1}番目</span>` : `<button class="btn sm" data-act="ql-add" data-id="${q.id}">順番に入れる</button>`}<button class="btn sm" data-act="q-up" data-id="${q.id}" ${i === 0 ? 'disabled' : ''}>↑</button><button class="btn sm" data-act="q-down" data-id="${q.id}" ${i === qs.length - 1 ? 'disabled' : ''}>↓</button><button class="btn sm" data-act="q-edit" data-id="${q.id}">編集</button><button class="btn sm ghost" data-act="q-del" data-id="${q.id}">削除</button></span>
   </div>`;
@@ -1670,6 +1701,9 @@ document.addEventListener('click', async (e) => {
     case 'relay-pick': { const o = arr(G()?.order); const i = o.indexOf(d.pid); const N = G()?.runners || 5; if (i >= 0) o.splice(i, 1); else if (o.length >= N) return toast(`${N}人選んであるで。増やすなら「人数」を変えてね`); else o.push(d.pid); return relaySetOrder(o); }
     case 'relay-rand': { const c = quizPids().sort(() => Math.random() - 0.5); return relaySetOrder(c.slice(0, +d.n || 5)); }
     case 'relay-clear': return relaySetOrder([]);
+    case 'only-all': return setOnly({});
+    case 'only-pick': { const g = G(); if (!S.roster?.[d.pid]) return; const o = { ...(onlyOf(g) || {}) }; if (o[d.pid]) delete o[d.pid]; else o[d.pid] = true; return setOnly(o); }
+    case 'only-team': { const g = G(); const T = S.game?.teams; const m = rosterList(S.roster).filter((r) => !r.noQuiz && T?.members?.[r.pid] === +d.t).map((r) => r.pid); if (!m.length) return; const o = { ...(onlyOf(g) || {}) }; const all = m.every((p) => o[p]); for (const p of m) { if (all) delete o[p]; else o[p] = true; } return setOnly(o); }
     case 'relay-size': { const g = G(); if (!g || g.type !== 'relay' || g.phase !== 'ready') return; const o = arr(g.order).slice(0, +d.n); return db.update('game/q', { runners: +d.n, order: o.length ? o : null }); }
     case 'relay-back': case 'relay-limit': {
       const g = G(); if (!g || g.type !== 'relay' || g.phase !== 'ready') return;

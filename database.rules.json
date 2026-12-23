@@ -271,7 +271,7 @@
       ".write": "auth != null && root.child('admins/' + auth.uid).exists()",
       "$rk": {
         "$pid": {
-          ".write": "auth != null && !data.exists() && root.child('claims/' + $pid).val() === auth.uid && root.child('roster/' + $pid + '/noQuiz').val() !== true && root.child('game/q/key').val() === $rk && ((root.child('game/q/phase').val() === 'open' && root.child('game/q/acceptAnswers').val() === true && (!root.child('game/q/deadline').exists() || now <= root.child('game/q/deadline').val())) || (root.child('game/q/answerer').val() === $pid && now <= root.child('game/q/answerDeadline').val()))",
+          ".write": "auth != null && !data.exists() && root.child('claims/' + $pid).val() === auth.uid && root.child('roster/' + $pid + '/noQuiz').val() !== true && (!root.child('game/q/only').exists() || root.child('game/q/only/' + $pid).exists()) && root.child('game/q/key').val() === $rk && ((root.child('game/q/phase').val() === 'open' && root.child('game/q/acceptAnswers').val() === true && (!root.child('game/q/deadline').exists() || now <= root.child('game/q/deadline').val())) || (root.child('game/q/answerer').val() === $pid && now <= root.child('game/q/answerDeadline').val()))",
           ".validate": "newData.hasChildren(['v', 'at']) && newData.child('at').val() === now && (newData.child('v').isNumber() || (newData.child('v').isString() && newData.child('v').val().length <= 60))"
         }
       }
@@ -281,7 +281,7 @@
       ".write": "auth != null && root.child('admins/' + auth.uid).exists()",
       "$rk": {
         "$pid": {
-          ".write": "auth != null && !data.exists() && root.child('claims/' + $pid).val() === auth.uid && root.child('roster/' + $pid + '/noQuiz').val() !== true && root.child('game/q/key').val() === $rk && root.child('game/q/acceptBuzz').val() === true && !root.child('game/q/locked/' + $pid).exists()",
+          ".write": "auth != null && !data.exists() && root.child('claims/' + $pid).val() === auth.uid && root.child('roster/' + $pid + '/noQuiz').val() !== true && (!root.child('game/q/only').exists() || root.child('game/q/only/' + $pid).exists()) && root.child('game/q/key').val() === $rk && root.child('game/q/acceptBuzz').val() === true && !root.child('game/q/locked/' + $pid).exists()",
           ".validate": "newData.hasChildren(['at']) && newData.child('at').val() === now"
         }
       }

@@ -1546,3 +1546,10 @@ html.lite .glx > i { -webkit-backdrop-filter: none !important; backdrop-filter: 
 .ql.drop-on.low::after { top: auto; bottom: -2px; }
 .ql-tip { margin: 0; padding: 14px 8px; color: var(--text-3); font-size: .84rem; text-align: center; }
 .ql-box.empty .ql-tip { padding: 54px 8px; }
+
+/* ---- 問題ごとの回答者の指定 ---- */
+.onlybox { margin: 12px 0 0; border-top: 1px solid var(--sep); padding-top: 10px; }
+.onlybox > summary { cursor: pointer; min-height: 34px; display: flex; align-items: center; gap: 4px; }
+.onlybox > summary b { color: var(--accent); font-weight: 600; }
+.aw .aw-w { display: block; font-size: .7rem; font-weight: 400; color: var(--text-2); }
+body.screen .s-only b { color: var(--accent); font-weight: 600; }

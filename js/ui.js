@@ -1,5 +1,5 @@
 // 3画面で共通の表示まわり
-import { esc, arr } from './common.js?v=mxyv3rp3';
+import { esc, arr } from './common.js?v=mxzfetn1';
 
 // その人のスマホに出す画面。司会が「始める」で配信した画面（game/assign/{pid}）。phoneFollow なら司会のモードに合わせる
 export function phoneMode(game, pid) {
@@ -304,3 +304,7 @@ export function infoHTML(info, roster, paid, { edit = '', me = null, compact = f
   const list = ppl.length ? `<div class="info-ph">費用徴収（本人確認用／管理者確認用）</div><div class="info-pw${half ? ' two' : ''}">${half ? part(ppl.slice(0, half)) + part(ppl.slice(half)) : part(ppl)}</div>` : '';
   return `<section class="card info${compact ? ' compact' : ''}">${info.title ? `<h2>${esc(info.title)}</h2>` : ''}${tbl}${list}</section>`;
 }
+
+// 問題ごとの回答者の指定（game/q/only/{pid}: true。無ければ全員）。効くのは全員が答える形式だけ
+export const ONLY_TYPES = ['choice', 'majority', 'free', 'buzzer', 'minhaya'];
+export const onlyOf = (q) => (q?.only && ONLY_TYPES.includes(q.type) && Object.keys(q.only).length ? q.only : null);
