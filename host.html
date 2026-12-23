@@ -18,7 +18,7 @@ setTimeout(() => {
 </script>
 <!-- 開いたとき、動きの JS が読まれる前に中身を見せない（g-ready で外す。付け忘れても2.6秒で出る） -->
 <style>@media (prefers-reduced-motion:no-preference){@supports (clip-path:circle(1px at 0 0)){html:not(.g-ready) :is(#main,#tabBody){animation:g-pre 2.6s step-end both}}}@keyframes g-pre{from{opacity:0}to{opacity:1}}</style>
-<link rel="stylesheet" href="css/style.css?v=mxzm9ox9">
+<link rel="stylesheet" href="css/style.css?v=mxzqz74i">
 </head>
 <body class="host">
 <header class="topbar">
@@ -98,7 +98,7 @@ setTimeout(() => {
     <summary>スプレッドシートから一括登録（TSV）</summary>
     <p class="hint">スプレッドシートで下の列順に作って、範囲をコピーしてそのまま貼り付け。1行目が「形式」なら見出しとして飛ばす。<br>
     <code>形式 / 問題文 / 選択肢1 / 選択肢2 / 選択肢3 / 選択肢4 / 正解 / 制限秒 / 配点</code><br>
-    形式は「4択・早押し・自由記述・多数派・みんはや・リレー・往復リレー・ヒント当て・ポイント」。正解は4択なら番号(1〜4)か選択肢の文字、ほかは「／」区切りで複数OK（例: <code>富士山／ふじさん</code>）。</p>
+    形式は「4択・早押し・自由記述・多数派・みんはや・リレー・往復リレー・穴埋めリレー・ヒント当て・ポイント」。正解は4択なら番号(1〜4)か選択肢の文字、ほかは「／」区切りで複数OK（例: <code>富士山／ふじさん</code>）。</p>
     <textarea id="tsvIn" rows="6" placeholder="ここに貼り付け"></textarea>
     <label class="chk"><input type="checkbox" id="tsvReplace"> 今の問題を全部消して置き換える</label>
     <button class="btn" data-act="tsv-import">取り込む</button>
@@ -229,7 +229,7 @@ setTimeout(() => {
   </form>
 </dialog>
 
-<script type="module" src="js/host.js?v=mxzm9ox9"></script>
+<script type="module" src="js/host.js?v=mxzqz74i"></script>
 <div id="scrModal" class="scr-modal" hidden><div class="scr-bar"><b id="scrTitle">大画面</b><button class="btn sm" type="button" id="scrFs">全画面</button><button class="btn sm" type="button" id="scrClose">閉じる</button></div><div class="scr-fit"><iframe id="scrFrame" title="大画面"></iframe></div></div>
 </body>
 </html>

@@ -1,12 +1,12 @@
 // 大画面（プロジェクター用）。読むだけで、何も書き込まない。
-import { initDB } from './db.js?v=mxzm9ox9';
-import { $, esc, arr, bingoLetter, keepAwake, normalizeAnswer } from './common.js?v=mxzm9ox9';
-import { gReady, relaySeq, relayHTML, limText, phoneMode, SCR_LAYOUTS, scrLayout, SCR_AREAS, SHAPES, TYPE_SHORT, connBanner, minhayaShown, startTicker, view, ranking, rosterList, visibleDrawn, pageURL, choiceHTML, dispName, stateKey, drawTimer, drawEnd, teamScores, TEAM_COLORS, qimgLoader, fuwa, barAttrs, secAttrs, qTimerSource , onlyOf , relayNow, fillHTML } from './ui.js?v=mxzm9ox9';
+import { initDB } from './db.js?v=mxzqz74i';
+import { $, esc, arr, bingoLetter, keepAwake, normalizeAnswer } from './common.js?v=mxzqz74i';
+import { gReady, relaySeq, relayHTML, limText, phoneMode, SCR_LAYOUTS, scrLayout, SCR_AREAS, SHAPES, TYPE_SHORT, connBanner, minhayaShown, startTicker, view, ranking, rosterList, visibleDrawn, pageURL, choiceHTML, dispName, stateKey, drawTimer, drawEnd, teamScores, TEAM_COLORS, qimgLoader, fuwa, barAttrs, secAttrs, qTimerSource , onlyOf , relayNow, fillHTML } from './ui.js?v=mxzqz74i';
 qTimerSource(() => S.game?.q);
-import { TITLES } from './dfg.js?v=mxzm9ox9';
-import { cardHTML } from './baba.js?v=mxzm9ox9';
-import { GlassKit } from './glass.js?v=mxzm9ox9';
-import { screenHTML, startWnTicker } from './wnview.js?v=mxzm9ox9';
+import { TITLES } from './dfg.js?v=mxzqz74i';
+import { cardHTML } from './baba.js?v=mxzqz74i';
+import { GlassKit } from './glass.js?v=mxzqz74i';
+import { screenHTML, startWnTicker } from './wnview.js?v=mxzqz74i';
 
 const S = { roster: undefined, claims: undefined, game: undefined, settings: undefined, scores: undefined, bingo: undefined };
 const stage = $('#stage');

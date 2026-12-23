@@ -4,9 +4,9 @@
 //   wwAct|nmAct/{key}/{pid}        : { k: 回（actKey）, v: 投票先・お題の答え・順位, at }。本人と司会だけが読める。締め切りまで入れ直せる
 //   wnUndo/{kind}                  : 1つ前の場面に戻すための記録（司会だけ。秘密も入るので game には置かない）
 //   wnWords/word/{id}: { a, b }    : 司会が足した言葉の組（司会だけ）
-import { esc } from './common.js?v=mxzm9ox9';
-import { WORD_PAIRS, WORD_MIN, NUM_MIN, gArr, wList, gTop, wwStart, nmStart, numPicks, gForwardFn, gAutoFn, gForceEnd, wwGuessEnd, wwWinLose, numRankOn, numRounds, gPhaseText, gPrompt, G_LABEL, G_DESC, wordTopicPick, gPick, NUM_THEMES } from './wn.js?v=mxzm9ox9';
-import { timeHTML, revealHTML, histHTML, boardHTML, startWnTicker } from './wnview.js?v=mxzm9ox9';
+import { esc } from './common.js?v=mxzqz74i';
+import { WORD_PAIRS, WORD_MIN, NUM_MIN, gArr, wList, gTop, wwStart, nmStart, numPicks, gForwardFn, gAutoFn, gForceEnd, wwGuessEnd, wwWinLose, numRankOn, numRounds, gPhaseText, gPrompt, G_LABEL, G_DESC, wordTopicPick, gPick, NUM_THEMES } from './wn.js?v=mxzqz74i';
+import { timeHTML, revealHTML, histHTML, boardHTML, startWnTicker } from './wnview.js?v=mxzqz74i';
 
 const P = { word: { g: 'ww', sec: 'wwSec', act: 'wwAct' }, num: { g: 'nm', sec: 'nmSec', act: 'nmAct' } };
 const UNDO_MAX = 5;
@@ -317,7 +317,7 @@ export function initWN(c) {
       case 'wn-time': await addTime(k, +d.ms); return true;
       case 'wn-pause': await pause(k); return true;
       case 'wn-ans': showAns = !showAns; c.render(); return true;
-      case 'wn-again': { const g = gOf(k); await db.update('', { [`game/${P[k].g}`]: null, [`${P[k].sec}/${g.key}`]: null, [`${P[k].act}/${g.key}`]: null, [`wnUndo/${k}`]: null }); return true; }
+      case 'wn-again': { const g = gOf(k); if (!g?.key) return true; await db.update('', { [`game/${P[k].g}`]: null, [`${P[k].sec}/${g.key}`]: null, [`${P[k].act}/${g.key}`]: null, [`wnUndo/${k}`]: null }); return true; }
       case 'wn-clear': await clear(k); return true;
       case 'wn-topic-rnd': { const g = gOf('word'); await db.set('game/ww/topic', wordTopicPick(g.topicCat ?? 'any', g.topic)); return true; }
       case 'wn-topic-set': { const t = document.getElementById('wnTopicIn')?.value.trim().slice(0, 80); if (t) await db.set('game/ww/topic', t); return true; }

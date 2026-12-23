@@ -1,5 +1,5 @@
 // 3画面で共通の表示まわり
-import { esc, arr } from './common.js?v=mxzm9ox9';
+import { esc, arr } from './common.js?v=mxzqz74i';
 
 // その人のスマホに出す画面。司会が「始める」で配信した画面（game/assign/{pid}）。phoneFollow なら司会のモードに合わせる
 export function phoneMode(game, pid) {
@@ -153,6 +153,20 @@ export function qimgLoader(db, onload) {
     return null;
   };
 }
+
+// 切り替えの動き（glass.js）の途中でマウスで押すと、中身がまだ切り抜かれていて当たらず、1回目のクリックが消える。
+// 押した瞬間に動きは止まるので（glass.js の pointerdown）、その直後に同じ場所にある部品を覚えておき、離したときに代わりに押す
+const TAPPABLE = 'button, a[href], label, summary, input, select, textarea, [data-act]';
+let downOn = null;
+const hitAt = (e) => document.elementFromPoint(e.clientX, e.clientY)?.closest?.(TAPPABLE) || null;
+document.addEventListener('pointerdown', (e) => { const h = e.button > 0 ? null : hitAt(e); downOn = h && !h.contains(e.target) ? h : null; }, true);
+document.addEventListener('click', (e) => {
+  const h = downOn; downOn = null;
+  if (!h || !e.isTrusted || h.contains(e.target) || hitAt(e) !== h) return;
+  e.preventDefault(); e.stopImmediatePropagation();
+  if (h.matches('input, select, textarea')) h.focus();
+  h.click();
+}, true);
 
 // ---- チーム戦（game/teams = { on, n, names[], members{pid: 番号} }）----
 export const TEAM_COLORS = ['#0a84ff', '#ff9f0a', '#30d158', '#ff375f', '#bf5af2', '#64d2ff'];

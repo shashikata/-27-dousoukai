@@ -527,7 +527,7 @@ body.screen {
 .s-award .names span { font-size: 2.4vw; font-weight: 600; background: var(--fill); padding: .3em 1em; border-radius: 999px; }
 
 /* 司会：進行と状況を横並び（広い画面） */
-.run-grid { display: grid; gap: 14px; }
+.run-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; } /* minmax(0) が無いと、長い問題文でスマホの司会画面が横にはみ出す */
 @media (min-width: 900px) {
   .run-grid { grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); align-items: start; }
   .run-mid { position: sticky; top: 112px; max-height: calc(100dvh - 128px); overflow: auto; }
@@ -1617,3 +1617,5 @@ body.screen .s-fillhead .s-qhead { margin: 0; } body.screen .s-fillhead .s-qtext
 .fp small { font-size: 1.3vw; color: var(--text-2); }
 .fp.now { background: var(--accent); color: var(--on-accent); transform: scale(1.05); } .fp.now small { color: var(--on-accent); font-weight: 600; } .fp.now .fo i { color: inherit; }
 .s-fill:not(.has-img) { height: 42vh; } .s-fill:not(.has-img) .fs { justify-content: center; } .s-fill:not(.has-img) .fs b { flex: 0 1 auto; font-size: min(3.4vw, 6vh); }
+/* 手札の端の傾いたカードで、細いスマホの画面が横に動かないように */
+body:not(.host):not(.screen) #main { overflow-x: clip; }

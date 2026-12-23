@@ -1,12 +1,12 @@
 // 参加者画面（スマホ）。answers / buzz に書くだけで、判定は司会画面が行う。
-import { initDB } from './db.js?v=mxzm9ox9';
-import { $, esc, arr, loginKey, normPass, bingoCard, bingoStatus, bingoLetter, keepAwake } from './common.js?v=mxzm9ox9';
-import { SHAPES, TYPE_SHORT, connBanner, toast, minhayaShown, startTicker, view, ranking, rosterList, visibleDrawn, choiceHTML, dispName, stateKey, phoneMode, drawTimer, drawEnd, teamScores, teamName, TEAM_COLORS, shrinkImage, qimgLoader , infoHTML, barAttrs, secAttrs, qTimerSource, fuwa, gReady, relaySeq, secUnit, limText , onlyOf , relayNow } from './ui.js?v=mxzm9ox9';
+import { initDB } from './db.js?v=mxzqz74i';
+import { $, esc, arr, loginKey, normPass, bingoCard, bingoStatus, bingoLetter, keepAwake } from './common.js?v=mxzqz74i';
+import { SHAPES, TYPE_SHORT, connBanner, toast, minhayaShown, startTicker, view, ranking, rosterList, visibleDrawn, choiceHTML, dispName, stateKey, phoneMode, drawTimer, drawEnd, teamScores, teamName, TEAM_COLORS, shrinkImage, qimgLoader , infoHTML, barAttrs, secAttrs, qTimerSource, fuwa, gReady, relaySeq, secUnit, limText , onlyOf , relayNow } from './ui.js?v=mxzqz74i';
 qTimerSource(() => S.game?.q);
-import { cardHTML, SUITS, rankLabel } from './baba.js?v=mxzm9ox9';
-import { check, canPlay, TITLES } from './dfg.js?v=mxzm9ox9';
-import { GlassKit } from './glass.js?v=mxzm9ox9';
-import { phoneHTML, startWnTicker } from './wnview.js?v=mxzm9ox9';
+import { cardHTML, SUITS, rankLabel } from './baba.js?v=mxzqz74i';
+import { check, canPlay, TITLES } from './dfg.js?v=mxzqz74i';
+import { GlassKit } from './glass.js?v=mxzqz74i';
+import { phoneHTML, startWnTicker } from './wnview.js?v=mxzqz74i';
 
 const S = { roster: undefined, claims: undefined, game: undefined, settings: undefined, scores: undefined, bingo: undefined };
 const main = $('#main');
@@ -52,7 +52,7 @@ keepAwake();
 for (const k of Object.keys(S)) db.sub(k, (v) => { S[k] = v; if (k === 'game') { onGame(); onFlash(); } render(); });
 let PAID = null; let paidIn = false; const bootAt = performance.now();
 db.sub('paid', (v) => { PAID = v || null; paidIn = true; render(); });
-const infoOn = () => S.settings?.info?.on ? S.settings.info : null;
+const infoOn = () => { const f = S.settings?.info; return f?.on && (String(f.title || '').trim() || String(f.text || '').trim() || f.list !== false) ? f : null; }; // 中身が空のときは出さない（ログイン画面が真っ白になる）
 const paidSig = () => JSON.stringify(PAID || {}) + payBusy;
 startTicker(db, (now) => { tickMinhaya(now); drawTimer($('#tmr'), S.game?.timer, now); drawEnd($('#endc'), S.settings, now); render(); });
 

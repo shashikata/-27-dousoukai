@@ -2,8 +2,8 @@
 // memos/{id}: { title, body, at, files/{fid}: { name, type, size, at } }
 // memoFiles/{fid}: dataURL（本体。開くときだけ読む）  memoThumbs/{fid}: 画像のサムネ（360px）
 // ファイルは Firebase に置く（Public のリポジトリには入れない）
-import { esc } from './common.js?v=mxzm9ox9';
-import { toast, shrinkImage } from './ui.js?v=mxzm9ox9';
+import { esc } from './common.js?v=mxzqz74i';
+import { toast, shrinkImage } from './ui.js?v=mxzqz74i';
 
 const MAX_RAW = 7 * 1024 * 1024; // 1ファイル 7MB まで（base64 で 10MB 未満に収める）
 const $ = (s, r = document) => r.querySelector(s);
@@ -59,6 +59,7 @@ export function initMemo(db) {
       } else if (a === 'del') {
         const m = M.memos?.[id]; if (!m) return;
         if (!confirm(`「${m.title || '無題のメモ'}」を消す？（添付も消える）`)) return;
+        for (const k of ['title', 'body']) clearTimeout(timers[id + k]); // 打った直後に消すと、あとから自動保存が書いて復活してしまう
         const u = { [`memos/${id}`]: null }; for (const f of Object.keys(m.files || {})) { u[`memoFiles/${f}`] = null; u[`memoThumbs/${f}`] = null; }
         await db.update('', u);
       } else if (a === 'rmfile') {
@@ -66,7 +67,7 @@ export function initMemo(db) {
         await db.update('', { [`memos/${id}/files/${fid}`]: null, [`memoFiles/${fid}`]: null, [`memoThumbs/${fid}`]: null });
       } else if (a === 'open') {
         const f = M.memos?.[id]?.files?.[fid]; if (!f) return;
-        openFile(fid, f);
+        await openFile(fid, f);
       }
     } catch (err) { toast('できへんかった: ' + (err?.message || err)); }
   });

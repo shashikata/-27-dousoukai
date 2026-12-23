@@ -1,13 +1,13 @@
 // 司会画面。判定・集計・得点計算はすべてここで行う。
-import { initDB } from './db.js?v=mxzm9ox9';
-import { parse, check, has8, sortHand, TITLES } from './dfg.js?v=mxzm9ox9';
-import { GlassKit } from './glass.js?v=mxzm9ox9';
-import { SAMPLE_QS } from './samples.js?v=mxzm9ox9';
-import { initMemo } from './memo.js?v=mxzm9ox9';
-import { initWN } from './wnhost.js?v=mxzm9ox9';
-import { cardHTML, deck, deckCount, shuffle, dropPairs, splitTables, seatOrder, nextActive, isJoker, rankOf } from './baba.js?v=mxzm9ox9';
-import { $, esc, arr, QTYPES, loginKey, normPass, idOf, passOf, pad2, normalizeAnswer, isCorrectText, speedScore, bingoCard, bingoStatus, bingoLetter, keepAwake } from './common.js?v=mxzm9ox9';
-import { gReady, relaySeq, secUnit, limText, SCR_LAYOUTS, scrLayout, SCR_AREAS, SHAPES, TYPE_SHORT, connBanner, toast, minhayaShown, startTicker, pageURL, withParams, rosterList, ranking, choiceHTML, dispName as pubDispName, stateKey, phoneMode, SCREEN_NAMES, drawTimer, drawEnd, teamScores, teamName, TEAM_COLORS, shrinkImage, qimgLoader , infoHTML, barAttrs, secAttrs, qTimerSource , ONLY_TYPES, onlyOf , relayNow } from './ui.js?v=mxzm9ox9';
+import { initDB } from './db.js?v=mxzqz74i';
+import { parse, check, has8, sortHand, TITLES } from './dfg.js?v=mxzqz74i';
+import { GlassKit } from './glass.js?v=mxzqz74i';
+import { SAMPLE_QS } from './samples.js?v=mxzqz74i';
+import { initMemo } from './memo.js?v=mxzqz74i';
+import { initWN } from './wnhost.js?v=mxzqz74i';
+import { cardHTML, deck, deckCount, shuffle, dropPairs, splitTables, seatOrder, nextActive, isJoker, rankOf } from './baba.js?v=mxzqz74i';
+import { $, esc, arr, QTYPES, loginKey, normPass, idOf, passOf, pad2, normalizeAnswer, isCorrectText, speedScore, bingoCard, bingoStatus, bingoLetter, keepAwake } from './common.js?v=mxzqz74i';
+import { gReady, relaySeq, secUnit, limText, SCR_LAYOUTS, scrLayout, SCR_AREAS, SHAPES, TYPE_SHORT, connBanner, toast, minhayaShown, startTicker, pageURL, withParams, rosterList, ranking, choiceHTML, dispName as pubDispName, stateKey, phoneMode, SCREEN_NAMES, drawTimer, drawEnd, teamScores, teamName, TEAM_COLORS, shrinkImage, qimgLoader , infoHTML, barAttrs, secAttrs, qTimerSource , ONLY_TYPES, onlyOf , relayNow } from './ui.js?v=mxzqz74i';
 qTimerSource(() => S.game?.q);
 
 const S = { admins: undefined, settings: null, roster: null, claims: null, qbank: null, game: null, scores: null, bingo: null, invites: null, secrets: null, results: null, answers: {}, buzz: {} };
@@ -1511,7 +1511,7 @@ async function moveQ(id, d) {
   await db.update('qbank', u);
 }
 
-const TYPE_ALIASES = { '4択': 'choice', 'よんたく': 'choice', choice: 'choice', '早押し': 'buzzer', buzzer: 'buzzer', '自由記述': 'free', '自由': 'free', '記述': 'free', free: 'free', '多数派': 'majority', majority: 'majority', 'みんはや': 'minhaya', 'みんはや風': 'minhaya', minhaya: 'minhaya', 'ポイント': 'points', 'ポイント付与': 'points', 'ゲーム': 'points', points: 'points', 'リレー': 'relay', '往復リレー': 'relay', 'リレー往復': 'relay', '5ボンバー': 'relay', 'ボンバー': 'relay', relay: 'relay', 'ヒント': 'hint', 'ヒント当て': 'hint', hint: 'hint' };
+const TYPE_ALIASES = { '4択': 'choice', 'よんたく': 'choice', choice: 'choice', '早押し': 'buzzer', buzzer: 'buzzer', '自由記述': 'free', '自由': 'free', '記述': 'free', free: 'free', '多数派': 'majority', majority: 'majority', 'みんはや': 'minhaya', 'みんはや風': 'minhaya', minhaya: 'minhaya', 'ポイント': 'points', 'ポイント付与': 'points', 'ゲーム': 'points', points: 'points', 'リレー': 'relay', '往復リレー': 'relay', '穴埋めリレー': 'relay', '穴埋め': 'relay', 'リレー往復': 'relay', '5ボンバー': 'relay', 'ボンバー': 'relay', relay: 'relay', 'ヒント': 'hint', 'ヒント当て': 'hint', hint: 'hint' };
 function parseTSV(text) {
   const out = []; const errs = [];
   const lines = text.replace(/\r/g, '').split('\n').filter((l) => l.trim());
@@ -1697,6 +1697,10 @@ function renderSongs() {
 }
 function inviteCode() { const a = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; let s = ''; const r = crypto.getRandomValues(new Uint8Array(6)); for (const x of r) s += a[x % a.length]; return s; }
 
+// 保存を断られたのに何も出ないと、押せたと思ってしまう。個別に知らせていない所はここで拾う
+let rejAt = 0;
+addEventListener('unhandledrejection', (e) => { if (!/permission|denied/i.test(String(e.reason?.message || e.reason)) || Date.now() - rejAt < 3000) return; rejAt = Date.now(); toast('保存できませんでした（Firebaseのルールが古いか、司会の登録が外れているかも）', 5000); });
+
 // ---------- クリック処理 ----------
 document.addEventListener('click', async (e) => {
   if (held() && e.target.closest?.('#runPanel [data-act], #runPanel2 [data-act], #statusPanel [data-act]')) return; // ほかの端末が進めた直後
@@ -1710,7 +1714,7 @@ document.addEventListener('click', async (e) => {
     case 'q-prepare': return tapOK(true) ? prepareQ(+d.i) : undefined;
     case 'q-open': return openQ();
     case 'gain-toggle': return toggleGain(d.pid);
-    case 'team-n': return db.update('game/teams', { n: +d.n });
+    case 'team-n': { const u = { n: +d.n }; for (const [p, t] of Object.entries(S.game?.teams?.members || {})) if (t >= +d.n) u[`members/${p}`] = null; return db.update('game/teams', u); } // 無くなったチームの人は「チームなし」に戻す
     case 'team-rand': return teamRandom();
     case 'team-cycle': { const T = S.game?.teams || {}; const n = T.n || 2; const cur = T.members?.[d.pid]; return db.set(`game/teams/members/${d.pid}`, cur == null ? 0 : cur + 1 >= n ? null : cur + 1); }
     case 'vote-preset': { const t = $('#voteTitle'); if (t) t.value = d.t; return; }
