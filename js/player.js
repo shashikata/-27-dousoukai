@@ -1,12 +1,12 @@
 // 参加者画面（スマホ）。answers / buzz に書くだけで、判定は司会画面が行う。
-import { initDB } from './db.js?v=mxzlbhum';
-import { $, esc, arr, loginKey, normPass, bingoCard, bingoStatus, bingoLetter, keepAwake } from './common.js?v=mxzlbhum';
-import { SHAPES, TYPE_SHORT, connBanner, toast, minhayaShown, startTicker, view, ranking, rosterList, visibleDrawn, choiceHTML, dispName, stateKey, phoneMode, drawTimer, drawEnd, teamScores, teamName, TEAM_COLORS, shrinkImage, qimgLoader , infoHTML, barAttrs, secAttrs, qTimerSource, fuwa, gReady, relaySeq, secUnit, limText , onlyOf } from './ui.js?v=mxzlbhum';
+import { initDB } from './db.js?v=mxzm9ox9';
+import { $, esc, arr, loginKey, normPass, bingoCard, bingoStatus, bingoLetter, keepAwake } from './common.js?v=mxzm9ox9';
+import { SHAPES, TYPE_SHORT, connBanner, toast, minhayaShown, startTicker, view, ranking, rosterList, visibleDrawn, choiceHTML, dispName, stateKey, phoneMode, drawTimer, drawEnd, teamScores, teamName, TEAM_COLORS, shrinkImage, qimgLoader , infoHTML, barAttrs, secAttrs, qTimerSource, fuwa, gReady, relaySeq, secUnit, limText , onlyOf , relayNow } from './ui.js?v=mxzm9ox9';
 qTimerSource(() => S.game?.q);
-import { cardHTML, SUITS, rankLabel } from './baba.js?v=mxzlbhum';
-import { check, canPlay, TITLES } from './dfg.js?v=mxzlbhum';
-import { GlassKit } from './glass.js?v=mxzlbhum';
-import { phoneHTML, startWnTicker } from './wnview.js?v=mxzlbhum';
+import { cardHTML, SUITS, rankLabel } from './baba.js?v=mxzm9ox9';
+import { check, canPlay, TITLES } from './dfg.js?v=mxzm9ox9';
+import { GlassKit } from './glass.js?v=mxzm9ox9';
+import { phoneHTML, startWnTicker } from './wnview.js?v=mxzm9ox9';
 
 const S = { roster: undefined, claims: undefined, game: undefined, settings: undefined, scores: undefined, bingo: undefined };
 const main = $('#main');
@@ -421,7 +421,7 @@ function renderQuiz(pid, q) {
   if (q.phase === 'ready') {
     const ri = q.type === 'relay' ? arr(q.order).indexOf(pid) : -1;
     const hg = q.type === 'hint' && q.guessers?.[pid] != null;
-    return show(`ready:${q.key}:${ri}:${hg}:${!!onlyOf(q)}:${ri >= 0 ? `${relaySeq(q).length}:${q.limit}` : ''}`, () => `<div class="card center">${head}<p class="huge">第${q.index + 1}問</p><p>${esc(TYPE_SHORT[q.type])}　まもなく出題</p>${onlyOf(q) ? '<p class="big">あなたが答える問題です</p>' : ''}${ri >= 0 ? `<p class="big">あなたは ${relayNth(q, pid)}</p><p class="muted">${q.back ? `往復で${relaySeq(q).length}回答　` : ''}制限時間 ${limText(q.limit)}</p>` : ''}${hg ? '<p class="big">あなたが当てる人！</p>' : ''}</div>`);
+    return show(`ready:${q.key}:${ri}:${hg}:${!!onlyOf(q)}:${ri >= 0 ? `${relaySeq(q).length}:${q.limit}:${!!q.fill}:${q.slotN}` : ''}`, () => `<div class="card center">${head}<p class="huge">第${q.index + 1}問</p><p>${esc(TYPE_SHORT[q.type])}　まもなく出題</p>${onlyOf(q) ? '<p class="big">あなたが答える問題です</p>' : ''}${ri >= 0 ? `<p class="big">あなたは ${relayNth(q, pid)}</p><p class="muted">${q.fill ? `答えは${q.slotN || 0}個。全部出るまで順番に　` : q.back ? `往復で${relaySeq(q).length}回答　` : ''}制限時間 ${limText(q.limit)}</p>` : ''}${hg ? '<p class="big">あなたが当てる人！</p>' : ''}</div>`);
   }
   if (q.phase === 'reveal') return renderReveal(pid, q, head, mine);
   if (q.phase === 'closed' || q.phase === 'judging') {
@@ -471,6 +471,11 @@ function renderQuiz(pid, q) {
     }
     case 'relay': {
       const order = relaySeq(q); const t = q.turn || 0; const i = order.indexOf(pid, t); const past = order.indexOf(pid); // i＝次に自分が答える番（往復なら2回ある）
+      if (q.fill) { // 穴埋め：答えが全部出るまで何周でも回る
+        const o = arr(q.order); const n = o.length || 1; const nw = relayNow(q); const me = o.indexOf(pid); const dist = me < 0 ? -1 : (me - (t % n) + n) % n; const hit = arr(q.steps).filter((x) => x.pid === pid).length;
+        const fb = dist === 0 ? '<div class="yourturn">あなたの番<small>声で答えてね。分からなければ「パス」</small></div>' : dist === 1 ? `<p class="big">次はあなた</p><p class="muted">${esc(nameOf(nw))} さんが回答中</p>` : `<p class="big">${esc(nameOf(nw))} さんが回答中</p>${dist > 0 ? `<p class="muted">あなたは あと${dist}人</p>` : ''}`;
+        return show(`fl:${q.key}:${t}:${arr(q.steps).length}:${showQ()}`, () => `${head}${qtext()}${timer}<div class="card center">${fb}<p class="muted">${arr(q.steps).length} / ${q.slotN || 0}個 正解${me >= 0 ? `　あなたは ○${hit}${q.miss?.[pid] ? ` ×${q.miss[pid]}` : ''}` : ''}</p></div>`);
+      }
       let body;
       if (t >= order.length) body = '<p class="big">結果発表を待ってね</p>';
       else if (i === t) body = `<div class="yourturn">${order[t - 1] === pid ? 'もう1回あなたの番' : 'あなたの番'}<small>声で答えてね${order[t + 1] === pid ? '。続けて2回答えるよ' : ''}</small></div>`;
@@ -527,7 +532,7 @@ function renderReveal(pid, q, head, mine) {
     else if (q.type === 'buzzer' || q.type === 'minhaya') main = `${r.winner ? `<p>${esc(nameOf(r.winner))} さんが正解！</p>` : '<p>正解者なし</p>'}<p>答えは</p><p class="big">${esc(r.answerText || '')}</p>`;
     else if (q.type === 'points') main = `<p>結果発表</p>`;
     else if (q.type === 'hint') { const k = arr(q.hg).findIndex((x) => arr(x.m).includes(pid)); main = `<p>お題は</p><p class="big">${esc(r.answerText || '')}</p>${k >= 0 ? `<p class="big ${arr(r.ok)[k] ? 'okc' : 'ngc'}">${arr(r.ok)[k] ? '当たり！' : '時間切れ'}</p>` : ''}`; }
-    else if (q.type === 'relay') main = `<p class="big ${r.cleared ? 'okc' : 'ngc'}">${r.cleared ? 'クリア' : '時間切れ'}</p><p class="muted">${arr(r.steps).length} / ${r.total || 0}${q.back ? '回' : '人'} 正解</p>`;
+    else if (q.type === 'relay') main = `<p class="big ${r.cleared ? 'okc' : 'ngc'}">${r.cleared ? 'クリア' : '時間切れ'}</p><p class="muted">${arr(r.steps).length} / ${r.total || 0}${q.fill ? '個' : q.back ? '回' : '人'} 正解</p>`;
     const res = gain > 0 ? `<div class="gain plus">+${gain}点</div>` : gain < 0 ? `<div class="gain minus">${gain}点</div>` : `<div class="gain zero">${took ? '残念…' : onlyOut(q, pid) ? '—' : ['choice', 'majority', 'free'].includes(q.type) ? '回答なし' : '—'}</div>`;
     const fx = gain > 0 ? 'res-ok' : gain < 0 || took ? 'res-ng' : '';
     return `<div class="card center ${fx}">${head}${main}

@@ -1,12 +1,12 @@
 // 大画面（プロジェクター用）。読むだけで、何も書き込まない。
-import { initDB } from './db.js?v=mxzlbhum';
-import { $, esc, arr, bingoLetter, keepAwake, normalizeAnswer } from './common.js?v=mxzlbhum';
-import { gReady, relaySeq, relayHTML, limText, phoneMode, SCR_LAYOUTS, scrLayout, SCR_AREAS, SHAPES, TYPE_SHORT, connBanner, minhayaShown, startTicker, view, ranking, rosterList, visibleDrawn, pageURL, choiceHTML, dispName, stateKey, drawTimer, drawEnd, teamScores, TEAM_COLORS, qimgLoader, fuwa, barAttrs, secAttrs, qTimerSource , onlyOf } from './ui.js?v=mxzlbhum';
+import { initDB } from './db.js?v=mxzm9ox9';
+import { $, esc, arr, bingoLetter, keepAwake, normalizeAnswer } from './common.js?v=mxzm9ox9';
+import { gReady, relaySeq, relayHTML, limText, phoneMode, SCR_LAYOUTS, scrLayout, SCR_AREAS, SHAPES, TYPE_SHORT, connBanner, minhayaShown, startTicker, view, ranking, rosterList, visibleDrawn, pageURL, choiceHTML, dispName, stateKey, drawTimer, drawEnd, teamScores, TEAM_COLORS, qimgLoader, fuwa, barAttrs, secAttrs, qTimerSource , onlyOf , relayNow, fillHTML } from './ui.js?v=mxzm9ox9';
 qTimerSource(() => S.game?.q);
-import { TITLES } from './dfg.js?v=mxzlbhum';
-import { cardHTML } from './baba.js?v=mxzlbhum';
-import { GlassKit } from './glass.js?v=mxzlbhum';
-import { screenHTML, startWnTicker } from './wnview.js?v=mxzlbhum';
+import { TITLES } from './dfg.js?v=mxzm9ox9';
+import { cardHTML } from './baba.js?v=mxzm9ox9';
+import { GlassKit } from './glass.js?v=mxzm9ox9';
+import { screenHTML, startWnTicker } from './wnview.js?v=mxzm9ox9';
 
 const S = { roster: undefined, claims: undefined, game: undefined, settings: undefined, scores: undefined, bingo: undefined };
 const stage = $('#stage');
@@ -289,7 +289,7 @@ function sFly(from, to, face, delay = 0) {
 const qimg = qimgLoader(db, () => render());
 function drawQimg(g) {
   const el = $('#qimg'); const q = g.q;
-  const src = q?.img && q.phase !== 'ready' ? qimg(q.qid) : null;
+  const src = q?.img && q.phase !== 'ready' && !(q.type === 'relay' && q.fill) ? qimg(q.qid) : null; // 穴埋めリレーは写真を自分の配置の中に出す
   document.body.classList.toggle('withimg', !!src);
   if (!src) { if (!el.hidden) el.hidden = true; return; }
   if (el.getAttribute('src') !== src) el.src = src;
@@ -379,9 +379,9 @@ function renderLobby() {
 function renderQuiz(q) {
   const head = `<div class="s-qhead"><span class="s-qno">${q.set ? `<small>${esc(q.set)}　</small>` : ''}第${q.index + 1}問<small> / ${q.total}</small></span><span class="tag t-${q.type}">${TYPE_SHORT[q.type]}</span></div>`;
   if (q.phase === 'ready') {
-    const lineup = q.type === 'relay' ? `${relayHTML(q, nameOf, { cls: 'ready', slots: q.runners || 0 })}<p class="s-sub">${q.back ? `往復で${Math.max(arr(q.order).length, q.runners || 0) * 2}回答　` : ''}制限時間 ${limText(q.limit)}</p>` : '';
+    const lineup = q.type === 'relay' ? `${relayHTML(q, nameOf, { cls: 'ready', slots: q.runners || 0 })}<p class="s-sub">${q.fill ? `答えは${q.slotN || 0}個　全部出るまで順番に　` : q.back ? `往復で${Math.max(arr(q.order).length, q.runners || 0) * 2}回答　` : ''}制限時間 ${limText(q.limit)}</p>` : '';
     const oq = onlyOf(q); const who = oq ? Object.keys(oq).filter((p) => S.roster?.[p]) : [];
-    return show(`ready:${q.key}:${arr(q.order).join()}:${!!q.back}:${q.limit}:${q.runners}:${who.join()}`, () => `<div class="s-center pop">${q.set ? `<p class="s-sub">${esc(q.set)}</p>` : ''}<p class="s-qbig">第${q.index + 1}問</p><p class="s-sub"><span class="tag t-${q.type}">${TYPE_SHORT[q.type]}</span></p>${lineup}${who.length ? `<p class="s-sub s-only">答える人　<b>${who.length <= 8 ? who.map((p) => esc(nameOf(p))).join('・') : `${who.length}人`}</b></p>` : ''}</div>`);
+    return show(`ready:${q.key}:${arr(q.order).join()}:${!!q.back}:${!!q.fill}:${q.slotN}:${q.limit}:${q.runners}:${who.join()}`, () => `<div class="s-center pop">${q.set ? `<p class="s-sub">${esc(q.set)}</p>` : ''}<p class="s-qbig">第${q.index + 1}問</p><p class="s-sub"><span class="tag t-${q.type}">${TYPE_SHORT[q.type]}</span></p>${lineup}${who.length ? `<p class="s-sub s-only">答える人　<b>${who.length <= 8 ? who.map((p) => esc(nameOf(p))).join('・') : `${who.length}人`}</b></p>` : ''}</div>`);
   }
   const timer = q.deadline && q.phase === 'open' ? `<div class="s-timer"><b ${secAttrs(q)}></b><div class="bar"><i ${barAttrs(q)}></i></div></div>` : '';
   const sb = {}; if (S.game?.baba?.sep) for (const t of Object.values(S.game.baba.tables || {})) if (t.turn) for (const p of arr(t.seats)) sb[p] = 1;
@@ -416,6 +416,8 @@ function renderQuiz(q) {
     }
     case 'relay': {
       const seq = relaySeq(q); const t = q.turn || 0; const steps = arr(q.steps);
+      if (q.fill) { const im = q.img ? qimg(q.qid) : null;
+        return show(`fl:${q.key}:${t}:${steps.length}:${steps.map((x) => x.i).join()}:${JSON.stringify(q.miss || {})}:${!!im}`, () => `<div class="s-fillhead">${head}<p class="s-qtext sm">${esc(q.text)}</p>${timer}<div class="s-answered"><b>${steps.length}</b> / ${q.slotN || 0}</div></div>${fillHTML(q, nameOf, { img: im, open: true })}`); }
       return show(`rl:${q.key}:${t}`, () => `${head}<p class="s-qtext">${esc(q.text)}</p>
         ${relayHTML(q, nameOf, { t, steps, now: true })}
         <div class="s-foot">${timer}<div class="s-answered"><b>${t}</b> / ${seq.length}${q.back ? '回' : '人'}</div></div>`);
@@ -455,6 +457,9 @@ function renderReveal(q, head) {
       const hg = arr(q.hg);
       body = `<p class="s-qtext sm">${esc(q.text)}</p><p class="s-answer">${esc(r.answerText)}</p>
         <div class="s-relay">${hg.map((x, k) => `<div class="${arr(r.ok)[k] ? 'done' : ''}"><span class="n">${arr(r.ok)[k] ? '○' : '×'}</span><b>${esc(nameOf(x.g))}</b><small>${hg.length > 1 ? esc(x.n) : ''}</small></div>`).join('')}</div>`;
+    } else if (q.type === 'relay' && q.fill) {
+      const im = q.img ? qimg(q.qid) : null;
+      body = `<div class="s-fillhead"><p class="s-qtext sm">${esc(q.text)}</p><p class="s-answer ${r.cleared ? 'clear' : 'fail'}">${r.cleared ? 'クリア' : '時間切れ'}</p><div class="s-answered"><b>${arr(r.steps).length}</b> / ${r.total || 0}</div></div>${fillHTML({ ...q, steps: r.steps, miss: r.miss }, nameOf, { img: im, answers: arr(r.answers) })}`;
     } else if (q.type === 'relay') {
       const steps = arr(r.steps); const left = arr(r.answers).filter((a) => !steps.some((x) => normalizeAnswer(x.a) === normalizeAnswer(a)));
       body = `<p class="s-qtext sm">${esc(q.text)}</p><p class="s-answer ${r.cleared ? 'clear' : 'fail'}">${r.cleared ? 'クリア' : '時間切れ'}</p>

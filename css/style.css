@@ -1555,3 +1555,65 @@ html.lite .glx > i { -webkit-backdrop-filter: none !important; backdrop-filter: 
 .onlybox > summary b { color: var(--accent); font-weight: 600; }
 .aw .aw-w { display: block; font-size: .7rem; font-weight: 400; color: var(--text-2); }
 body.screen .s-only b { color: var(--accent); font-weight: 600; }
+
+/* ---- クイズの司会ボード ---- */
+.qz .qtop { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; margin-bottom: 8px; }
+.qz .qtop .qhead { margin: 0; padding-top: 4px; }
+.qz .qno { font-size: 1.35rem; font-weight: 600; color: var(--text); } .qz .qno small { font-size: .85rem; font-weight: 400; color: var(--text-2); }
+.qclock { text-align: right; flex: none; min-width: 132px; }
+.qclock small { display: block; font-size: .72rem; color: var(--text-2); }
+.qclock .qc-n { display: block; font-size: 2rem; line-height: 1.1; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--text); }
+.qclock .qc-s { display: block; font-size: 1rem; font-weight: 500; color: var(--text-2); }
+.qclock.paused .qc-n { color: var(--orange, #ff9f0a); }
+.qclock .timer { margin: 4px 0 0; } .qclock .timer .bar { height: 4px; }
+.qc-adj { display: flex; gap: 4px; justify-content: flex-end; margin-top: 6px; }
+.qc-adj .btn.sm { min-height: 30px; padding: 2px 8px; margin: 0; font-size: .78rem; font-variant-numeric: tabular-nums; }
+.qa { display: grid; grid-template-columns: auto 1fr; gap: 6px 10px; margin: 10px 0; padding: 12px 14px; border-radius: 14px; background: var(--fill); align-items: baseline; }
+.qa dt { font-size: .72rem; color: var(--text-2); white-space: nowrap; } .qa dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.qa .qa-q { font-size: 1.08rem; font-weight: 600; line-height: 1.45; }
+.qa .ans { font-size: 1rem; font-weight: 600; } .qa .ans.warn { color: var(--orange, #ff9f0a); } .qa .muted { font-size: .88rem; }
+.qa .qimg-host { max-height: 120px; border-radius: 8px; }
+.qstats { display: grid; grid-template-columns: repeat(auto-fit, minmax(74px, 1fr)); gap: 6px; margin: 10px 0; }
+.qstat { padding: 7px 8px; border-radius: 10px; background: var(--fill); text-align: center; min-width: 0; }
+.qstat small { display: block; font-size: .68rem; color: var(--text-2); white-space: nowrap; }
+.qstat > b { display: block; font-size: 1.05rem; font-weight: 600; font-variant-numeric: tabular-nums; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); }
+.qstat.ok > b { color: var(--ok); } .qstat.ng > b { color: var(--ng); }
+.qstat .big-num { font-size: .8rem; font-weight: 400; color: var(--text-2); } .qstat .big-num b { font-size: 1.15rem; }
+.qnext { margin-top: 14px; font-size: .85rem; color: var(--text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.qz .navbar { margin-top: 8px; } .qz .navbar .btn.sm { min-height: 40px; padding: 6px 14px; } .qz .navbar .navpos .btn { margin: 0; }
+/* ほかの司会端末が場面を進めた直後：押し間違いを防ぐため少しだけ操作を止める */
+body.held #runPanel, body.held #runPanel2, body.held #statusPanel { opacity: .55; transition: opacity .12s; }
+body.held #runPanel :is(button, [data-act]), body.held #runPanel2 :is(button, [data-act]), body.held #statusPanel [data-act] { pointer-events: none; }
+@media (max-width: 420px) { .qclock { min-width: 112px; } .qclock .qc-n { font-size: 1.7rem; } }
+
+/* ---- 穴埋めリレー：司会 ---- */
+.fill-list { display: grid; gap: 6px; margin: 8px 0; }
+.fl { display: grid; grid-template-columns: 2em 1fr auto auto; align-items: center; gap: 8px; padding: 6px 8px 6px 10px; border-radius: 12px; background: var(--fill); }
+.fl .n { width: 1.9em; height: 1.9em; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: var(--fill-2); font-weight: 600; font-variant-numeric: tabular-nums; font-size: .85rem; }
+.fl b { font-weight: 600; min-width: 0; overflow-wrap: anywhere; } .fl small { color: var(--text-2); font-size: .78rem; white-space: nowrap; }
+.fl .btn { margin: 0; min-height: 40px; } .fl .btn.ok { min-width: 56px; font-size: 1.1rem; font-weight: 600; }
+.fl.hit { background: rgba(48, 209, 88, .14); } .fl.hit .n { background: var(--ok); color: #fff; }
+.fill-ppl { display: flex; flex-wrap: wrap; gap: 6px; font-size: .85rem; } .fill-ppl span { padding: 4px 10px; border-radius: 999px; background: var(--fill); }
+.fill-ppl .now { background: var(--accent); color: var(--on-accent); font-weight: 600; } .fill-ppl b { color: var(--ok); font-weight: 600; } .fill-ppl i { color: var(--ng); font-style: normal; font-weight: 600; } .fill-ppl .now :is(b, i) { color: inherit; }
+.ox2.one { grid-template-columns: 1fr; }
+/* ---- 穴埋めリレー：大画面（上＝写真と答えの枠、下＝座っている順の人） ---- */
+body.screen .s-fillhead { display: flex; align-items: center; gap: 2vw; flex-wrap: wrap; margin-bottom: 1vh; }
+body.screen .s-fillhead .s-qhead { margin: 0; } body.screen .s-fillhead .s-qtext { margin: 0; flex: 1 1 20vw; text-align: left; } body.screen .s-fillhead .s-timer { flex: 0 0 22vw; margin: 0; } body.screen .s-fillhead .s-answer { margin: 0; font-size: 3vw; }
+.s-fill { display: grid; grid-template-columns: 1fr; gap: 1.4vw; height: 50vh; min-height: 0; }
+.s-fill.has-img { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); }
+.s-fill .f-img { width: 100%; height: 100%; min-height: 0; object-fit: contain; border-radius: 1.2vw; background: #000; }
+.f-slots { display: grid; grid-template-columns: repeat(var(--c), minmax(0, 1fr)); grid-template-rows: repeat(var(--r), minmax(0, 1fr)); grid-auto-flow: column; gap: .8vh .8vw; min-height: 0; }
+.s-fill:not(.has-img) .f-slots { grid-auto-flow: row; }
+.fs { display: flex; align-items: center; gap: .8vw; padding: 0 1vw; border-radius: 1vw; background: var(--material); box-shadow: inset 0 0 0 1px var(--sep); min-width: 0; min-height: 0; }
+.fs .n { flex: none; width: 2.6vw; height: 2.6vw; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: var(--fill-2); font-size: 1.5vw; font-weight: 600; font-variant-numeric: tabular-nums; }
+.fs b { flex: 1; min-width: 0; font-size: min(2.4vw, 4.2vh); font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fs small { flex: none; font-size: 1.2vw; color: var(--text-2); max-width: 9vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fs.hit { background: rgba(48, 209, 88, .22); box-shadow: inset 0 0 0 2px var(--ok); animation: okpop .5s ease-out; } .fs.hit .n { background: var(--ok); color: #fff; }
+.fs.left { box-shadow: inset 0 0 0 2px var(--ng); } .fs.left b { color: var(--ng); }
+.f-people { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); gap: 1vw; margin-top: 1.6vh; }
+.fp { display: flex; flex-direction: column; align-items: center; gap: .3vh; padding: 1.4vh .6vw; border-radius: 1.2vw; background: var(--material); box-shadow: inset 0 0 0 1px var(--sep); min-width: 0; }
+.fp b { font-size: min(2.6vw, calc(15vw / var(--n) + 1vw)); font-weight: 600; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fp .fo { font-size: 2vw; font-weight: 600; font-variant-numeric: tabular-nums; } .fp .fo i { font-style: normal; color: var(--ok); margin: 0 .2vw 0 .6vw; } .fp .fo i.x { color: var(--ng); }
+.fp small { font-size: 1.3vw; color: var(--text-2); }
+.fp.now { background: var(--accent); color: var(--on-accent); transform: scale(1.05); } .fp.now small { color: var(--on-accent); font-weight: 600; } .fp.now .fo i { color: inherit; }
+.s-fill:not(.has-img) { height: 42vh; } .s-fill:not(.has-img) .fs { justify-content: center; } .s-fill:not(.has-img) .fs b { flex: 0 1 auto; font-size: min(3.4vw, 6vh); }

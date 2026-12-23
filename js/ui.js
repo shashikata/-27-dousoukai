@@ -1,5 +1,5 @@
 // 3画面で共通の表示まわり
-import { esc, arr } from './common.js?v=mxzlbhum';
+import { esc, arr } from './common.js?v=mxzm9ox9';
 
 // その人のスマホに出す画面。司会が「始める」で配信した画面（game/assign/{pid}）。phoneFollow なら司会のモードに合わせる
 export function phoneMode(game, pid) {
@@ -78,7 +78,20 @@ export const secAttrs = (q) => `data-qt data-deadline="${q.deadline}"${isMS(q) ?
 export const secUnit = (q) => (isMS(q) ? '' : '秒');
 export const limText = (s) => (s >= 60 ? `${Math.floor(s / 60)}分${s % 60 ? `${s % 60}秒` : ''}` : `${s}秒`);
 // リレーの答える順番。往復（back）なら 1→5 のあと 5→1（最後の人は続けて2回）
-export const relaySeq = (q) => { const o = arr(q?.order); return q?.back ? [...o, ...[...o].reverse()] : o; };
+export const relaySeq = (q) => { const o = arr(q?.order); return q?.back && !q?.fill ? [...o, ...[...o].reverse()] : o; };
+// いま答える人。穴埋め（fill）は答えが全部出るまで何周でも回る（turn は ○× の通し回数）
+export const relayNow = (q) => { const o = arr(q?.order); const t = q?.turn || 0; return q?.fill ? (o.length ? o[t % o.length] : null) : relaySeq(q)[t] ?? null; };
+// 穴埋めリレーの表示（大画面と司会のプレビューで共通）。上＝写真と番号つきの答えの枠、下＝座っている順の人。answers を渡すと残りの答えも開ける
+export function fillHTML(q, name, { img = null, answers = null, open = false } = {}) {
+  const N = q.slotN || arr(answers).length || 0; const steps = arr(q.steps); const by = {}; for (const x of steps) if (x.i != null) by[x.i] = x;
+  const o = arr(q.order); const now = open ? relayNow(q) : null; const miss = q.miss || {};
+  const cols = img ? (N <= 6 ? 1 : N <= 14 ? 2 : 3) : (N <= 5 ? Math.max(1, N) : N <= 12 ? Math.ceil(N / 2) : Math.ceil(N / 3));
+  const slot = (i) => `<div class="fs ${by[i] ? 'hit' : answers ? 'left' : ''}"><span class="n">${i + 1}</span><b>${by[i] ? esc(by[i].a) : answers ? esc(answers[i] ?? '') : ''}</b>${by[i] ? `<small>${esc(name(by[i].pid))}</small>` : ''}</div>`;
+  const person = (p) => { const h = steps.filter((x) => x.pid === p).length; const m = miss[p] || 0;
+    return `<div class="fp ${p === now ? 'now' : ''}"><b>${esc(name(p))}</b><span class="fo">${h ? `<i>○</i>${h}` : ''}${m ? `<i class="x">×</i>${m}` : ''}${!h && !m ? '&nbsp;' : ''}</span>${p === now ? '<small>回答中</small>' : '<small>&nbsp;</small>'}</div>`; };
+  return `<div class="s-fill ${img ? 'has-img' : ''}">${img ? `<img class="f-img" src="${img}" alt="">` : ''}<div class="f-slots" style="--c:${cols};--r:${Math.ceil(N / cols)}">${Array.from({ length: N }, (_, i) => slot(i)).join('')}</div></div>
+    <div class="f-people" style="--n:${o.length || 1}">${o.map(person).join('')}</div>`;
+}
 // 大画面用のマス目。人数ぶんの列に分ける。往復は上の段が行き、下の段が帰り（同じ人が縦に並ぶ）。slots＝選ばれる前の空きも出す
 export function relayHTML(q, name, { t = 0, steps = [], now = false, cls = '', slots = 0 } = {}) {
   const o = arr(q.order); const n = Math.max(o.length, slots); const all = Array.from({ length: n }, (_, i) => o[i] || null);

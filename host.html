@@ -18,7 +18,7 @@ setTimeout(() => {
 </script>
 <!-- 開いたとき、動きの JS が読まれる前に中身を見せない（g-ready で外す。付け忘れても2.6秒で出る） -->
 <style>@media (prefers-reduced-motion:no-preference){@supports (clip-path:circle(1px at 0 0)){html:not(.g-ready) :is(#main,#tabBody){animation:g-pre 2.6s step-end both}}}@keyframes g-pre{from{opacity:0}to{opacity:1}}</style>
-<link rel="stylesheet" href="css/style.css?v=mxzlbhum">
+<link rel="stylesheet" href="css/style.css?v=mxzm9ox9">
 </head>
 <body class="host">
 <header class="topbar">
@@ -219,6 +219,7 @@ setTimeout(() => {
       <label class="field small" data-for="minhaya">表示速度(文字/秒)<input name="cps" type="number" min="1" max="30"></label>
       <label class="field small" data-for="relay">答える人数<input name="runners" type="number" min="1" max="30"></label>
       <label class="field small chkf" data-for="relay">往復（1→5→5→1）<input name="back" type="checkbox"></label>
+      <label class="field small chkf" data-for="relay">穴埋め（答えが全部出るまで順番に。×で次の人）<input name="fill" type="checkbox"></label>
     </div>
     <p class="hint" id="qTypeHint"></p>
     <div class="row between">
@@ -228,7 +229,7 @@ setTimeout(() => {
   </form>
 </dialog>
 
-<script type="module" src="js/host.js?v=mxzlbhum"></script>
+<script type="module" src="js/host.js?v=mxzm9ox9"></script>
 <div id="scrModal" class="scr-modal" hidden><div class="scr-bar"><b id="scrTitle">大画面</b><button class="btn sm" type="button" id="scrFs">全画面</button><button class="btn sm" type="button" id="scrClose">閉じる</button></div><div class="scr-fit"><iframe id="scrFrame" title="大画面"></iframe></div></div>
 </body>
 </html>
