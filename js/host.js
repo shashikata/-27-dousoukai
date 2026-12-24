@@ -1,13 +1,13 @@
 // 司会画面。判定・集計・得点計算はすべてここで行う。
-import { initDB } from './db.js?v=mxzqz74i';
-import { parse, check, has8, sortHand, TITLES } from './dfg.js?v=mxzqz74i';
-import { GlassKit } from './glass.js?v=mxzqz74i';
-import { SAMPLE_QS } from './samples.js?v=mxzqz74i';
-import { initMemo } from './memo.js?v=mxzqz74i';
-import { initWN } from './wnhost.js?v=mxzqz74i';
-import { cardHTML, deck, deckCount, shuffle, dropPairs, splitTables, seatOrder, nextActive, isJoker, rankOf } from './baba.js?v=mxzqz74i';
-import { $, esc, arr, QTYPES, loginKey, normPass, idOf, passOf, pad2, normalizeAnswer, isCorrectText, speedScore, bingoCard, bingoStatus, bingoLetter, keepAwake } from './common.js?v=mxzqz74i';
-import { gReady, relaySeq, secUnit, limText, SCR_LAYOUTS, scrLayout, SCR_AREAS, SHAPES, TYPE_SHORT, connBanner, toast, minhayaShown, startTicker, pageURL, withParams, rosterList, ranking, choiceHTML, dispName as pubDispName, stateKey, phoneMode, SCREEN_NAMES, drawTimer, drawEnd, teamScores, teamName, TEAM_COLORS, shrinkImage, qimgLoader , infoHTML, barAttrs, secAttrs, qTimerSource , ONLY_TYPES, onlyOf , relayNow } from './ui.js?v=mxzqz74i';
+import { initDB } from './db.js?v=my1ok2f0';
+import { parse, check, has8, sortHand, TITLES } from './dfg.js?v=my1ok2f0';
+import { GlassKit } from './glass.js?v=my1ok2f0';
+import { SAMPLE_QS } from './samples.js?v=my1ok2f0';
+import { initMemo } from './memo.js?v=my1ok2f0';
+import { initWN } from './wnhost.js?v=my1ok2f0';
+import { cardHTML, deck, deckCount, shuffle, dropPairs, splitTables, seatOrder, nextActive, isJoker, rankOf } from './baba.js?v=my1ok2f0';
+import { $, esc, arr, QTYPES, loginKey, normPass, idOf, passOf, pad2, normalizeAnswer, isCorrectText, speedScore, bingoCard, bingoStatus, bingoLetter, keepAwake } from './common.js?v=my1ok2f0';
+import { gReady, relaySeq, secUnit, limText, SCR_LAYOUTS, scrLayout, SCR_AREAS, SHAPES, TYPE_SHORT, connBanner, toast, minhayaShown, startTicker, pageURL, withParams, rosterList, ranking, choiceHTML, dispName as pubDispName, stateKey, phoneMode, SCREEN_NAMES, drawTimer, drawEnd, teamScores, teamName, TEAM_COLORS, shrinkImage, qimgLoader , infoHTML, barAttrs, secAttrs, qTimerSource , ONLY_TYPES, onlyOf , relayNow } from './ui.js?v=my1ok2f0';
 qTimerSource(() => S.game?.q);
 
 const S = { admins: undefined, settings: null, roster: null, claims: null, qbank: null, game: null, scores: null, bingo: null, invites: null, secrets: null, results: null, answers: {}, buzz: {} };
@@ -22,7 +22,7 @@ try {
   throw e;
 }
 connBanner(db);
-const wn = initWN({ db, S, toast, render: () => renderRun(), nameOf: (p) => nameOf(p), pubName: (p) => pubName(p), claimed: () => rosterList(S.roster).filter((r) => S.claims?.[r.pid]).map((r) => r.pid), isDriver: () => S.game?.driver === db.uid, driverNote: () => (S.game?.driver === db.uid ? '<p class="drv ok">進行はこの端末がしてる（この画面を閉じないでね）</p>' : '<div class="drv ng"><span>進行を別の司会端末がしてる。その端末が閉じてると、自動で進まへん</span><button class="btn sm primary" data-act="take-driver">この端末で進行する</button></div>') });
+const wn = initWN({ destBar: (k) => destBar(k, false), db, S, toast, render: () => renderRun(), nameOf: (p) => nameOf(p), pubName: (p) => pubName(p), claimed: () => rosterList(S.roster).filter((r) => S.claims?.[r.pid]).map((r) => r.pid), isDriver: () => S.game?.driver === db.uid, driverNote: () => (S.game?.driver === db.uid ? '<p class="drv ok">進行はこの端末がしてる（この画面を閉じないでね）</p>' : '<div class="drv ng"><span>進行を別の司会端末がしてる。その端末が閉じてると、自動で進まへん</span><button class="btn sm primary" data-act="take-driver">この端末で進行する</button></div>') });
 
 // ---------- 司会者の登録 ----------
 let started = false;
@@ -67,7 +67,7 @@ function openWide() { if (WIDE.matches) for (const d of document.querySelectorAl
 // 右の列：上のボタンで下の中身だけ切り替える（この端末に覚える）
 // 画面の切り替えのガラスの動き（glass.js）。動かすのはタブ・モード・場面・右の列の切り替え
 const glassTab = GlassKit({ root: '#tabBody', title: '#brand', pane: '.card, #modebar, #modebar2:not(.closed), #runPanel, #runPanel2, #deliverPanel', text: '#modebar2.closed, #memoList > :not(.card)', box: { '#runPanel': '.card', '#runPanel2': '.card', '#deliverPanel': '.card' }, tap: '#tabs button' });
-const glassMode = GlassKit({ root: '.run-grid', title: '#modebar .on', pane: '#runPanel, #runPanel2, #modebar2:not(.closed), #statusPanel', text: '#modebar2.closed', box: { '#runPanel': '.card', '#runPanel2': '.card' }, tap: '#modebar button, #runPanel .btn', open: false });
+const glassMode = GlassKit({ root: '.run-grid', title: '#modebar .on', pane: '#runPanel, #runPanel2, #modebar2:not(.closed), .st.chg', text: '#modebar2.closed', box: { '#runPanel': '.card', '#runPanel2': '.card' }, tap: '#modebar button, #runPanel .btn', open: false });
 const glassSide = GlassKit({ root: '.side-card', title: '#sideTabs .on', pane: '.side-pane', tap: '#sideTabs button', open: false });
 // 場面（クイズの段階・投票・ワード人狼など）が変わったパネルだけを動かす
 const glassScene = ['#runPanel', '#runPanel2'].map((pane) => GlassKit({ root: '.run-main', title: pane, pane, box: { [pane]: '.card' }, tap: `${pane} .btn`, open: false }));
@@ -114,13 +114,13 @@ function startAdmin() {
   db.sub('songs', (v) => {
     SONGS = v || {}; const l = songList();
     if (songSeen) { const n = l.filter((x) => !songSeen.has(x.id) && !x.st); if (n.length) toast(`曲のリクエスト：${nameOf(n[0].pid)}「${n[0].t.slice(0, 40)}」`, 4000); }
-    songSeen = new Set(l.map((x) => x.id)); renderSongs();
+    songSeen = new Set(l.map((x) => x.id)); songsIn = true; syncSongs(); renderSongs();
   });
   db.sub('paid', (v) => { PAID = v || {}; renderPaid(); });
   for (const [k, path] of Object.entries(subs)) {
     db.sub(path, (v) => {
       S[k] = v; loaded[k] = true;
-      if (k === 'game') { watchRound(); watchVote(); watchBaba(); watchDfg(); wn.watch(); }
+      if (k === 'game') { syncSongs(); const o = $('#songPanel [data-songscr]'); if (o) o.checked = !v?.songs?.off; watchRound(); watchVote(); watchBaba(); watchDfg(); wn.watch(); }
       onChange(k);
     });
   }
@@ -316,7 +316,7 @@ function renderRun() {
   const on = { baba: S.game?.baba?.tables, dfg: S.game?.dfg?.tables, word: S.game?.ww?.key, num: S.game?.nm?.key }[m]; const mk = `${m}:${on ? 1 : 0}`;
   const m2 = mode2 && mode2 !== m ? mode2 : '';
   const sc = [sceneOf(m), m2 && sceneOf(m2)]; const was0 = renderRun.sc || []; const vis = renderRun.m !== undefined && !$('#tab-run').hidden;
-  if (renderRun.m !== mk) { if (vis) glassMode.go(); }
+  if (renderRun.m !== mk) { if (vis) { glassMode.go(); cardsChg = true; } }
   else if (vis) sc.forEach((s, i) => { if (s && s !== was0[i]) glassScene[i].go(); });
   renderRun.m = mk; renderRun.sc = sc;
   setHTML(el, panelHTML(m));
@@ -369,6 +369,22 @@ function marksBar(mk) {
 }
 
 // ---------- 参加者の状況（全員を一覧） ----------
+// カードは1枚ずつ、中身が変わった人の分だけ描き替える。モードを切り替えたときは、その人のカードだけが押したボタンから広がって出る（.chg を glassMode が動かす）
+let cardsChg = false;
+function drawCards(grid, list) {
+  const old = new Map([...grid.children].map((e) => [e.dataset.pid, e])); const chg = cardsChg && old.size > 0; cardsChg = false;
+  if (chg) for (const e of old.values()) e.classList.remove('chg');
+  list.forEach(([pid, h], i) => {
+    let e = old.get(pid); old.delete(pid);
+    if (!e || e._h !== h) {
+      const t = document.createElement('template'); t.innerHTML = h.trim(); const n = t.content.firstElementChild;
+      if (!e) e = n; else { const on = e.classList.contains('chg') || chg; for (const a of [...e.attributes]) if (!n.hasAttribute(a.name)) e.removeAttribute(a.name); for (const a of n.attributes) e.setAttribute(a.name, a.value); e.classList.toggle('chg', on); e.replaceChildren(...n.childNodes); }
+      e._h = h;
+    }
+    if (grid.children[i] !== e) grid.insertBefore(e, grid.children[i] || null);
+  });
+  for (const e of old.values()) e.remove();
+}
 function renderStatus() {
   const el = $('#statusPanel'); if (!el) return;
   const all = rosterList(S.roster);
@@ -490,9 +506,10 @@ function renderStatus() {
   const revealTap = m === 'quiz' && g?.phase === 'reveal';
   const card = (r, c0) => { const c = revealTap && !r.noQuiz ? { ...c0, act: 'gain-toggle' } : c0; return `<div class="st ${c.cls || ''} ${mk[r.pid] ? `v-${mk[r.pid]}` : ''}" data-pid="${r.pid}" ${c.act ? `data-act="${c.act}" data-def="${G()?.points ?? 100}" role="button"` : ''}>
       ${ox[mk[r.pid]] || ''}<span class="nm">${S.game?.teams?.on && S.game.teams.members?.[r.pid] != null ? `<span class="tdot" style="--tc:${TEAM_COLORS[S.game.teams.members[r.pid] % 6]}"></span>` : ''}${esc(pubDispName(r))}</span>${r.nick && r.nick !== r.name ? `<span class="rn">${esc(r.name)}</span>` : ''}<span class="v">${c.raw ? c.v : esc(c.v)}</span>${S.claims?.[r.pid] && !S.game?.phoneFollow && phoneMode(S.game, r.pid) !== m ? `<span class="st-where">スマホ: ${SCREEN_NAMES[phoneMode(S.game, r.pid)]}</span>` : ''}<span class="sc">${S.scores?.[r.pid] || 0}</span>${m === 'lobby' ? `<span class="st-btns"><button class="st-nick" data-act="nick-edit" data-pid="${r.pid}" title="ニックネームを変える">名前</button>${S.claims?.[r.pid] ? `<button class="st-out" data-act="unclaim" data-pid="${r.pid}" title="ログアウトさせる" aria-label="ログアウトさせる">ログアウト</button>` : ''}</span>` : ''}</div>`; };
-  setHTML(el, `<div class="st-head"><h2>${title}</h2><span class="st-sum">${sum}</span></div>${marksBar(mk)}
-    <div class="st-grid">${sorted.map((r) => card(r, sb[r.pid] && m !== 'baba' && m !== 'dfg' ? { cls: 'now', v: 'カードゲーム中' } : cell(r))).join('')}${out.map((r) => card(r, { cls: 'off', v: '未ログイン' })).join('')}</div>
-    ${all.length ? '' : '<p class="muted">名簿がまだありません</p>'}`);
+  if (!el.querySelector('.st-grid')) el.innerHTML = '<div class="st-top"></div><div class="st-grid"></div><div class="st-foot"></div>';
+  setHTML(el.querySelector('.st-top'), `<div class="st-head"><h2>${title}</h2><span class="st-sum">${sum}</span></div>${marksBar(mk)}`);
+  drawCards(el.querySelector('.st-grid'), [...sorted.map((r) => [r.pid, card(r, sb[r.pid] && m !== 'baba' && m !== 'dfg' ? { cls: 'now', v: 'カードゲーム中' } : cell(r))]), ...out.map((r) => [r.pid, card(r, { cls: 'off', v: '未ログイン' })])]);
+  setHTML(el.querySelector('.st-foot'), all.length ? '' : '<p class="muted">名簿がまだありません</p>');
 }
 function minLeft(seed, pid, set) {
   const card = bingoCard(seed, pid); let best = 5;
@@ -505,8 +522,8 @@ function minLeft(seed, pid, set) {
 
 function lobbyPanel() {
   const r = rosterList(S.roster);
-  return `<div class="card"><h2>ロビー</h2>
-    <p>大画面にタイトルと参加用QRコードが出ています。参加 <b>${claimedPids().length}</b> / ${r.length}人</p>
+  return `<div class="card"><h2>ロビー</h2>${destBar('lobby')}
+    <p>参加用のQRコードと人数を大画面に出す画面です。ログイン済み <b>${claimedPids().length}</b> / ${r.length}人</p>
     ${r.length ? '' : '<p class="warn">名簿がまだありません。「名簿」タブで登録してね。</p>'}
     ${setBar()}${runQs().length ? `<button class="btn primary big" data-act="q-prepare" data-i="0">クイズを始める（${curSet() != null ? esc(setLabel(curSet())) + 'の' : ''}第1問へ）</button>` : '<p class="warn">問題がまだありません。「問題」タブで登録してね。</p>'}
   </div>`;
@@ -540,7 +557,7 @@ function votePanel() {
   const logHTML = log.length ? `<details class="qjump"><summary>これまでの投票（${log.length}）</summary><div class="row gap" style="margin:6px 0"><button class="btn sm ghost ngt" data-act="vlog-clear">これまでの結果を全部消す</button></div>${log.map(([k, x]) => { const t = arr(x.top); return `<div class="qrow"><span class="qt">${esc(x.title)}<small>${t.slice(0, 3).map(([p, c], i) => `${vRank(t, i)}位 ${esc(nameOf(p))}（${c}${vUnit(x)}）`).join('　')}</small></span><span class="qbtns"><button class="btn sm ghost" data-act="vlog-del" data-k="${k}">消す</button></span></div>`; }).join('')}</details>` : '';
   if (!v.key || v.phase === 'done') {
     const R = +(localStorage.getItem('voteRank') || 1);
-    return `<div class="card"><h2>投票</h2>
+    return `<div class="card"><h2>投票</h2>${destBar('vote')}
       <p class="hint">お題を決めて始めると、全員のスマホに名簿の名前が出て投票できる。締め切るまでは入れ直せる。誰が誰に入れたかは司会にも出さない。</p>
       <input id="voteTitle" maxlength="30" placeholder="お題（例: 一番変わってない人）">
       <div class="chips">${VOTE_PRESETS.map((t) => `<button class="chip" data-act="vote-preset" data-t="${esc(t)}">${esc(t)}</button>`).join('')}</div>
@@ -559,8 +576,8 @@ function votePanel() {
     : `${ranks.map((r) => `<div class="row wrap gap vaward"><span class="muted">${r}位（${top.filter((_, i) => vRank(top, i) === r).map(([p]) => esc(nameOf(p))).join('・')}）に</span>${[30, 50, 100, 200].map((p) => `<button class="btn sm" data-act="vote-award" data-r="${r}" data-p="${p}">${p}点</button>`).join('')}</div>`).join('')}
        <button class="btn primary big" data-act="vote-new">次の投票へ</button><button class="btn sm ghost ngt" data-act="vote-clear">この結果を消す</button>`;
   return `<div class="card"><div class="qhead"><span class="qno">投票${(v.rank || 1) > 1 ? `（1〜${v.rank}位）` : ''}</span><span class="phase">${{ open: '受付中（入れ直しOK）', closed: '締め切り', reveal: '発表中' }[v.phase] || ''}</span></div>
-    <p class="qtext">${esc(v.title)}</p><p>投票 <b>${n}</b> / ${claimedPids().length}人</p>
-    ${btn}<h3>途中経過（司会だけに見えてる・${u}）</h3><div class="vlist">${live}</div>
+    <p class="qtext">${esc(v.title)}</p>${destBar('vote')}<p>投票 <b>${n}</b> / ${claimedPids().length}人</p>
+    ${btn}<h3 class="vlive">${v.phase === 'reveal' ? '結果の内訳' : '途中経過'}（司会だけに見えてる・${u}）</h3><div class="vlist">${live}</div>
     ${v.phase !== 'reveal' ? '<button class="btn sm ghost" data-act="vote-cancel">この投票をやめる</button>' : ''}${logHTML}</div>`;
 }
 const voteStart = busyWrap(async () => {
@@ -591,7 +608,7 @@ const photoList = () => Object.entries(S.photoMeta || {}).map(([id, m]) => ({ id
 function photosPanel() {
   const L = photoList(); const cur = S.game?.photo?.id; const o = S.game?.photoOpt || {};
   const i = L.findIndex((x) => x.id === cur);
-  return `<div class="card"><h2>懐かしの写真</h2>
+  return `<div class="card"><h2>懐かしの写真</h2>${destBar('photos')}
     <div class="row wrap gap">
       <label class="chk"><input type="checkbox" id="phUpload" ${S.settings?.photoUpload ? 'checked' : ''}> スマホから受け付ける</label>
       <label class="chk"><input type="checkbox" id="phBy" ${o.by !== false ? 'checked' : ''}> 送った人の名前を出す</label>
@@ -726,14 +743,14 @@ function stepsBar(g) {
   const L = [['ready', '準備'], ...mid, ['reveal', '正解発表']]; const at = L.findIndex(([k]) => k === g.phase);
   return `<ol class="qsteps">${L.map(([, n], i) => `<li class="${i === at ? 'on' : i < at ? 'did' : ''}" ${i === at ? 'aria-current="step"' : ''}>${n}</li>`).join('')}</ol>`;
 }
-// クイズがスマホ・大画面に出ていないときだけ、出すボタンを見せる
-function destBar(m) {
+// その画面がスマホ・大画面に出ていないときだけ、出すボタンを見せる（phone=false: 遊ぶ人だけのスマホに出るゲーム）
+function destBar(m, phone = true) {
   const sc = S.game?.screen || {}; const out = [];
-  if (!S.game?.phoneFollow) {
+  if (phone && !S.game?.phoneFollow) {
     const all = claimedPids(); const n = onScreen(m).length; const rest = all.filter((p) => phoneMode(S.game, p) !== m && !sepBusy()[p]);
     if (all.length && rest.length) out.push(`<div class="dest ${n ? '' : 'ng'}"><span>スマホ：${PANEL_NAMES[m]}の画面は <b>${n}</b> / ${all.length}人</span><button class="btn sm ${n ? '' : 'primary'}" data-act="dest-phone" data-m="${m}">${n ? `残り${rest.length}人にも出す` : '全員に出す'}</button></div>`);
   }
-  if (!sc.follow && !scrShow().includes(m)) out.push(`<div class="dest ng"><span>大画面：${PANEL_NAMES[m]}が出ていません</span><button class="btn sm primary" data-act="scr-only" data-p="${m}">大画面に出す</button></div>`);
+  if (!sc.follow && !scrShow().includes(m)) out.push(`<div class="dest ng two"><span>大画面：${PANEL_NAMES[m]}が出ていません</span><button class="btn sm primary" data-act="scr-only" data-p="${m}">大画面に出す</button>${scrShow().length < 4 ? `<button class="btn sm" data-act="scr-add" data-p="${m}">いまのに並べる</button>` : ''}</div>`);
   return out.join('');
 }
 // いますること（1〜2行）と、押すボタン
@@ -1321,7 +1338,7 @@ const undoBingo = busyWrap(async () => {
 function bingoPanel() {
   const b = S.bingo || {}; const drawn = arr(b.drawn); const last = drawn.at(-1);
   const w = Object.entries(b.winners || {}).sort((a, x) => a[1] - x[1]);
-  return `<div class="card"><h2>ビンゴ</h2>
+  return `<div class="card"><h2>ビンゴ</h2>${destBar('bingo')}
     <div class="bingo-host"><div class="last">${last ? `<small>${bingoLetter(last)}</small>${last}` : '—'}</div>
       <div><p>${drawn.length}個目 / 75　リーチ <b>${b.reachCount || 0}</b>人　ビンゴ <b>${w.length}</b>人</p>
       <button class="btn primary big" data-act="bingo-draw">抽選する</button></div></div>
@@ -1683,7 +1700,15 @@ function renderPaid() {
   el.innerHTML = `<p class="muted">本人 ${v.filter((x) => x?.s).length}/${n}人　管理者 ${v.filter((x) => x?.a).length}/${n}人</p>${infoHTML({ list: true }, S.roster, PAID, { edit: 'a', photo: true })}`;
 }
 // 曲のリクエスト：まだの分を古い順に、○×を付けた分は下へ
-let SONGS = {};
+let SONGS = {}; let songsIn = false;
+// 大画面の右側に出す曲（game/songs/list）：○を付けた順に新しいものを上へ。songs は司会しか読めないので、曲名だけを写す（名前は出さない）
+function syncSongs() {
+  if (!songsIn || !loaded.game) return;
+  const ok = new Map(songList().filter((x) => x.st === 'ok').map((x) => [x.id, x.t.slice(0, 80)])); const was = arr(S.game?.songs?.list).filter(Boolean);
+  const keep = was.filter((x) => ok.has(x.id)); const has = new Set(keep.map((x) => x.id));
+  const list = [...[...ok.keys()].filter((id) => !has.has(id)).reverse(), ...keep.map((x) => x.id)].map((id) => ({ id, t: ok.get(id) }));
+  if (JSON.stringify(list) !== JSON.stringify(was.map((x) => ({ id: x.id, t: x.t })))) db.set('game/songs/list', list.length ? list : null).catch(() => {});
+}
 function songList() { return Object.entries(SONGS).flatMap(([pid, m]) => Object.entries(m || {}).map(([id, x]) => ({ pid, id, ...x }))).filter((x) => x.t).sort((a, b) => a.at - b.at); }
 function renderSongs() {
   if (!started) return;
@@ -1691,10 +1716,12 @@ function renderSongs() {
   $('#songTab').innerHTML = `曲リクエスト${todo.length ? `<span class="tab-n">${todo.length}</span>` : ''}`;
   const li = (x) => `<li class="${x.st ? 'done' : ''}"><span class="t">${esc(x.t)}<small>${esc(nameOf(x.pid))}　${new Date(x.at).toLocaleTimeString('ja-JP', { hour: '2-digit', minute: '2-digit' })}</small></span>
     ${[['ok', '○', '通す'], ['ng', '×', '拒否する']].map(([k, m, n]) => `<button class="ox ${k} ${x.st === k ? 'on' : ''}" data-act="song-st" data-st="${k}" data-pid="${esc(x.pid)}" data-id="${esc(x.id)}" title="${n}" aria-label="${n}" aria-pressed="${x.st === k}">${m}</button>`).join('')}<button class="btn sm ghost" data-act="song-del" data-pid="${esc(x.pid)}" data-id="${esc(x.id)}">消す</button></li>`;
-  $('#songPanel').innerHTML = l.length ? `${todo.length ? `<ul class="songs">${todo.map(li).join('')}</ul>` : '<p class="muted">確認待ちのリクエストはありません</p>'}
+  const sw = `<label class="chk"><input type="checkbox" data-songscr ${S.game?.songs?.off ? '' : 'checked'}> ○にした曲を大画面の右側に出す（新しい5曲・名前は出ない）</label>`;
+  $('#songPanel').innerHTML = sw + (l.length ? `${todo.length ? `<ul class="songs">${todo.map(li).join('')}</ul>` : '<p class="muted">確認待ちのリクエストはありません</p>'}
     ${done.length ? `<p class="muted">○×を付けた分（もう一回押すと戻る）</p><ul class="songs">${done.map(li).join('')}</ul>` : ''}<button class="btn sm" data-act="song-clear">全部消す</button>`
-    : '<p class="muted">まだ届いていません。参加者はスマホ右上の「曲」からいつでも送れます。</p>';
+    : '<p class="muted">まだ届いていません。参加者はスマホ右上の「曲」からいつでも送れます。</p>');
 }
+$('#songPanel').addEventListener('change', (e) => { if (e.target.matches('[data-songscr]')) db.set('game/songs/off', e.target.checked ? null : true); });
 function inviteCode() { const a = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; let s = ''; const r = crypto.getRandomValues(new Uint8Array(6)); for (const x of r) s += a[x % a.length]; return s; }
 
 // 保存を断られたのに何も出ないと、押せたと思ってしまう。個別に知らせていない所はここで拾う
@@ -2132,8 +2159,8 @@ function screenPanel() {
   const L = follow ? [g.mode || 'lobby'] : scrShow(); const pos = sc.pos || 'br';
   const ps = [['br', '右下'], ['bl', '左下'], ['tr', '右上'], ['tl', '左上'], ['off', '出さない']];
   const m = g.mode || 'lobby';
-  const miss = !follow && !L.includes(m) ? `<div class="scr-miss"><span>いまのモード「${PANEL_NAMES[m]}」は大画面に出てへん</span><button class="btn sm primary" data-act="scr-only" data-p="${m}">これだけ出す</button><button class="btn sm" data-act="scr-add" data-p="${m}" ${L.length >= 4 ? 'disabled' : ''}>追加して分割</button></div>` : '';
-  return `${miss}<p class="muted">大画面に出すもの（タップした順に並ぶ・4つまで）</p>
+
+  return `<p class="muted">大画面に出すもの（タップした順に並ぶ・4つまで）</p>
     <div class="seg">${Object.entries(PANEL_NAMES).map(([k, l]) => { const i = L.indexOf(k); return `<button class="btn sm ${i >= 0 ? 'on' : ''}" data-act="scr-toggle" data-p="${k}" ${follow ? 'disabled' : ''}>${i >= 0 && L.length > 1 ? `${i + 1}. ` : ''}${l}</button>`; }).join('')}</div>
     ${scrLayoutTools(L.length, sc, follow)}<div class="scr-map" style="${scrLayout(L.length, sc.layout?.[L.length], sc.ratio?.[L.length]).style}">${L.map((k, i) => `<span class="c${i} ${L.length > 1 && !follow ? 'dragc' : ''}" data-pid="${i}" data-drop-scr="${i}" ${L.length > 1 ? `style="grid-area:${SCR_AREAS[i]}"` : ''}>${PANEL_NAMES[k]}</span>`).join('')}</div>
     ${L.includes('mirror') ? '<p class="hint">iPhone画面：iPhoneの「画面ミラーリング」で大画面のPC（AirPlay の受信アプリ）に映して、大画面のPCで「映す窓を選ぶ」→ 受信アプリの窓を選ぶ。受信アプリの窓は最小化せんといてな。</p>' : ''}
@@ -2189,7 +2216,7 @@ function babaPanel(inSide) {
   }).join('');
   const done = ts.every(([, t]) => !t.turn);
   const winners = ts.flatMap(([, t]) => arr(t.seats).filter((p) => t.out?.[p] && t.loser !== p));
-  return `<div class="card"><h2>ババ抜き${b.sep ? '（別進行）' : ''}${done ? '（全テーブル終了）' : ''}</h2>${driverNote()}<p class="hint">全員の手札が見える（司会だけ）。オレンジ枠は今狙われてるカード。</p><div class="row wrap gap"><button class="btn sm" data-act="scr-view" data-focus="baba">テーブルを大きく見る</button></div>${rows}
+  return `<div class="card"><h2>ババ抜き${b.sep ? '（別進行）' : ''}${done ? '（全テーブル終了）' : ''}</h2>${b.sep ? '' : destBar('baba', false)}${driverNote()}<p class="hint">全員の手札が見える（司会だけ）。オレンジ枠は今狙われてるカード。</p><div class="row wrap gap"><button class="btn sm" data-act="scr-view" data-focus="baba">テーブルを大きく見る</button></div>${rows}
     ${done ? `<div class="row wrap gap"><button class="btn primary" data-act="baba-award" data-p="50">ババ以外の${winners.length}人に +50点</button><button class="btn" data-act="baba-award" data-p="100">+100点</button></div>` : ''}
     <div class="row wrap gap"><button class="btn sm ghost" data-act="baba-end">ババ抜きを片付ける（みんな元の画面へ）</button></div>
     ${inSide ? '' : `<hr>${opts}`}</div>`;
@@ -2327,7 +2354,7 @@ function dfgPanel(inSide) {
       <div class="dfg-hfield">場: ${field.length ? field.map((c) => cardHTML(c, 'sm')).join('') + `<small>${esc(nameOf(t.by))}</small>` : '<span class="muted">なし</span>'}</div><div class="bb-hps">${ppl}</div></div>`;
   }).join('');
   const done = ts.every(([, t]) => !t.turn);
-  return `<div class="card"><h2>大富豪${g.sep ? '（別進行）' : ''}${done ? '（全テーブル終了）' : ''}</h2>${driverNote()}<p class="hint">全員の手札が見える（司会だけ）。</p><div class="row wrap gap"><button class="btn sm" data-act="scr-view" data-focus="dfg">テーブルを大きく見る</button></div>${rows}
+  return `<div class="card"><h2>大富豪${g.sep ? '（別進行）' : ''}${done ? '（全テーブル終了）' : ''}</h2>${g.sep ? '' : destBar('dfg', false)}${driverNote()}<p class="hint">全員の手札が見える（司会だけ）。</p><div class="row wrap gap"><button class="btn sm" data-act="scr-view" data-focus="dfg">テーブルを大きく見る</button></div>${rows}
     ${done ? `<div class="row wrap gap"><button class="btn primary" data-act="dfg-award">身分で点を配る（大富豪+100・富豪+50・平民+20）</button></div>` : ''}
     <div class="row wrap gap"><button class="btn sm ghost" data-act="dfg-end">大富豪を片付ける（みんな元の画面へ）</button></div>
     ${inSide ? '' : `<hr>${opts}`}</div>`;

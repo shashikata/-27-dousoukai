@@ -18,7 +18,7 @@ setTimeout(() => {
 </script>
 <!-- 開いたとき、動きの JS が読まれる前に中身を見せない（g-ready で外す。付け忘れても2.6秒で出る） -->
 <style>@media (prefers-reduced-motion:no-preference){@supports (clip-path:circle(1px at 0 0)){html:not(.g-ready) :is(#main,#tabBody){animation:g-pre 2.6s step-end both}}}@keyframes g-pre{from{opacity:0}to{opacity:1}}</style>
-<link rel="stylesheet" href="css/style.css?v=mxzqz74i">
+<link rel="stylesheet" href="css/style.css?v=my1ok2f0">
 </head>
 <body class="host">
 <header class="topbar">
@@ -128,8 +128,8 @@ setTimeout(() => {
     <div class="rt-save"><span class="muted" id="rtState"></span><button class="btn primary" data-act="roster-save">名簿を保存</button></div>
   </div>
   <div class="card">
-    <h2>参加状況 <span id="claimCount" class="muted"></span></h2>
-    <p class="hint">スマホを替えた人は、新しいスマホでもう一度ログインすれば引き継がれる（前のスマホは自動でログアウト）。「解除」はログアウトさせたいとき用。</p>
+    <h2>名簿一覧 <span id="claimCount" class="muted"></span></h2>
+    <p class="hint">スマホを替えた人は、新しいスマホでもう一度ログインすれば引き継がれる（前のスマホは自動でログアウト）。ニックネーム・クイズ参加・投票候補は押すと切り替わる。</p>
     <div id="rosterList"></div>
   </div>
 </section>
@@ -144,7 +144,7 @@ setTimeout(() => {
 </section>
 <div id="memoView" class="memo-view" hidden>
   <div class="memo-view-in">
-    <div class="row between memo-view-h"><b id="memoViewTitle"></b><span class="row gap"><a class="btn sm" id="memoViewNew" target="_blank" rel="noopener">新しいタブで開く</a><a class="btn sm" id="memoViewDl">保存</a><button class="btn sm" id="memoViewClose">閉じる</button></span></div>
+    <div class="row between memo-view-h"><b id="memoViewTitle"></b><span class="row gap wrap"><button class="btn sm primary" id="memoViewDraw" type="button" hidden>手書きする</button><a class="btn sm" id="memoViewNew" target="_blank" rel="noopener">新しいタブで開く</a><a class="btn sm" id="memoViewDl">保存</a><button class="btn sm" id="memoViewClose" type="button">閉じる</button></span></div>
     <div id="memoViewBody" class="memo-view-b"></div>
   </div>
 </div>
@@ -229,7 +229,7 @@ setTimeout(() => {
   </form>
 </dialog>
 
-<script type="module" src="js/host.js?v=mxzqz74i"></script>
+<script type="module" src="js/host.js?v=my1ok2f0"></script>
 <div id="scrModal" class="scr-modal" hidden><div class="scr-bar"><b id="scrTitle">大画面</b><button class="btn sm" type="button" id="scrFs">全画面</button><button class="btn sm" type="button" id="scrClose">閉じる</button></div><div class="scr-fit"><iframe id="scrFrame" title="大画面"></iframe></div></div>
 </body>
 </html>

@@ -2,8 +2,9 @@
 // memos/{id}: { title, body, at, files/{fid}: { name, type, size, at } }
 // memoFiles/{fid}: dataURL（本体。開くときだけ読む）  memoThumbs/{fid}: 画像のサムネ（360px）
 // ファイルは Firebase に置く（Public のリポジトリには入れない）
-import { esc } from './common.js?v=mxzqz74i';
-import { toast, shrinkImage } from './ui.js?v=mxzqz74i';
+import { esc } from './common.js?v=my1ok2f0';
+import { openDraw } from './draw.js?v=my1ok2f0';
+import { toast, shrinkImage } from './ui.js?v=my1ok2f0';
 
 const MAX_RAW = 7 * 1024 * 1024; // 1ファイル 7MB まで（base64 で 10MB 未満に収める）
 const $ = (s, r = document) => r.querySelector(s);
@@ -23,6 +24,7 @@ export function initMemo(db) {
 
   const filesHTML = (m) => {
     const fs = Object.entries(m.files || {}).map(([fid, f]) => ({ fid, ...f })).sort((a, b) => (a.at || 0) - (b.at || 0));
+    for (const f of fs.filter((x) => x.src)) { const o = fs.findIndex((x) => x.fid === f.src); if (o < 0) continue; fs.splice(fs.indexOf(f), 1); let i = fs.findIndex((x) => x.fid === f.src) + 1; while (fs[i]?.src === f.src) i++; fs.splice(i, 0, f); } // 手書きのコピーは元の写真のすぐ隣に
     return fs.length ? `<div class="memo-files">${fs.map((f) => { const k = kind(f); const th = M.thumbs[f.fid];
       return `<div class="mf ${k}"><button class="mf-open" data-memo-act="open" data-fid="${f.fid}" data-id="${m.id}" title="${esc(f.name)}">${k === 'img' && th ? `<img src="${th}" alt="">` : `<span class="mf-ic">${k === 'pdf' ? 'PDF' : esc((f.name.split('.').pop() || 'FILE').slice(0, 4).toUpperCase())}</span>`}<span class="mf-n">${esc(f.name)}</span><small>${kb(f.size || 0)}</small></button><button class="mf-x" data-memo-act="rmfile" data-fid="${f.fid}" data-id="${m.id}" aria-label="添付を消す">×</button></div>`; }).join('')}</div>` : '';
   };
@@ -67,7 +69,7 @@ export function initMemo(db) {
         await db.update('', { [`memos/${id}/files/${fid}`]: null, [`memoFiles/${fid}`]: null, [`memoThumbs/${fid}`]: null });
       } else if (a === 'open') {
         const f = M.memos?.[id]?.files?.[fid]; if (!f) return;
-        await openFile(fid, f);
+        await openFile(fid, f, id);
       }
     } catch (err) { toast('できへんかった: ' + (err?.message || err)); }
   });
@@ -120,21 +122,51 @@ export function initMemo(db) {
     }
   }
 
-  // 開く：画像はその場で大きく、PDF はこの画面の中で見る（新しいタブ・保存も）
-  const box = $('#memoView');
-  async function openFile(fid, f) {
+  // 開く：画像はその場で大きく、PDF はこの画面の中で見る（新しいタブ・保存も）。画像は手書きして、同じメモにコピーとして残せる
+  const box = $('#memoView'); const drawBtn = $('#memoViewDraw'); let now = null; let draw = null; let opening = 0;
+  const revoke = () => { if (box.dataset.url) URL.revokeObjectURL(box.dataset.url); delete box.dataset.url; };
+  function endDraw() { draw?.close(); draw = null; box.classList.remove('drawing'); }
+  async function openFile(fid, f, id) {
+    const n = ++opening; endDraw(); revoke(); now = null; drawBtn.hidden = true;
     box.hidden = false; $('#memoViewTitle').textContent = f.name; const body = $('#memoViewBody'); body.innerHTML = '<p class="hint">読み込み中…</p>';
-    const data = await db.get(`memoFiles/${fid}`);
+    let data; try { data = await db.get(`memoFiles/${fid}`); } catch (err) { if (n === opening) body.innerHTML = '<p class="hint">読み込めへんかった。閉じてもう一回開いてみてね。</p>'; throw err; }
+    if (n !== opening) return; // 読み込み中に閉じた・ほかを開いた
     if (!data) { body.innerHTML = '<p class="hint">ファイルが見つからへん</p>'; return; }
-    const blob = await (await fetch(data)).blob();
+    const blob = await (await fetch(data)).blob(); if (n !== opening) return;
     const url = URL.createObjectURL(new Blob([blob], { type: f.type || blob.type }));
-    box.dataset.url = url;
-    const k = kind(f);
-    body.innerHTML = k === 'img' ? `<img src="${url}" alt="">` : k === 'pdf' ? `<iframe src="${url}" title="${esc(f.name)}"></iframe>` : `<p class="hint">この形式はここでは表示できへん。「保存」で開いてね。</p>`;
+    box.dataset.url = url; now = { fid, f, id, url };
     $('#memoViewNew').href = url; $('#memoViewDl').href = url; $('#memoViewDl').download = f.name;
+    showFile();
   }
-  const closeView = () => { box.hidden = true; $('#memoViewBody').innerHTML = ''; if (box.dataset.url) URL.revokeObjectURL(box.dataset.url); delete box.dataset.url; };
+  function showFile() {
+    const { f, url } = now; const k = kind(f);
+    $('#memoViewBody').innerHTML = k === 'img' ? `<img src="${url}" alt="">` : k === 'pdf' ? `<iframe src="${url}" title="${esc(f.name)}"></iframe>` : `<p class="hint">この形式はここでは表示できへん。「保存」で開いてね。</p>`;
+    drawBtn.hidden = k !== 'img';
+  }
+  const okToLeave = () => { if (!draw) return true; if (draw.saving()) { toast('保存中…少し待ってね'); return false; } return !draw.dirty() || confirm('書いた手書きを保存せずに閉じる？'); };
+  drawBtn.addEventListener('click', async () => {
+    if (!now || draw || box.classList.contains('drawing')) return; const t = now; box.classList.add('drawing');
+    try {
+      const d = await openDraw($('#memoViewBody'), t.url, { onSave: (c) => saveCopy(t, c), onCancel: () => { if (okToLeave()) { endDraw(); showFile(); } } });
+      if (now !== t) return d.close(); draw = d;
+    } catch { if (now === t) { box.classList.remove('drawing'); showFile(); toast('この写真には書き込めへんかった'); } }
+  });
+  async function saveCopy(t, c) {
+    const m = M.memos?.[t.id]; if (!m) return toast('このメモは消されてる。保存できへん', 4000);
+    try {
+      const blob = await new Promise((res, rej) => c.toBlob((b) => (b ? res(b) : rej(new Error('画像にできへん'))), 'image/jpeg', 0.95));
+      const data = await shrinkImage(blob, 2400, 0.9, 4000000); const thumb = await shrinkImage(blob, 360, 0.8, 120000);
+      const src = t.f.src || t.fid; const base = (m.files?.[src]?.name || t.f.name).replace(/\.[^.]*$/, '').replace(/_手書き\d*$/, '').slice(0, 60);
+      const used = new Set(Object.values(m.files || {}).map((x) => x.name)); let k = 1; let name; do { name = `${base}_手書き${k > 1 ? k : ''}.jpg`; k++; } while (used.has(name));
+      const fid = db.key(); const f = { name, type: 'image/jpeg', size: Math.round(data.length * 0.75), at: db.TS, src };
+      await db.update('', { [`memoFiles/${fid}`]: data, [`memoThumbs/${fid}`]: thumb, [`memos/${t.id}/files/${fid}`]: f });
+      toast('手書きのコピーを同じメモに保存しました（元の写真はそのまま）', 3500);
+      if (now === t) await openFile(fid, f, t.id);
+    } catch (err) { toast('保存できへんかった。書いた分は残ってるから、もう一回押してね（' + (err?.message || err) + '）', 5000); }
+  }
+  const closeView = () => { if (!okToLeave()) return; opening++; endDraw(); now = null; box.hidden = true; $('#memoViewBody').innerHTML = ''; revoke(); };
   $('#memoViewClose').addEventListener('click', closeView);
-  box.addEventListener('click', (e) => { if (e.target === box) closeView(); });
+  box.addEventListener('click', (e) => { if (e.target === box && !draw) closeView(); });
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !box.hidden) closeView(); });
+  addEventListener('beforeunload', (e) => { if (draw?.dirty()) e.preventDefault(); });
 }

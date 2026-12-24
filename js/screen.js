@@ -1,12 +1,12 @@
 // 大画面（プロジェクター用）。読むだけで、何も書き込まない。
-import { initDB } from './db.js?v=mxzqz74i';
-import { $, esc, arr, bingoLetter, keepAwake, normalizeAnswer } from './common.js?v=mxzqz74i';
-import { gReady, relaySeq, relayHTML, limText, phoneMode, SCR_LAYOUTS, scrLayout, SCR_AREAS, SHAPES, TYPE_SHORT, connBanner, minhayaShown, startTicker, view, ranking, rosterList, visibleDrawn, pageURL, choiceHTML, dispName, stateKey, drawTimer, drawEnd, teamScores, TEAM_COLORS, qimgLoader, fuwa, barAttrs, secAttrs, qTimerSource , onlyOf , relayNow, fillHTML } from './ui.js?v=mxzqz74i';
+import { initDB } from './db.js?v=my1ok2f0';
+import { $, esc, arr, bingoLetter, keepAwake, normalizeAnswer } from './common.js?v=my1ok2f0';
+import { gReady, relaySeq, relayHTML, limText, phoneMode, SCR_LAYOUTS, scrLayout, SCR_AREAS, SHAPES, TYPE_SHORT, connBanner, minhayaShown, startTicker, view, ranking, rosterList, visibleDrawn, pageURL, choiceHTML, dispName, stateKey, drawTimer, drawEnd, teamScores, TEAM_COLORS, qimgLoader, fuwa, barAttrs, secAttrs, qTimerSource , onlyOf , relayNow, fillHTML } from './ui.js?v=my1ok2f0';
 qTimerSource(() => S.game?.q);
-import { TITLES } from './dfg.js?v=mxzqz74i';
-import { cardHTML } from './baba.js?v=mxzqz74i';
-import { GlassKit } from './glass.js?v=mxzqz74i';
-import { screenHTML, startWnTicker } from './wnview.js?v=mxzqz74i';
+import { TITLES } from './dfg.js?v=my1ok2f0';
+import { cardHTML } from './baba.js?v=my1ok2f0';
+import { GlassKit } from './glass.js?v=my1ok2f0';
+import { screenHTML, startWnTicker } from './wnview.js?v=my1ok2f0';
 
 const S = { roster: undefined, claims: undefined, game: undefined, settings: undefined, scores: undefined, bingo: undefined };
 const stage = $('#stage');
@@ -84,7 +84,7 @@ function panelsOf(g) {
   return L.length ? L : ['lobby'];
 }
 let curPanel = 'lobby';
-if (CHILD) { document.body.classList.add('child'); for (const id of ['#tmr', '#endc', '#mini']) $(id).remove(); document.querySelector('.s-btns').remove(); }
+if (CHILD) { document.body.classList.add('child'); for (const id of ['#tmr', '#endc', '#mini', '#songs']) $(id).remove(); document.querySelector('.s-btns').remove(); }
 // 分割のときは各マスの音を親の AudioContext で鳴らす（iframe はクリックを受けないので）
 window.__tone = (...a) => tone(...a);
 
@@ -94,7 +94,7 @@ function render() {
   const g = S.game || {};
   const ps = panelsOf(g);
   stage.dataset.state = ps.length === 1 && ps[0] === (g.mode || 'lobby') ? stateKey(g) : `show:${ps.join('+')}`;
-  if (!CHILD) drawMini(g, ps);
+  if (!CHILD) { drawMini(g, ps); drawSongs(g); }
   if (ps.length > 1) {
     curPanel = null; drawQimg({}); $('#teamBar').hidden = true;
     const f = QS.get('fake');
@@ -183,6 +183,13 @@ function miniTables(kind, x) {
     return `<div class="mn-t ${t.turn ? '' : 'done'}"><div class="mn-th"><b>${ts.length > 1 ? `テーブル${ti + 1}` : 'テーブル'}</b><span>${sub}</span></div><div class="mn-ps">${ppl}</div></div>`;
   }).join('');
 }
+// 通った曲を右側に5つ。出している間は、まんなかの画面を8割に縮めて左に寄せる（重ならないように）
+function drawSongs(g) {
+  const el = $('#songs'); const L = g.songs?.off ? [] : arr(g.songs?.list).filter(Boolean).slice(0, 5); const sig = JSON.stringify(L);
+  if (el.dataset.h === sig) return; const old = new Set([...el.querySelectorAll('li')].map((x) => x.dataset.id)); el.dataset.h = sig;
+  el.hidden = !L.length; document.body.classList.toggle('songs', L.length > 0);
+  el.innerHTML = L.length ? `<h2>リクエスト曲</h2><ol>${L.map((x) => `<li data-id="${esc(x.id)}" class="${old.size && !old.has(x.id) ? 'new' : ''}"><span>${esc(x.t)}</span></li>`).join('')}</ol>` : '';
+}
 function drawMini(g, ps) {
   if (!mini) return;
   const pos = g.screen?.pos || 'br';
@@ -221,7 +228,7 @@ function renderBaba(b) {
       const c = t.counts?.[p] || 0;
       const cls = [t.turn === p ? 'turn' : '', t.from === p ? 'from' : '', t.out?.[p] ? 'out' : '', t.loser === p ? 'lose' : ''].join(' ');
       const tag = t.loser === p ? '<em class="ng">ババ</em>' : t.out?.[p] ? `<em class="ok">${t.out[p]}位</em>` : t.turn === p ? '<em class="acc">引く番</em>' : t.from === p ? '<em>引かれる</em>' : `<em class="dim">${c}枚</em>`;
-      return `<div class="sb-seat ${cls}" data-seat="${tk}:${p}" style="left:${x}%;top:${y}%"><div class="sb-fan">${Array.from({ length: Math.min(c, n > 10 ? 5 : 9) }, (_, i) => `<i style="--r:${(i - (Math.min(c, n > 10 ? 5 : 9) - 1) / 2) * 7}deg"></i>`).join('')}</div><b>${esc(nameOf(p))}</b>${tag}</div>`;
+      return `<div class="sb-seat ${cls}" data-seat="${tk}:${p}" style="left:${x}%;top:${y}%"><div class="sb-fan">${Array.from({ length: Math.min(c, n > 10 || ts.length > 1 ? 5 : 9) }, (_, i) => `<i style="--r:${(i - (Math.min(c, n > 10 || ts.length > 1 ? 5 : 9) - 1) / 2) * 7}deg"></i>`).join('')}</div><b>${esc(nameOf(p))}</b>${tag}</div>`;
     }).join('');
     const done = !t.turn;
     return `<div class="sb-table ${done ? 'done' : ''}"><div class="sb-felt"></div>${ts.length > 1 ? `<span class="sb-no">テーブル${ti + 1}</span>` : ''}
@@ -246,14 +253,14 @@ function renderDfg(g) {
     dfgSeen[k] = t.last?.n ?? 0;
   }
   const big = ts.some(([, t]) => arr(t.seats).length > 10);
-  show(`dfg:${g.key}:${ts.map(([, t]) => t.round).join()}:0:${ts.map(([, t]) => `${t.n}.${t.round}.${t.turn}`).join('|')}`, () => `<div class="s-baba n${ts.length} ${big ? 'big' : ''}">${ts.map(([tk, t], ti) => {
+  show(`dfg:${g.key}:${ts.map(([, t]) => t.round).join()}:0:${ts.map(([, t]) => `${t.n}.${t.round}.${t.turn}`).join('|')}`, () => `<div class="s-baba dfg n${ts.length} ${big ? 'big' : ''}">${ts.map(([tk, t], ti) => {
     const seats = arr(t.seats); const n = seats.length; const titles = TITLES(n); const field = arr(t.field);
     const seatHTML = seats.map((p, k) => {
       const a = Math.PI / 2 + (2 * Math.PI * k) / n;
       const x = 50 + Math.cos(a) * (n > 10 ? 45 : 41); const y = 50 + Math.sin(a) * (n > 10 ? 42 : 37);
       const c = t.counts?.[p] || 0; const r = t.out?.[p];
       const tag = r ? `<em class="${r === 1 ? 'ok' : r === n ? 'ng' : ''}">${titles[r - 1]}</em>` : t.turn === p ? '<em class="acc">番</em>' : t.passes?.[p] ? '<em>パス</em>' : `<em class="dim">${c}枚</em>`;
-      return `<div class="sb-seat ${t.turn === p ? 'turn' : ''} ${r ? 'out' : ''}" data-seat="${tk}:${p}" style="left:${x}%;top:${y}%"><div class="sb-fan">${Array.from({ length: Math.min(c, n > 10 ? 5 : 9) }, (_, i) => `<i style="--r:${(i - (Math.min(c, n > 10 ? 5 : 9) - 1) / 2) * 7}deg"></i>`).join('')}</div><b>${esc(nameOf(p))}</b>${tag}</div>`;
+      return `<div class="sb-seat ${t.turn === p ? 'turn' : ''} ${r ? 'out' : ''}" data-seat="${tk}:${p}" style="left:${x}%;top:${y}%"><div class="sb-fan">${Array.from({ length: Math.min(c, n > 10 || ts.length > 1 ? 5 : 9) }, (_, i) => `<i style="--r:${(i - (Math.min(c, n > 10 || ts.length > 1 ? 5 : 9) - 1) / 2) * 7}deg"></i>`).join('')}</div><b>${esc(nameOf(p))}</b>${tag}</div>`;
     }).join('');
     return `<div class="sb-table ${t.turn ? '' : 'done'}" data-table="${tk}"><div class="sb-felt"></div><span class="sb-no">${ts.length > 1 ? `テーブル${ti + 1}　` : ''}${t.round || 1}回目${t.rev ? '　<span class="sb-rev">革命中</span>' : ''}</span>
       <div class="sb-center" data-pile="${tk}">${t.turn ? `<div class="sb-field">${field.map((c) => cardHTML(c)).join('')}</div><small>${field.length ? esc(nameOf(t.by)) : '場は空'}</small>` : '<p class="sb-end">おしまい</p>'}</div>${seatHTML}</div>`;
@@ -369,7 +376,7 @@ function renderLobby() {
   show(`lobby:${S.settings?.title}:${!!qr}:${claimed.length}:${r.length}`, () => `
     <div class="s-lobby">
       <div class="s-lobby-l">
-        <p class="s-sub">スマホでQRコードを読み取ってログインしてね<br><small>ID: 06＋出席番号（3番なら 0603）　パスワード: 出席番号を2回（0303）</small></p>
+        <p class="s-sub">QRコードを読み取ってログイン<br><small>ID: 06＋出席番号（3番なら 0603）<br>パスワード: 出席番号を2回（0303）</small></p>
         <p class="s-count">参加 <b>${claimed.length}</b><small> / ${r.length}人</small></p>
       </div>
       <div class="s-lobby-r">${qr ? `<img class="qr" src="${qr}" alt="参加用QRコード">` : ''}</div>

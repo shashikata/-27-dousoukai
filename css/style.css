@@ -1619,3 +1619,70 @@ body.screen .s-fillhead .s-qhead { margin: 0; } body.screen .s-fillhead .s-qtext
 .s-fill:not(.has-img) { height: 42vh; } .s-fill:not(.has-img) .fs { justify-content: center; } .s-fill:not(.has-img) .fs b { flex: 0 1 auto; font-size: min(3.4vw, 6vh); }
 /* 手札の端の傾いたカードで、細いスマホの画面が横に動かないように */
 body:not(.host):not(.screen) #main { overflow-x: clip; }
+/* ---- 運営メモの写真に手書き ---- */
+.memo-view.drawing { padding: 0; } .memo-view.drawing .memo-view-in { width: 100%; height: 100dvh; border-radius: 0; background: #0b0b0d; }
+.memo-view.drawing .memo-view-h { display: none; }
+.dw { width: 100%; height: 100%; min-height: 0; display: flex; flex-direction: column; }
+.dw-stage { flex: 1; min-height: 0; position: relative; overflow: hidden; display: grid; place-items: center; touch-action: none; cursor: crosshair; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.dw-in { position: relative; transform-origin: 50% 50%; } .memo-view-b .dw-in img, .dw-in canvas { position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none; pointer-events: none; }
+.dw-bar { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 8px 16px; padding: 10px 12px calc(10px + env(safe-area-inset-bottom)); border-top: .5px solid var(--sep); }
+.dw-g { display: flex; gap: 6px; align-items: center; } .dw-bar .btn { margin: 0; min-height: 40px; white-space: nowrap; }
+.dw-c { width: 40px; height: 40px; border: 0; padding: 0; background: none; border-radius: 50%; display: grid; place-items: center; cursor: pointer; }
+.dw-c::before { content: ''; width: 26px; height: 26px; border-radius: 50%; background: var(--c); box-shadow: 0 0 0 1px rgba(255, 255, 255, .35); } .dw-c.on::before { box-shadow: 0 0 0 2px #0b0b0d, 0 0 0 4px var(--accent); }
+.dw-cols.off { opacity: .45; }
+@media (max-width: 520px) { .dw-bar { gap: 6px 10px; } .dw-c { width: 36px; } .dw-g { gap: 4px; } .dw-end { width: 100%; } .dw-end .btn { flex: 1; } }
+/* ---- クイズ以外の使いやすさの見直し ---- */
+/* 選んでいるものをはっきり（タブ・モード・右の列） */
+.tabs button.on, .modebar button.on, .side-tabs button.on { background: rgba(var(--accent-rgb), .24); color: #fff; box-shadow: inset 0 0 0 1px rgba(var(--accent-rgb), .45); }
+.host .modebar button { min-height: 40px; }
+.dest { flex-wrap: wrap; } .dest > span { flex: 1 1 12em; } .dest.two { justify-content: flex-start; } .dest.two > span { flex-basis: 100%; } .dest .btn { white-space: nowrap; }
+[data-act=timer-custom], [data-act=ph-hide], [data-act=baba-auto] { white-space: nowrap; flex: none; }
+.vlive { margin-top: 18px; }
+/* ワード人狼・数字ならべ：9人以上のスマホは名前の表 */
+.wx-flat { margin: 10px 14px 14px; } .wx-flat .wx-hub { position: static; transform: none; width: auto; margin: 0 auto 12px; }
+.wx-names { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.wx-names .wx-seat { position: static; width: auto; margin: 0; min-height: 44px; padding: 4px 6px; border-radius: 10px; background: rgba(255, 255, 255, .06); justify-content: center; gap: 0; }
+.wx-names .bb-av { display: none; } .wx-names .bb-nm { font-size: 13px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wx-names .wx-seat:has(.wx-done) .bb-nm::after { content: ' ✓'; color: var(--accent); }
+.wx-names .wx-seat.pick { background: rgba(var(--accent-rgb), .16); box-shadow: inset 0 0 0 1px rgba(var(--accent-rgb), .5); }
+.wx-names .wx-seat.pick.on { background: var(--accent); color: var(--on-accent); } .wx-names .wx-seat.pick.on .bb-nm { color: var(--on-accent); font-weight: 600; }
+.wx-names .wx-seat.voted { box-shadow: inset 0 0 0 2px #ff8a8a; }
+/* 大画面：13人以上は四角に並べる／大富豪・ババ抜きのテーブルが2つ以上なら手札を小さく */
+.sx.ring .sx-oval { inset: 24% 13%; border-radius: 6vw; } .sx.ring .sx-av { width: 3.4vw; height: 3.4vw; font-size: 1.5vw; } .sx.ring .sx-seat { width: 8.6vw; } .sx.ring .sx-seat b { font-size: 1.35vw; }
+.s-baba.n3 .sb-fan, .s-baba.n4 .sb-fan, .s-baba.n5 .sb-fan, .s-baba.n6 .sb-fan { height: 2.5vw; padding-top: .3vw; }
+.s-baba.n3 .sb-fan i, .s-baba.n4 .sb-fan i, .s-baba.n5 .sb-fan i, .s-baba.n6 .sb-fan i { width: 1.5vw; height: 2.1vw; border-radius: .25vw; padding: .18vw; }
+.s-baba.n3 .sb-fan i + i, .s-baba.n4 .sb-fan i + i, .s-baba.n5 .sb-fan i + i, .s-baba.n6 .sb-fan i + i { margin-left: -.9vw; }
+.s-baba.n3 .sb-seat, .s-baba.n4 .sb-seat, .s-baba.n5 .sb-seat, .s-baba.n6 .sb-seat { font-size: 1.4vw; gap: .2vh; } .s-baba.n5 .sb-seat, .s-baba.n6 .sb-seat { font-size: 1.25vw; }
+.s-baba.n3 .sb-no, .s-baba.n4 .sb-no, .s-baba.n5 .sb-no, .s-baba.n6 .sb-no { font-size: 1.15vw; top: -1.6vh; }
+.s-baba.n3 .sb-field, .s-baba.n4 .sb-field, .s-baba.n5 .sb-field, .s-baba.n6 .sb-field { min-height: 4.6vw; }
+.s-baba.n3 .sb-field .pc, .s-baba.n4 .sb-field .pc, .s-baba.n5 .sb-field .pc, .s-baba.n6 .sb-field .pc { width: 3.3vw; height: 4.6vw; border-radius: .55vw; padding: .4vw 0 .4vw .5vw; }
+.s-baba.n3 .sb-field .pc b, .s-baba.n4 .sb-field .pc b, .s-baba.n5 .sb-field .pc b, .s-baba.n6 .sb-field .pc b { font-size: 1.4vw; } .s-baba.n3 .sb-field .pc i, .s-baba.n4 .sb-field .pc i, .s-baba.n5 .sb-field .pc i, .s-baba.n6 .sb-field .pc i { font-size: 1.2vw; }
+.s-baba.n3 .sb-field .pc + .pc, .s-baba.n4 .sb-field .pc + .pc, .s-baba.n5 .sb-field .pc + .pc, .s-baba.n6 .sb-field .pc + .pc { margin-left: -1.5vw; }
+/* 大画面：遠くからでも読めるように */
+.s-lobby .s-sub { font-size: 2.3vw; } .s-lobby .s-sub small { opacity: 1; } .s-lobby .qr { width: min(34vw, 66vh); }
+.s-bingo { gap: 3vw; } .s-bingo-l { width: 25vw; }
+@media (max-width: 520px) { #memoViewNew { display: none; } .memo-view-h > .row { width: 100%; } .memo-view-h > .row .btn { flex: 1; } }
+.s-brow span { font-size: 1.85vw; }
+.sx.ring .sx-body { margin-top: 2vh; }
+/* 13人以上の順位表・答え合わせは、席を出さずに3列で全員ぶん見せる */
+.sx.full .sx-side { width: 100%; } .sx.full .wx-rv, .sx.full .num-board-grid, .sx.full .num-cmp { display: block; columns: 3; column-gap: 2vw; }
+.sx.full .wx-rv-row, .sx.full .num-slot, .sx.full .num-cmp-row { break-inside: avoid; margin-bottom: .5vh; } .sx.full .num-cmp-row.head { display: none; }
+.sx.full .sx-set, .sx.full .num-cmp-none { display: none; } .sx.full .num-cmp-row { font-size: 1.3vw; grid-template-columns: 1.6em 1fr 1.25fr 1.4em; gap: .5vw; } .sx.full .num-cmp-nm { white-space: nowrap; }
+/* 参加者のカード：薄さは中身に掛ける（カードが出る動きと重ねない） */
+.st.off { opacity: 1; background: color-mix(in srgb, var(--fill) 45%, transparent); } .st.off > * { opacity: .5; }
+/* 名簿タブ：左に登録の表、右に名簿一覧（ニックネーム・参加状況） */
+@media (min-width: 1000px) {
+  body.host .tab#tab-roster { max-width: 1500px; } #tab-roster:not([hidden]) { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: 14px; align-items: start; } #tab-roster > .card { margin: 0; } #rosterList .srow > span:first-child { flex: 1 1 100%; }
+}
+/* 大画面の右側：リクエスト曲 */
+.s-songs { position: fixed; right: 1.4vw; top: 16vh; width: 18vw; z-index: 4; } .s-songs[hidden] { display: none; }
+.s-songs h2 { margin: 0 0 1.4vh; font-size: 1.3vw; font-weight: 600; color: var(--accent); }
+.s-songs ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 1.2vh; }
+.s-songs li { padding: 1.4vh 1.1vw; border-radius: .9vw; background: var(--fill); font-size: 1.45vw; font-weight: 500; line-height: 1.35; }
+.s-songs li span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
+.s-songs li.new { animation: phIn .6s ease both; }
+body.screen.songs #stage { transform-origin: 0 50%; transform: scale(.8); }
+body.screen.songs.withimg #stage { transform-origin: 0 0; transform: translate(40vw, 10vh) scale(.48); }
+body.screen.songs .s-qimg { left: 2.4vw; top: 14vh; bottom: auto; width: 36.8vw; height: 72vh; } body.screen.songs .s-teambar { left: 40%; }
+body.screen.songs .s-mini.br, body.screen.songs .s-mini.tr { right: 21vw; }
+#rosterList .btn.sm.ghost { padding-left: 8px; padding-right: 8px; }

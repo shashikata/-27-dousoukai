@@ -1,6 +1,6 @@
 // ワード人狼・数字ならべの表示（スマホ・大画面・司会で共通の部品）。27旅行のアプリの画面に合わせている
-import { esc } from './common.js?v=mxzqz74i';
-import { gArr, numRounds, numMax, gPhaseText, gPrompt, gPhaseShort, G_EN, G_LABEL } from './wn.js?v=mxzqz74i';
+import { esc } from './common.js?v=my1ok2f0';
+import { gArr, numRounds, numMax, gPhaseText, gPrompt, gPhaseShort, G_EN, G_LABEL } from './wn.js?v=my1ok2f0';
 
 // 残り時間（data-wn-ends をティッカーが書き換える）。止めている間は「停止中」
 export function timeHTML(g, now) {
@@ -16,6 +16,16 @@ export function startWnTicker(nowFn) {
 export function seatPos(k, n) {
   const a = Math.PI * (1 + (k + 1) / (n + 1));
   return { x: 50 + Math.cos(a) * 44, y: 58 + Math.sin(a) * 46 };
+}
+// 大画面の席：13人からは円だと左右で重なるので、机を囲む四角に並べる（上・右・下・左の順に時計回り）
+export function ringPos(k, n) {
+  if (n <= 12) { const a = (Math.PI * 2 * k) / n - Math.PI / 2; return { x: 50 + Math.cos(a) * 42, y: 50 + Math.sin(a) * 40 }; }
+  const side = n <= 22 ? 2 : 3; const top = Math.ceil((n - side * 2) / 2); const bot = n - side * 2 - top;
+  const sy = (i) => 50 + (i - (side - 1) / 2) * (side === 2 ? 27 : 21);
+  if (k < top) return { x: 6 + (88 * k) / (top - 1), y: 8 };
+  if (k < top + side) return { x: 94, y: sy(k - top) };
+  if (k < top + side + bot) return { x: 94 - (88 * (k - top - side)) / (bot - 1), y: 91 };
+  return { x: 6, y: sy(side - 1 - (k - top - side - bot)) };
 }
 export const after = (list, me) => { const i = list.indexOf(me); return i < 0 ? [...list] : [...list.slice(i + 1), ...list.slice(0, i)]; };
 const ox = (j) => (j ? `<i class="num-ox ${j.guess === j.pos ? 'ok' : 'ng'}">${j.guess === j.pos ? '○' : '×'}</i>` : '');
@@ -83,12 +93,12 @@ export function phoneHTML(g, o) {
   const mine = canPick ? o.myAct : null;
   const cands = canPick ? gArr(g.cands).filter((u) => u !== me) : [];
   const minors = new Set(gArr(g.minors));
-  const seats = after(ps, me);
+  const seats = after(ps, me); const flat = seats.length > 8; // 9人以上は円に並べると名前が重なって押せないので、名前の表にする
   const seatHTML = seats.map((u, k) => {
     const pos = seatPos(k, seats.length); const jd = g.judge?.[u];
     const rv = (g.phase === 'ended' || numCheck) && g.reveal?.[u] != null ? `<em class="wx-rv-tag">${esc(String(g.reveal[u]))}${minors.has(u) ? ' ★' : ''}${jd ? ` ${jd.guess === jd.pos ? '○' : '×'}` : ''}</em>` : '';
     const done = live && g.done?.[u] ? '<span class="wx-done">✓</span>' : '';
-    const st = `left:${pos.x}%;top:${pos.y}%`;
+    const st = flat ? '' : `left:${pos.x}%;top:${pos.y}%`;
     if (canPick && cands.includes(u)) return `<button class="bb-seat wx-seat pick ${mine === u ? 'on' : ''}" style="${st}" data-act="wn-vote" data-pid="${u}" aria-pressed="${mine === u}"><span class="bb-av">${mine === u ? '✓' : esc(initial(name(u)))}</span><span class="bb-nm">${esc(name(u))}</span>${rv}</button>`;
     return `<div class="bb-seat wx-seat ${g.result?.voted === u && g.phase === 'ended' ? 'voted' : ''}" style="${st}"><span class="bb-av">${esc(initial(name(u)))}${done}</span><span class="bb-nm">${esc(name(u))}</span>${rv}</div>`;
   }).join('');
@@ -119,7 +129,7 @@ export function phoneHTML(g, o) {
   }
   if (numCheck && g.judge?.[me]) { const j = g.judge[me]; const ok = j.guess === j.pos;
     ops += `<div class="num-judge ${ok ? 'ok' : 'ng'}"><b>${ok ? '○ 正解' : '× 不正解'}</b><small>あなたは ${j.pos}番目（回答 ${j.guess ? `${j.guess}番目` : 'なし'}）</small></div>`; }
-  if (canPick) ops += `<div class="wx-label2 ${mine ? '' : 'need'}">VOTE ▸ 少数派だと思う人</div><p class="wx-note ${mine ? '' : 'need'}">${mine ? `✓ ${esc(name(mine))} ・ 締切まで変更可` : '▲ 薄紫の人をタップ'}</p>`;
+  if (canPick) ops += `<div class="wx-label2 ${mine ? '' : 'need'}">VOTE ▸ 少数派だと思う人</div><p class="wx-note ${mine ? '' : 'need'}">${mine ? `✓ ${esc(name(mine))} ・ 締切まで変更可` : flat ? '▲ 上の表から名前をタップ' : '▲ 薄紫の人をタップ'}</p>`;
   if (!player) ops += '<p class="wx-note">観戦中（あなたは遊ぶ人に入っていません）</p>';
   // 終わったら GAME SET
   let set = '';
@@ -131,7 +141,7 @@ export function phoneHTML(g, o) {
     <div class="wx-top"><b>${G_LABEL[g.kind]}</b><small>${G_EN[g.kind]}</small><span class="wx-ph">${esc(gPhaseText(g))} ${timeHTML(g, now)}</span></div>
     <p class="wx-prompt">${esc(gPrompt(g, name))}</p>
     ${set}
-    <div class="bb-round wx-round ${seats.length > 7 ? 'crowd' : ''} ${canPick && !mine ? 'need' : ''}"><div class="bb-oval"></div>${seatHTML}${hubHTML(g, shown, numCheck)}</div>
+    ${flat ? `<div class="wx-flat ${canPick && !mine ? 'need' : ''}">${hubHTML(g, shown, numCheck)}${g.kind === 'num' && g.phase === 'rank' ? '' : `<div class="wx-names">${seatHTML}</div>`}</div>` : `<div class="bb-round wx-round ${seats.length > 7 ? 'crowd' : ''} ${canPick && !mine ? 'need' : ''}"><div class="bb-oval"></div>${seatHTML}${hubHTML(g, shown, numCheck)}</div>`}
     <div class="bb-me wx-me">${card}${ops}</div></div>`;
 }
 
@@ -142,7 +152,7 @@ export function screenHTML(g, name, now) {
   const doneN = live && g.actKey ? ps.filter((u) => g.done?.[u]).length : null;
   const actN = live && g.actKey ? ps.filter((u) => g.actors?.[u]).length : null;
   const seats = ps.map((u, k) => {
-    const a = (Math.PI * 2 * k) / ps.length - Math.PI / 2; const x = 50 + Math.cos(a) * 42; const y = 50 + Math.sin(a) * 40; const jd = g.judge?.[u];
+    const { x, y } = ringPos(k, ps.length); const jd = g.judge?.[u];
     const rv = (g.phase === 'ended' || numCheck) && g.reveal?.[u] != null ? `<em>${esc(String(g.reveal[u]))}${minors.has(u) ? ' ★' : ''}${jd ? ` ${jd.guess === jd.pos ? '○' : '×'}` : ''}</em>` : '';
     return `<div class="sx-seat ${g.done?.[u] && live ? 'done' : ''} ${minors.has(u) && g.phase === 'ended' ? 'minor' : ''} ${g.result?.voted === u && g.phase === 'ended' ? 'voted' : ''}" style="left:${x}%;top:${y}%"><span class="sx-av">${esc(initial(name(u)))}</span><b>${esc(name(u))}</b>${rv}</div>`;
   }).join('');
@@ -152,7 +162,7 @@ export function screenHTML(g, name, now) {
   else hub = `<p>${esc(gPhaseText(g))}</p>`;
   const side = g.phase === 'ended' || numCheck ? `<div class="sx-side">${g.phase === 'ended' ? `<div class="sx-set"><small>GAME SET</small><p>${esc(g.result?.text || '')}</p></div>` : ''}${revealHTML(g, name)}${histHTML(g, name)}</div>`
     : g.kind === 'num' && g.phase === 'rank' ? `<div class="sx-side">${boardHTML(g, g.board || {}, name)}</div>` : '';
-  return `<div class="sx ${side ? 'has-side' : ''}"><div class="sx-head"><span class="s-sub">${G_LABEL[g.kind]}　${esc(gPhaseText(g))}</span>${timeHTML(g, now)}</div>
+  return `<div class="sx ${side ? 'has-side' : ''} ${ps.length > 12 ? (side ? 'full' : 'ring') : ''}"><div class="sx-head"><span class="s-sub">${G_LABEL[g.kind]}　${esc(gPhaseText(g))}</span>${timeHTML(g, now)}</div>
     <p class="sx-prompt">${esc(gPrompt(g, name))}${doneN != null ? `　<b>${doneN}</b> / ${actN}人` : ''}</p>
-    <div class="sx-body"><div class="sx-table"><div class="sx-oval"></div>${seats}<div class="sx-hub">${hub}</div></div>${side}</div></div>`;
+    <div class="sx-body">${side && ps.length > 12 ? '' : `<div class="sx-table"><div class="sx-oval"></div>${seats}<div class="sx-hub">${hub}</div></div>`}${side}</div></div>`;
 }

@@ -4,9 +4,9 @@
 //   wwAct|nmAct/{key}/{pid}        : { k: 回（actKey）, v: 投票先・お題の答え・順位, at }。本人と司会だけが読める。締め切りまで入れ直せる
 //   wnUndo/{kind}                  : 1つ前の場面に戻すための記録（司会だけ。秘密も入るので game には置かない）
 //   wnWords/word/{id}: { a, b }    : 司会が足した言葉の組（司会だけ）
-import { esc } from './common.js?v=mxzqz74i';
-import { WORD_PAIRS, WORD_MIN, NUM_MIN, gArr, wList, gTop, wwStart, nmStart, numPicks, gForwardFn, gAutoFn, gForceEnd, wwGuessEnd, wwWinLose, numRankOn, numRounds, gPhaseText, gPrompt, G_LABEL, G_DESC, wordTopicPick, gPick, NUM_THEMES } from './wn.js?v=mxzqz74i';
-import { timeHTML, revealHTML, histHTML, boardHTML, startWnTicker } from './wnview.js?v=mxzqz74i';
+import { esc } from './common.js?v=my1ok2f0';
+import { WORD_PAIRS, WORD_MIN, NUM_MIN, gArr, wList, gTop, wwStart, nmStart, numPicks, gForwardFn, gAutoFn, gForceEnd, wwGuessEnd, wwWinLose, numRankOn, numRounds, gPhaseText, gPrompt, G_LABEL, G_DESC, wordTopicPick, gPick, NUM_THEMES } from './wn.js?v=my1ok2f0';
+import { timeHTML, revealHTML, histHTML, boardHTML, startWnTicker } from './wnview.js?v=my1ok2f0';
 
 const P = { word: { g: 'ww', sec: 'wwSec', act: 'wwAct' }, num: { g: 'nm', sec: 'nmSec', act: 'nmAct' } };
 const UNDO_MAX = 5;
@@ -246,7 +246,7 @@ export function initWN(c) {
       return `<span class="wn-pg ${t ? 'done' : ''}">${esc(name(u))}${t && (showAns || g.phase === 'rank') ? `<small>${to}</small>` : ''}</span>`; });
     const dn = acts.filter((u) => (picks ? picks[u] : x.act(u))); const yet = acts.filter((u) => !dn.includes(u));
     return `<div class="wn-grp"><div class="wn-gh">${label}　<b>${dn.length}</b> / ${acts.length}人</div><div class="wn-pgs">${rows.join('')}</div>
-      <p class="muted small">完了：${dn.map((u) => esc(name(u))).join('・') || 'なし'} ／ まだ：${yet.map((u) => esc(name(u))).join('・') || 'なし'}</p></div>`;
+      ${yet.length && yet.length <= 5 ? `<p class="muted small">まだの人：${yet.map((u) => esc(name(u))).join('・')}</p>` : ''}</div>`;
   }
   function secretsHTML(k, g) {
     if (!showAns || g.phase === 'ended') return '';
@@ -278,7 +278,7 @@ export function initWN(c) {
     const settled = g.settled ? `<p class="muted">点：${Object.entries(g.settled).map(([p, v]) => `${esc(name(p))} ${v > 0 ? '+' : ''}${v}`).join('・')}</p>` : '';
     const log = `<details class="qjump wn-log" data-keep="wnlog"><summary>進行のログ（${gArr(g.log).length}）</summary><ol>${gArr(g.log).map((l) => `<li>${esc(l.text)}${l.detail ? `<pre>${esc(l.detail)}</pre>` : ''}</li>`).join('')}</ol></details>`;
     return `<div class="card wn-panel"><div class="qhead"><span class="qno">${G_LABEL[k]}</span><span class="phase">${esc(gPhaseText(g))}</span>${timeHTML(g, db.now())}</div>
-      <p class="qtext">${esc(gPrompt(g, name))}</p>${c.driverNote()}
+      <p class="qtext">${esc(gPrompt(g, name))}</p>${c.destBar(k)}${c.driverNote()}
       ${g.opts?.auto && live(g) ? '<p class="hint">自動の司会がオン：全員がそろうか時間切れで次へ進みます（この端末を開いたままにしてね）。</p>' : ''}
       <div class="row wrap gap">${next}<button class="btn sm ${showAns ? 'on' : ''}" data-act="wn-ans">${showAns ? '答えを隠す' : '答えを見る'}</button></div>
       ${topic}${progressHTML(k, g)}${nb}${secretsHTML(k, g)}${revealHTML(g, name)}${histHTML(g, name)}${settled}${ctl}${log}

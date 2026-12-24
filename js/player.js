@@ -1,20 +1,20 @@
 // 参加者画面（スマホ）。answers / buzz に書くだけで、判定は司会画面が行う。
-import { initDB } from './db.js?v=mxzqz74i';
-import { $, esc, arr, loginKey, normPass, bingoCard, bingoStatus, bingoLetter, keepAwake } from './common.js?v=mxzqz74i';
-import { SHAPES, TYPE_SHORT, connBanner, toast, minhayaShown, startTicker, view, ranking, rosterList, visibleDrawn, choiceHTML, dispName, stateKey, phoneMode, drawTimer, drawEnd, teamScores, teamName, TEAM_COLORS, shrinkImage, qimgLoader , infoHTML, barAttrs, secAttrs, qTimerSource, fuwa, gReady, relaySeq, secUnit, limText , onlyOf , relayNow } from './ui.js?v=mxzqz74i';
+import { initDB } from './db.js?v=my1ok2f0';
+import { $, esc, arr, loginKey, normPass, bingoCard, bingoStatus, bingoLetter, keepAwake } from './common.js?v=my1ok2f0';
+import { SHAPES, TYPE_SHORT, connBanner, toast, minhayaShown, startTicker, view, ranking, rosterList, visibleDrawn, choiceHTML, dispName, stateKey, phoneMode, drawTimer, drawEnd, teamScores, teamName, TEAM_COLORS, shrinkImage, qimgLoader , infoHTML, barAttrs, secAttrs, qTimerSource, fuwa, gReady, relaySeq, secUnit, limText , onlyOf , relayNow } from './ui.js?v=my1ok2f0';
 qTimerSource(() => S.game?.q);
-import { cardHTML, SUITS, rankLabel } from './baba.js?v=mxzqz74i';
-import { check, canPlay, TITLES } from './dfg.js?v=mxzqz74i';
-import { GlassKit } from './glass.js?v=mxzqz74i';
-import { phoneHTML, startWnTicker } from './wnview.js?v=mxzqz74i';
+import { cardHTML, SUITS, rankLabel } from './baba.js?v=my1ok2f0';
+import { check, canPlay, TITLES } from './dfg.js?v=my1ok2f0';
+import { GlassKit } from './glass.js?v=my1ok2f0';
+import { phoneHTML, startWnTicker } from './wnview.js?v=my1ok2f0';
 
 const S = { roster: undefined, claims: undefined, game: undefined, settings: undefined, scores: undefined, bingo: undefined };
 const main = $('#main');
 // 画面の切り替えはガラスの動き。クイズの答える場面は中身が遅れると不利なので使わない（ふわっとだけ）
 const glass = window.top !== window ? null : GlassKit({
-  root: '#main', title: '#gl0', pane: '.card, .bb-round, .bb-me, .wx-set, .wx-card',
+  root: '#main', title: '#gl0', pane: '.card, .bb-round, .wx-flat, .bb-me, .wx-set, .wx-card',
   light: '.bb-round, .bb-me', box: { '.bb-round': '.bb-oval' }, // カードゲームのテーブルと手元
-  text: '#main > :not(.card):not(.bb):not(:has(.card, .bb)), .bb > :not(.bb-round):not(.bb-me)', tap: '.btn, #me',
+  text: '#main > :not(.card):not(.bb):not(:has(.card, .bb)), .bb > :not(.bb-round):not(.wx-flat):not(.bb-me)', tap: '.btn, #me',
 });
 const TIMED = ['open', 'bz', 'mh', 'rl', 'hn', 'pt'];
 const QKINDS = [...TIMED, 'ready', 'watch', 'done', 'closed', 'rv', 'unk'];
