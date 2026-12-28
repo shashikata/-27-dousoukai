@@ -1,5 +1,5 @@
 // 3画面で共通の表示まわり
-import { esc, arr } from './common.js?v=my1ok2f0';
+import { esc, arr } from './common.js?v=my7ev5pa';
 
 // その人のスマホに出す画面。司会が「始める」で配信した画面（game/assign/{pid}）。phoneFollow なら司会のモードに合わせる
 export function phoneMode(game, pid) {
@@ -86,11 +86,21 @@ export function fillHTML(q, name, { img = null, answers = null, open = false } =
   const N = q.slotN || arr(answers).length || 0; const steps = arr(q.steps); const by = {}; for (const x of steps) if (x.i != null) by[x.i] = x;
   const o = arr(q.order); const now = open ? relayNow(q) : null; const miss = q.miss || {};
   const cols = img ? (N <= 6 ? 1 : N <= 14 ? 2 : 3) : (N <= 5 ? Math.max(1, N) : N <= 12 ? Math.ceil(N / 2) : Math.ceil(N / 3));
-  const slot = (i) => `<div class="fs ${by[i] ? 'hit' : answers ? 'left' : ''}"><span class="n">${i + 1}</span><b>${by[i] ? esc(by[i].a) : answers ? esc(answers[i] ?? '') : ''}</b>${by[i] ? `<small>${esc(name(by[i].pid))}</small>` : ''}</div>`;
+  // 答えの長さに合わせて字を小さくする（列が多いと名前が1文字しか出なくなるため）。em＝全角何文字ぶんか、vw＝1つの枠で字に使える幅
+  const em = (s) => [...String(s ?? '')].reduce((w, c) => w + (/[ -~｡-ﾟ]/.test(c) ? 0.56 : 1), 0) || 1; const vw = ((img ? 41 : 90) - 1.2 * (cols - 1)) / cols - 4.4;
+  const fit = (s) => `style="--fit:${Math.max(1, vw / em(s)).toFixed(2)}vw"`;
+  const slot = (i) => `<div class="fs ${by[i] ? 'hit' : answers ? 'left' : ''}"><span class="n">${i + 1}</span><b ${fit(by[i] ? by[i].a : answers?.[i])}>${by[i] ? esc(by[i].a) : answers ? esc(answers[i] ?? '') : ''}</b></div>`; // だれが答えたかは出さない（下の人の欄に○の数が出る）
   const person = (p) => { const h = steps.filter((x) => x.pid === p).length; const m = miss[p] || 0;
     return `<div class="fp ${p === now ? 'now' : ''}"><b>${esc(name(p))}</b><span class="fo">${h ? `<i>○</i>${h}` : ''}${m ? `<i class="x">×</i>${m}` : ''}${!h && !m ? '&nbsp;' : ''}</span>${p === now ? '<small>回答中</small>' : '<small>&nbsp;</small>'}</div>`; };
   return `<div class="s-fill ${img ? 'has-img' : ''}">${img ? `<img class="f-img" src="${img}" alt="">` : ''}<div class="f-slots" style="--c:${cols};--r:${Math.ceil(N / cols)}">${Array.from({ length: N }, (_, i) => slot(i)).join('')}</div></div>
     <div class="f-people" style="--n:${o.length || 1}">${o.map(person).join('')}</div>`;
+}
+// リレーの選択肢（game/q/bank。出題のときに順番をバラバラにして入る）。もう出た答えは線を引いて薄くする
+export const bankText = (a) => String(a ?? '').replace(/^\s*(?:[①-⑳]|\d{1,2}[.．)）])\s*/, '');
+export function bankHTML(q, cls = '') {
+  const L = arr(q.bank); if (!L.length || q.fill) return '';
+  const used = new Set(arr(q.steps).map((x) => bankText(x.a)));
+  return `<div class="bank ${cls}" style="--r:${Math.ceil(L.length / 2)}">${L.map((a) => `<span class="${used.has(a) ? 'used' : ''}">${esc(a)}</span>`).join('')}</div>`;
 }
 // 大画面用のマス目。人数ぶんの列に分ける。往復は上の段が行き、下の段が帰り（同じ人が縦に並ぶ）。slots＝選ばれる前の空きも出す
 export function relayHTML(q, name, { t = 0, steps = [], now = false, cls = '', slots = 0 } = {}) {

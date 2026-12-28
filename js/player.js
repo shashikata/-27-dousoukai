@@ -1,12 +1,12 @@
 // 参加者画面（スマホ）。answers / buzz に書くだけで、判定は司会画面が行う。
-import { initDB } from './db.js?v=my1ok2f0';
-import { $, esc, arr, loginKey, normPass, bingoCard, bingoStatus, bingoLetter, keepAwake } from './common.js?v=my1ok2f0';
-import { SHAPES, TYPE_SHORT, connBanner, toast, minhayaShown, startTicker, view, ranking, rosterList, visibleDrawn, choiceHTML, dispName, stateKey, phoneMode, drawTimer, drawEnd, teamScores, teamName, TEAM_COLORS, shrinkImage, qimgLoader , infoHTML, barAttrs, secAttrs, qTimerSource, fuwa, gReady, relaySeq, secUnit, limText , onlyOf , relayNow } from './ui.js?v=my1ok2f0';
+import { initDB } from './db.js?v=my7ev5pa';
+import { $, esc, arr, loginKey, normPass, bingoCard, bingoStatus, bingoLetter, keepAwake } from './common.js?v=my7ev5pa';
+import { SHAPES, TYPE_SHORT, connBanner, toast, minhayaShown, startTicker, view, ranking, rosterList, visibleDrawn, choiceHTML, dispName, stateKey, phoneMode, drawTimer, drawEnd, teamScores, teamName, TEAM_COLORS, shrinkImage, qimgLoader , infoHTML, barAttrs, secAttrs, qTimerSource, fuwa, gReady, relaySeq, secUnit, limText , onlyOf , relayNow, bankHTML } from './ui.js?v=my7ev5pa';
 qTimerSource(() => S.game?.q);
-import { cardHTML, SUITS, rankLabel } from './baba.js?v=my1ok2f0';
-import { check, canPlay, TITLES } from './dfg.js?v=my1ok2f0';
-import { GlassKit } from './glass.js?v=my1ok2f0';
-import { phoneHTML, startWnTicker } from './wnview.js?v=my1ok2f0';
+import { cardHTML, SUITS, rankLabel } from './baba.js?v=my7ev5pa';
+import { check, canPlay, TITLES } from './dfg.js?v=my7ev5pa';
+import { GlassKit } from './glass.js?v=my7ev5pa';
+import { phoneHTML, startWnTicker } from './wnview.js?v=my7ev5pa';
 
 const S = { roster: undefined, claims: undefined, game: undefined, settings: undefined, scores: undefined, bingo: undefined };
 const main = $('#main');
@@ -482,7 +482,7 @@ function renderQuiz(pid, q) {
       else if (i === t + 1) body = `<p class="big">次はあなた</p><p class="muted">${esc(nameOf(order[t]))} さんが回答中</p>`;
       else if (i < 0 && past >= 0) body = `<p class="big okc">正解</p><p class="muted">${esc(nameOf(order[t]))} さんが回答中</p>`;
       else body = `<p class="big">${esc(nameOf(order[t]))} さんが回答中</p>${i > t ? `<p class="muted">あなたは${past < t ? 'もう1回、' : ''} ${i + 1}番目</p>` : ''}`;
-      return show(`rl:${q.key}:${t}:${showQ()}`, () => `${head}${qtext()}${timer}<div class="card center">${body}<p class="muted">${t} / ${order.length}${q.back ? '回' : '人'} 正解</p></div>`);
+      return show(`rl:${q.key}:${t}:${showQ()}`, () => `${head}${qtext()}${timer}<div class="card center">${body}<p class="muted">${t} / ${order.length}${q.back ? '回' : '人'} 正解</p></div>${showQ() ? bankHTML(q) : ''}`);
     }
     case 'hint': {
       const hgs = arr(q.hg); const k = hgs.findIndex((x) => arr(x.m).includes(pid)); const grp = hgs[k];

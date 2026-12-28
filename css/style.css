@@ -1602,12 +1602,11 @@ body.screen .s-fillhead .s-qhead { margin: 0; } body.screen .s-fillhead .s-qtext
 .s-fill { display: grid; grid-template-columns: 1fr; gap: 1.4vw; height: 50vh; min-height: 0; }
 .s-fill.has-img { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); }
 .s-fill .f-img { width: 100%; height: 100%; min-height: 0; object-fit: contain; border-radius: 1.2vw; background: #000; }
-.f-slots { display: grid; grid-template-columns: repeat(var(--c), minmax(0, 1fr)); grid-template-rows: repeat(var(--r), minmax(0, 1fr)); grid-auto-flow: column; gap: .8vh .8vw; min-height: 0; }
+.f-slots { display: grid; grid-template-columns: repeat(var(--c), minmax(0, 1fr)); grid-template-rows: repeat(var(--r), minmax(0, 1fr)); grid-auto-flow: column; gap: 1.3vh 1.2vw; min-height: 0; }
 .s-fill:not(.has-img) .f-slots { grid-auto-flow: row; }
-.fs { display: flex; align-items: center; gap: .8vw; padding: 0 1vw; border-radius: 1vw; background: var(--material); box-shadow: inset 0 0 0 1px var(--sep); min-width: 0; min-height: 0; }
-.fs .n { flex: none; width: 2.6vw; height: 2.6vw; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: var(--fill-2); font-size: 1.5vw; font-weight: 600; font-variant-numeric: tabular-nums; }
-.fs b { flex: 1; min-width: 0; font-size: min(2.4vw, 4.2vh); font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.fs small { flex: none; font-size: 1.2vw; color: var(--text-2); max-width: 9vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fs { display: grid; grid-template-columns: auto minmax(0, 1fr); align-content: center; align-items: center; column-gap: .6vw; padding: 0 .6vw; border-radius: 1vw; background: var(--material); box-shadow: inset 0 0 0 1px var(--sep); min-width: 0; min-height: 0; }
+.fs .n { width: 2vw; height: 2vw; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: var(--fill-2); font-size: 1.1vw; font-weight: 600; font-variant-numeric: tabular-nums; }
+.fs b { min-width: 0; font-size: min(1.75vw, 3.2vh, var(--fit, 9vw)); line-height: 1.2; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .fs.hit { background: rgba(48, 209, 88, .22); box-shadow: inset 0 0 0 2px var(--ok); animation: okpop .5s ease-out; } .fs.hit .n { background: var(--ok); color: #fff; }
 .fs.left { box-shadow: inset 0 0 0 2px var(--ng); } .fs.left b { color: var(--ng); }
 .f-people { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); gap: 1vw; margin-top: 1.6vh; }
@@ -1616,7 +1615,13 @@ body.screen .s-fillhead .s-qhead { margin: 0; } body.screen .s-fillhead .s-qtext
 .fp .fo { font-size: 2vw; font-weight: 600; font-variant-numeric: tabular-nums; } .fp .fo i { font-style: normal; color: var(--ok); margin: 0 .2vw 0 .6vw; } .fp .fo i.x { color: var(--ng); }
 .fp small { font-size: 1.3vw; color: var(--text-2); }
 .fp.now { background: var(--accent); color: var(--on-accent); transform: scale(1.05); } .fp.now small { color: var(--on-accent); font-weight: 600; } .fp.now .fo i { color: inherit; }
-.s-fill:not(.has-img) { height: 42vh; } .s-fill:not(.has-img) .fs { justify-content: center; } .s-fill:not(.has-img) .fs b { flex: 0 1 auto; font-size: min(3.4vw, 6vh); }
+.s-fill:not(.has-img) { height: 42vh; } .s-fill:not(.has-img) .fs { justify-content: center; grid-template-columns: auto minmax(0, auto); } .s-fill:not(.has-img) .fs b { font-size: min(2.6vw, 4.8vh, var(--fit, 9vw)); }
+/* ---- リレーの選択肢 ---- */
+.bank { display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: repeat(var(--r), auto); grid-auto-flow: column; gap: 8px; margin: 12px 0; }
+.bank span { padding: 9px 12px; border-radius: 10px; background: var(--material); box-shadow: inset 0 0 0 1px var(--sep); text-align: center; overflow-wrap: anywhere; }
+.bank .used { opacity: .35; text-decoration: line-through; }
+body.screen .bank { gap: 1.4vh 1.2vw; margin: 1vh 0 3vh; }
+body.screen .bank span { padding: 1.3vh 1vw; border-radius: 1.1vw; font-size: 2.5vw; line-height: 1.25; }
 /* 手札の端の傾いたカードで、細いスマホの画面が横に動かないように */
 body:not(.host):not(.screen) #main { overflow-x: clip; }
 /* ---- 運営メモの写真に手書き ---- */

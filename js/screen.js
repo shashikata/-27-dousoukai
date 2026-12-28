@@ -1,12 +1,12 @@
 // 大画面（プロジェクター用）。読むだけで、何も書き込まない。
-import { initDB } from './db.js?v=my1ok2f0';
-import { $, esc, arr, bingoLetter, keepAwake, normalizeAnswer } from './common.js?v=my1ok2f0';
-import { gReady, relaySeq, relayHTML, limText, phoneMode, SCR_LAYOUTS, scrLayout, SCR_AREAS, SHAPES, TYPE_SHORT, connBanner, minhayaShown, startTicker, view, ranking, rosterList, visibleDrawn, pageURL, choiceHTML, dispName, stateKey, drawTimer, drawEnd, teamScores, TEAM_COLORS, qimgLoader, fuwa, barAttrs, secAttrs, qTimerSource , onlyOf , relayNow, fillHTML } from './ui.js?v=my1ok2f0';
+import { initDB } from './db.js?v=my7ev5pa';
+import { $, esc, arr, bingoLetter, keepAwake, normalizeAnswer } from './common.js?v=my7ev5pa';
+import { gReady, relaySeq, relayHTML, limText, phoneMode, SCR_LAYOUTS, scrLayout, SCR_AREAS, SHAPES, TYPE_SHORT, connBanner, minhayaShown, startTicker, view, ranking, rosterList, visibleDrawn, pageURL, choiceHTML, dispName, stateKey, drawTimer, drawEnd, teamScores, TEAM_COLORS, qimgLoader, fuwa, barAttrs, secAttrs, qTimerSource , onlyOf , relayNow, fillHTML, bankHTML } from './ui.js?v=my7ev5pa';
 qTimerSource(() => S.game?.q);
-import { TITLES } from './dfg.js?v=my1ok2f0';
-import { cardHTML } from './baba.js?v=my1ok2f0';
-import { GlassKit } from './glass.js?v=my1ok2f0';
-import { screenHTML, startWnTicker } from './wnview.js?v=my1ok2f0';
+import { TITLES } from './dfg.js?v=my7ev5pa';
+import { cardHTML } from './baba.js?v=my7ev5pa';
+import { GlassKit } from './glass.js?v=my7ev5pa';
+import { screenHTML, startWnTicker } from './wnview.js?v=my7ev5pa';
 
 const S = { roster: undefined, claims: undefined, game: undefined, settings: undefined, scores: undefined, bingo: undefined };
 const stage = $('#stage');
@@ -425,7 +425,7 @@ function renderQuiz(q) {
       const seq = relaySeq(q); const t = q.turn || 0; const steps = arr(q.steps);
       if (q.fill) { const im = q.img ? qimg(q.qid) : null;
         return show(`fl:${q.key}:${t}:${steps.length}:${steps.map((x) => x.i).join()}:${JSON.stringify(q.miss || {})}:${!!im}`, () => `<div class="s-fillhead">${head}<p class="s-qtext sm">${esc(q.text)}</p>${timer}<div class="s-answered"><b>${steps.length}</b> / ${q.slotN || 0}</div></div>${fillHTML(q, nameOf, { img: im, open: true })}`); }
-      return show(`rl:${q.key}:${t}`, () => `${head}<p class="s-qtext">${esc(q.text)}</p>
+      return show(`rl:${q.key}:${t}`, () => `${head}<p class="s-qtext">${esc(q.text)}</p>${bankHTML(q)}
         ${relayHTML(q, nameOf, { t, steps, now: true })}
         <div class="s-foot">${timer}<div class="s-answered"><b>${t}</b> / ${seq.length}${q.back ? '回' : '人'}</div></div>`);
     }

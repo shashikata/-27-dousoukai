@@ -1,13 +1,13 @@
 // 司会画面。判定・集計・得点計算はすべてここで行う。
-import { initDB } from './db.js?v=my1ok2f0';
-import { parse, check, has8, sortHand, TITLES } from './dfg.js?v=my1ok2f0';
-import { GlassKit } from './glass.js?v=my1ok2f0';
-import { SAMPLE_QS } from './samples.js?v=my1ok2f0';
-import { initMemo } from './memo.js?v=my1ok2f0';
-import { initWN } from './wnhost.js?v=my1ok2f0';
-import { cardHTML, deck, deckCount, shuffle, dropPairs, splitTables, seatOrder, nextActive, isJoker, rankOf } from './baba.js?v=my1ok2f0';
-import { $, esc, arr, QTYPES, loginKey, normPass, idOf, passOf, pad2, normalizeAnswer, isCorrectText, speedScore, bingoCard, bingoStatus, bingoLetter, keepAwake } from './common.js?v=my1ok2f0';
-import { gReady, relaySeq, secUnit, limText, SCR_LAYOUTS, scrLayout, SCR_AREAS, SHAPES, TYPE_SHORT, connBanner, toast, minhayaShown, startTicker, pageURL, withParams, rosterList, ranking, choiceHTML, dispName as pubDispName, stateKey, phoneMode, SCREEN_NAMES, drawTimer, drawEnd, teamScores, teamName, TEAM_COLORS, shrinkImage, qimgLoader , infoHTML, barAttrs, secAttrs, qTimerSource , ONLY_TYPES, onlyOf , relayNow } from './ui.js?v=my1ok2f0';
+import { initDB } from './db.js?v=my7ev5pa';
+import { parse, check, has8, sortHand, TITLES } from './dfg.js?v=my7ev5pa';
+import { GlassKit } from './glass.js?v=my7ev5pa';
+import { SAMPLE_QS } from './samples.js?v=my7ev5pa';
+import { initMemo } from './memo.js?v=my7ev5pa';
+import { initWN } from './wnhost.js?v=my7ev5pa';
+import { cardHTML, deck, deckCount, shuffle, dropPairs, splitTables, seatOrder, nextActive, isJoker, rankOf } from './baba.js?v=my7ev5pa';
+import { $, esc, arr, QTYPES, loginKey, normPass, idOf, passOf, pad2, normalizeAnswer, isCorrectText, speedScore, bingoCard, bingoStatus, bingoLetter, keepAwake } from './common.js?v=my7ev5pa';
+import { gReady, relaySeq, secUnit, limText, SCR_LAYOUTS, scrLayout, SCR_AREAS, SHAPES, TYPE_SHORT, connBanner, toast, minhayaShown, startTicker, pageURL, withParams, rosterList, ranking, choiceHTML, dispName as pubDispName, stateKey, phoneMode, SCREEN_NAMES, drawTimer, drawEnd, teamScores, teamName, TEAM_COLORS, shrinkImage, qimgLoader , infoHTML, barAttrs, secAttrs, qTimerSource , ONLY_TYPES, onlyOf , relayNow, bankText } from './ui.js?v=my7ev5pa';
 qTimerSource(() => S.game?.q);
 
 const S = { admins: undefined, settings: null, roster: null, claims: null, qbank: null, game: null, scores: null, bingo: null, invites: null, secrets: null, results: null, answers: {}, buzz: {} };
@@ -1061,6 +1061,7 @@ const prepareQ = busyWrap(async (i, force) => {
   await db.update('', u);
 });
 
+const shuffled = (L) => { const a = [...L]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 const openQ = busyWrap(async () => {
   const g = G(); const q = curQ(); if (!g || g.phase !== 'ready') return;
   const now = db.now();
@@ -1071,7 +1072,7 @@ const openQ = busyWrap(async () => {
   if (g.type === 'relay') {
     if (!arr(g.order).length) { toast('答える人を選んでね'); return; }
     if (g.fill && !acceptOf(q).length) { toast('穴埋めは、問題の「正解」に答えを順番に入れてね（1個目が①）'); return; }
-    Object.assign(u, { 'q/deadline': now + (g.limit || 30) * 1000, 'q/turn': 0, 'q/steps': null, 'q/miss': null, 'q/flash': null, 'q/slotN': g.fill ? acceptOf(q).length : null });
+    Object.assign(u, { 'q/deadline': now + (g.limit || 30) * 1000, 'q/turn': 0, 'q/steps': null, 'q/miss': null, 'q/flash': null, 'q/slotN': g.fill ? acceptOf(q).length : null, 'q/bank': q.opts && !g.fill && acceptOf(q).length ? shuffled([...new Set(acceptOf(q).map(bankText))]) : null });
   }
   if (g.type === 'hint') {
     const gu = g.guessers || {}; if (!Object.keys(gu).length) { toast('当てる人を選んでね'); return; }
@@ -1454,7 +1455,7 @@ function openEditor(id) {
   f.accept.value = acceptOf(q).join('／'); f.memo.value = q.memo || '';
   edImg = undefined; drawEdImg(null); $('#qImgPick').hidden = true;
   if (id && q.img) db.get(`qimg/${id}`).then((d) => { if (editingId === id && edImg === undefined) drawEdImg(d); });
-  f.limit.value = q.limit ?? (q.type === 'relay' ? 30 : q.type === 'hint' ? 60 : 20); f.runners.value = q.runners ?? 5; f.back.checked = !!q.back; f.fill.checked = !!q.fill; f.points.value = q.points ?? 100; f.penalty.value = q.penalty ?? 0; f.cps.value = q.cps ?? 6;
+  f.limit.value = q.limit ?? (q.type === 'relay' ? 30 : q.type === 'hint' ? 60 : 20); f.runners.value = q.runners ?? 5; f.back.checked = !!q.back; f.fill.checked = !!q.fill; f.opts.checked = !!q.opts; f.points.value = q.points ?? 100; f.penalty.value = q.penalty ?? 0; f.cps.value = q.cps ?? 6;
   syncForm();
   $('#qDialog').showModal();
 }
@@ -1480,7 +1481,7 @@ $('#qForm').addEventListener('submit', async (ev) => {
     }
   }
   if (type === 'hint') { q.accept = splitAccept(f.accept.value).slice(0, 1); if (!q.accept.length) return toast('お題（正解）を入れてね'); }
-  if (type === 'relay') { q.accept = splitAccept(f.accept.value); q.runners = Math.max(1, +f.runners.value || 5); q.limit = +f.limit.value || 30; if (f.fill.checked) q.fill = true; else if (f.back.checked) q.back = true; }
+  if (type === 'relay') { q.accept = splitAccept(f.accept.value); q.runners = Math.max(1, +f.runners.value || 5); q.limit = +f.limit.value || 30; if (f.fill.checked) q.fill = true; else if (f.back.checked) q.back = true; if (f.opts.checked) q.opts = true; }
   if (['buzzer', 'free', 'minhaya'].includes(type)) {
     q.accept = splitAccept(f.accept.value);
     if (type === 'minhaya' && !q.accept.length) return toast('みんはやは正解を入れてね（自動判定に使う）');
@@ -1561,12 +1562,27 @@ function parseTSV(text) {
   });
   return { out, errs };
 }
+// photo（写真の dataURL）が付いた問題は、写真を qimg に分けて入れる。写真を先に書く（途中で切れても、写真の無い問題が一覧に残らないように）
+const okPhoto = (d) => typeof d === 'string' && d.startsWith('data:image/jpeg') && d.length < 1200000;
 async function importQs(list, replace) {
-  const u = {};
-  if (replace) for (const id of Object.keys(S.qbank || {})) u[id] = null;
-  let o = replace ? 0 : nextOrder() - 1;
-  for (const q of list) { const { id, ...rest } = q; u[db.key()] = { ...rest, order: ++o }; }
+  const u = {}; const old = replace ? Object.keys(S.qbank || {}) : [];
+  for (const id of old) u[id] = null;
+  let o = replace ? 0 : nextOrder() - 1; const pics = [];
+  for (const q of list) {
+    const { id, photo, img, ...rest } = q; const k = db.key(); const pic = okPhoto(photo);
+    if (pic) pics.push([k, photo]);
+    u[k] = { ...rest, ...(pic ? { img: true } : {}), order: ++o };
+  }
+  for (const [k, d] of pics) await db.set(`qimg/${k}`, d);
   await db.update('qbank', u);
+  for (const id of old) await db.remove(`qimg/${id}`);
+}
+// 問題のファイル（JSON）を読む。形が違う行があれば、何も書かずに止める
+async function readQFile(f) {
+  const list = JSON.parse(await f.text());
+  if (!Array.isArray(list) || !list.length) throw new Error('問題のファイルではありません');
+  list.forEach((q, i) => { if (!q || !QTYPES[q.type] || typeof q.text !== 'string' || !q.text) throw new Error(`${i + 1}問目の形式が違います`); });
+  return list;
 }
 
 // ---------- 名簿 ----------
@@ -1896,7 +1912,8 @@ document.addEventListener('click', async (e) => {
       await importQs(out, rep); $('#tsvIn').value = ''; toast(`${out.length}問を登録しました`); return;
     }
     case 'json-export': {
-      const blob = new Blob([JSON.stringify(sortedQ().map(({ id, ...q }) => q), null, 2)], { type: 'application/json' });
+      const list = []; for (const { id, ...q } of sortedQ()) { const photo = q.img ? await db.get(`qimg/${id}`).catch(() => null) : null; list.push(photo ? { ...q, photo } : q); }
+      const blob = new Blob([JSON.stringify(list, null, 2)], { type: 'application/json' });
       const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `questions-${new Date().toISOString().slice(0, 10)}.json`; a.click();
       return;
     }
@@ -1941,11 +1958,14 @@ document.addEventListener('click', async (e) => {
 $('#jsonFile').addEventListener('change', async (e) => {
   const f = e.target.files[0]; if (!f) return;
   try {
-    const list = JSON.parse(await f.text());
-    if (!Array.isArray(list)) throw new Error('形式が違います');
+    const list = await readQFile(f);
     if (!confirm(`今の問題を全部消して ${list.length}問を復元しますか？`)) return;
     await importQs(list, true); toast('復元しました');
   } catch (err) { alert('読み込めませんでした: ' + err.message); } finally { e.target.value = ''; }
+});
+$('#qAddFile').addEventListener('change', async (e) => {
+  const f = e.target.files[0]; if (!f) return;
+  try { const list = await readQFile(f); toast('追加しています…'); await importQs(list, false); toast(`${list.length}問を一覧の最後に追加しました`); } catch (err) { alert('追加できませんでした: ' + err.message); } finally { e.target.value = ''; }
 });
 $('#awardPanel').addEventListener('input', (e) => { if (e.target.id === 'awardPtsIn') awardPts = parseInt(e.target.value, 10) || 0; });
 

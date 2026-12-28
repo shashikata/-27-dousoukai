@@ -18,7 +18,7 @@ setTimeout(() => {
 </script>
 <!-- 開いたとき、動きの JS が読まれる前に中身を見せない（g-ready で外す。付け忘れても2.6秒で出る） -->
 <style>@media (prefers-reduced-motion:no-preference){@supports (clip-path:circle(1px at 0 0)){html:not(.g-ready) :is(#main,#tabBody){animation:g-pre 2.6s step-end both}}}@keyframes g-pre{from{opacity:0}to{opacity:1}}</style>
-<link rel="stylesheet" href="css/style.css?v=my1ok2f0">
+<link rel="stylesheet" href="css/style.css?v=my7ev5pa">
 </head>
 <body class="host">
 <header class="topbar">
@@ -86,7 +86,7 @@ setTimeout(() => {
 <section id="tab-qbank" class="tab" hidden>
   <div class="qb-grid">
   <div class="card">
-    <div class="row between wrap qb-head"><h2>問題一覧</h2><div class="row gap"><button class="btn" data-act="q-samples">例題を追加</button><button class="btn primary" data-act="q-new">＋ 問題を追加</button></div></div>
+    <div class="row between wrap qb-head"><h2>問題一覧</h2><div class="row gap"><label class="btn">ファイルから追加<input type="file" id="qAddFile" accept=".json,application/json" hidden></label><button class="btn" data-act="q-samples">例題を追加</button><button class="btn primary" data-act="q-new">＋ 問題を追加</button></div></div>
     <div id="qList"></div>
   </div>
   <div class="card ql-card">
@@ -109,7 +109,7 @@ setTimeout(() => {
       <button class="btn" data-act="json-export">JSONをダウンロード</button>
       <label class="btn">JSONファイルから復元<input type="file" id="jsonFile" accept=".json,application/json" hidden></label>
     </div>
-    <p class="hint">復元すると今の問題は全部置き換わる。</p>
+    <p class="hint">写真も一緒に入る。復元すると今の問題は全部置き換わる（今の問題に足すだけなら、上の「ファイルから追加」）。</p>
   </details>
 </section>
 
@@ -219,6 +219,7 @@ setTimeout(() => {
       <label class="field small" data-for="minhaya">表示速度(文字/秒)<input name="cps" type="number" min="1" max="30"></label>
       <label class="field small" data-for="relay">答える人数<input name="runners" type="number" min="1" max="30"></label>
       <label class="field small chkf" data-for="relay">往復（1→5→5→1）<input name="back" type="checkbox"></label>
+      <label class="field small chkf" data-for="relay">選択肢を出す（正解欄の答えをバラバラの順で並べる。1周・往復のとき）<input name="opts" type="checkbox"></label>
       <label class="field small chkf" data-for="relay">穴埋め（答えが全部出るまで順番に。×で次の人）<input name="fill" type="checkbox"></label>
     </div>
     <p class="hint" id="qTypeHint"></p>
@@ -229,7 +230,7 @@ setTimeout(() => {
   </form>
 </dialog>
 
-<script type="module" src="js/host.js?v=my1ok2f0"></script>
+<script type="module" src="js/host.js?v=my7ev5pa"></script>
 <div id="scrModal" class="scr-modal" hidden><div class="scr-bar"><b id="scrTitle">大画面</b><button class="btn sm" type="button" id="scrFs">全画面</button><button class="btn sm" type="button" id="scrClose">閉じる</button></div><div class="scr-fit"><iframe id="scrFrame" title="大画面"></iframe></div></div>
 </body>
 </html>
