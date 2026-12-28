@@ -1,12 +1,12 @@
 // 大画面（プロジェクター用）。読むだけで、何も書き込まない。
-import { initDB } from './db.js?v=my7f15ad';
-import { $, esc, arr, bingoLetter, keepAwake, normalizeAnswer } from './common.js?v=my7f15ad';
-import { gReady, relaySeq, relayHTML, limText, phoneMode, SCR_LAYOUTS, scrLayout, SCR_AREAS, SHAPES, TYPE_SHORT, connBanner, minhayaShown, startTicker, view, ranking, rosterList, visibleDrawn, pageURL, choiceHTML, dispName, stateKey, drawTimer, drawEnd, teamScores, TEAM_COLORS, qimgLoader, fuwa, barAttrs, secAttrs, qTimerSource , onlyOf , relayNow, fillHTML, bankHTML } from './ui.js?v=my7f15ad';
+import { initDB } from './db.js?v=my7fj6ok';
+import { $, esc, arr, bingoLetter, keepAwake, normalizeAnswer } from './common.js?v=my7fj6ok';
+import { gReady, relaySeq, relayHTML, limText, phoneMode, SCR_LAYOUTS, scrLayout, SCR_AREAS, SHAPES, TYPE_SHORT, connBanner, minhayaShown, startTicker, view, ranking, rosterList, visibleDrawn, pageURL, choiceHTML, dispName, stateKey, drawTimer, drawEnd, teamScores, TEAM_COLORS, qimgLoader, fuwa, barAttrs, secAttrs, qTimerSource , onlyOf , relayNow, fillHTML, bankHTML, numsHTML, isNums } from './ui.js?v=my7fj6ok';
 qTimerSource(() => S.game?.q);
-import { TITLES } from './dfg.js?v=my7f15ad';
-import { cardHTML } from './baba.js?v=my7f15ad';
-import { GlassKit } from './glass.js?v=my7f15ad';
-import { screenHTML, startWnTicker } from './wnview.js?v=my7f15ad';
+import { TITLES } from './dfg.js?v=my7fj6ok';
+import { cardHTML } from './baba.js?v=my7fj6ok';
+import { GlassKit } from './glass.js?v=my7fj6ok';
+import { screenHTML, startWnTicker } from './wnview.js?v=my7fj6ok';
 
 const S = { roster: undefined, claims: undefined, game: undefined, settings: undefined, scores: undefined, bingo: undefined };
 const stage = $('#stage');
@@ -386,7 +386,7 @@ function renderLobby() {
 function renderQuiz(q) {
   const head = `<div class="s-qhead"><span class="s-qno">${q.set ? `<small>${esc(q.set)}　</small>` : ''}第${q.index + 1}問<small> / ${q.total}</small></span><span class="tag t-${q.type}">${TYPE_SHORT[q.type]}</span></div>`;
   if (q.phase === 'ready') {
-    const lineup = q.type === 'relay' ? `${relayHTML(q, nameOf, { cls: 'ready', slots: q.runners || 0 })}<p class="s-sub">${q.fill ? `答えは${q.slotN || 0}個　全部出るまで順番に　` : q.back ? `往復で${Math.max(arr(q.order).length, q.runners || 0) * 2}回答　` : ''}制限時間 ${limText(q.limit)}</p>` : '';
+    const lineup = q.type === 'relay' ? `${relayHTML(q, nameOf, { cls: 'ready', slots: q.runners || 0 })}<p class="s-sub">${q.fill ? `答えは${q.slotN || 0}個　全部出るまで順番に　` : q.back ? `往復で${Math.min(Math.max(arr(q.order).length, q.runners || 0) * 2, isNums(q) ? q.nums : 999)}回答　` : ''}${isNums(q) ? '番号は自分で選ぶ　' : ''}制限時間 ${limText(q.limit)}</p>` : '';
     const oq = onlyOf(q); const who = oq ? Object.keys(oq).filter((p) => S.roster?.[p]) : [];
     return show(`ready:${q.key}:${arr(q.order).join()}:${!!q.back}:${!!q.fill}:${q.slotN}:${q.limit}:${q.runners}:${who.join()}`, () => `<div class="s-center pop">${q.set ? `<p class="s-sub">${esc(q.set)}</p>` : ''}<p class="s-qbig">第${q.index + 1}問</p><p class="s-sub"><span class="tag t-${q.type}">${TYPE_SHORT[q.type]}</span></p>${lineup}${who.length ? `<p class="s-sub s-only">答える人　<b>${who.length <= 8 ? who.map((p) => esc(nameOf(p))).join('・') : `${who.length}人`}</b></p>` : ''}</div>`);
   }
@@ -425,7 +425,7 @@ function renderQuiz(q) {
       const seq = relaySeq(q); const t = q.turn || 0; const steps = arr(q.steps);
       if (q.fill) { const im = q.img ? qimg(q.qid) : null;
         return show(`fl:${q.key}:${t}:${steps.length}:${steps.map((x) => x.i).join()}:${JSON.stringify(q.miss || {})}:${!!im}`, () => `<div class="s-fillhead">${head}<p class="s-qtext sm">${esc(q.text)}</p>${timer}<div class="s-answered"><b>${steps.length}</b> / ${q.slotN || 0}</div></div>${fillHTML(q, nameOf, { img: im, open: true })}`); }
-      return show(`rl:${q.key}:${t}`, () => `${head}<p class="s-qtext">${esc(q.text)}</p>${bankHTML(q)}
+      return show(`rl:${q.key}:${t}:${steps.map((x) => x.i).join()}`, () => `${head}<p class="s-qtext">${esc(q.text)}</p>${numsHTML(q)}${bankHTML(q)}
         ${relayHTML(q, nameOf, { t, steps, now: true })}
         <div class="s-foot">${timer}<div class="s-answered"><b>${t}</b> / ${seq.length}${q.back ? '回' : '人'}</div></div>`);
     }
@@ -470,8 +470,8 @@ function renderReveal(q, head) {
     } else if (q.type === 'relay') {
       const steps = arr(r.steps); const left = arr(r.answers).filter((a) => !steps.some((x) => normalizeAnswer(x.a) === normalizeAnswer(a)));
       body = `<p class="s-qtext sm">${esc(q.text)}</p><p class="s-answer ${r.cleared ? 'clear' : 'fail'}">${r.cleared ? 'クリア' : '時間切れ'}</p>
-        ${q.back ? relayHTML(q, nameOf, { t: steps.length, steps }) : `<div class="s-relay">${steps.map((x) => `<div class="done"><span class="n">○</span><b>${esc(nameOf(x.pid))}</b><small>${esc(x.a || '正解')}</small></div>`).join('')}</div>`}
-        ${left.length ? `<p class="s-sub">ほかの答え：${left.slice(0, 12).map(esc).join('、')}</p>` : ''}`;
+        ${numsHTML({ ...q, steps }, { answers: arr(r.answers) })}${q.back || isNums(q) ? relayHTML(q, nameOf, { t: steps.length, steps }) : `<div class="s-relay">${steps.map((x) => `<div class="done"><span class="n">○</span><b>${esc(nameOf(x.pid))}</b><small>${esc(x.a || '正解')}</small></div>`).join('')}</div>`}
+        ${left.length && !isNums(q) ? `<p class="s-sub">ほかの答え：${left.slice(0, 12).map(esc).join('、')}</p>` : ''}`;
     } else if (q.type === 'points') {
       body = `<p class="s-qtext sm">${esc(q.text)}</p><div class="s-award-list">${gains.map(([p, v]) => `<div><b>${esc(nameOf(p))}</b><span>+${v}点</span></div>`).join('') || '<p class="s-sub">得点なし</p>'}</div>`;
     }
@@ -524,10 +524,10 @@ function onFlash() {
   if (db.now() - f.at > 3000) return;
   const el = $('#flash');
   el.className = ''; void el.offsetWidth;
-  el.innerHTML = `<div class="mk">${f.t === 'ok' ? '<svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="38"/></svg>' : '<svg viewBox="0 0 100 100"><path d="M22 22L78 78M78 22L22 78"/></svg>'}</div><p>${esc(nameOf(f.pid))}</p>`;
-  el.className = f.t === 'ok' ? 'ok on' : 'ng on';
+  el.innerHTML = `<div class="mk">${f.t === 'ok' ? '<svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="38"/></svg>' : '<svg viewBox="0 0 100 100"><path d="M22 22L78 78M78 22L22 78"/></svg>'}</div>${f.a ? `<p class="fa">${esc(f.a)}</p>` : `<p>${esc(nameOf(f.pid))}</p>`}`; // 番号を選ぶリレーは、開いた番号と答えを大きく
+  el.className = `${f.t === 'ok' ? 'ok' : 'ng'} on${f.a ? ' ans' : ''}`;
   (f.t === 'ok' ? SFX.ok : SFX.ng)();
-  clearTimeout(onFlash.t); onFlash.t = setTimeout(() => { el.className = f.t; }, 1300);
+  clearTimeout(onFlash.t); onFlash.t = setTimeout(() => { el.className = f.t; }, f.a ? 1700 : 1300);
 }
 
 // ---- ポイント付与のお知らせ ----

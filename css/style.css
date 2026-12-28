@@ -1474,7 +1474,11 @@ html.lite .glx > i { -webkit-backdrop-filter: none !important; backdrop-filter: 
 .actbox .warn { margin: 10px 0 0; }
 .actbox .relay-now { display: block; margin: 0; padding: 0; background: none; }
 .actbox .relay-now > span { display: block; }
-.actbox .due { margin: 0 0 10px; text-align: center; color: var(--text-2); } .actbox .due b { color: var(--ok); font-weight: 600; font-size: 1.1rem; }
+.numpad { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 10px 0 12px; } /* 番号を選ぶリレー：言われた番号を押す */
+.np { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 8px; min-height: 48px; padding: 6px 10px; border: 0; border-radius: 12px; background: var(--fill-2); color: var(--text); font: inherit; text-align: left; }
+button.np { cursor: pointer; } button.np:active { background: color-mix(in srgb, var(--ok) 35%, transparent); }
+.np i { width: 1.9em; height: 1.9em; border-radius: 50%; display: grid; place-items: center; background: var(--accent); color: var(--on-accent); font-style: normal; font-weight: 600; font-variant-numeric: tabular-nums; }
+.np b { font-weight: 600; font-size: .95rem; line-height: 1.25; overflow-wrap: anywhere; } .np.hit { background: none; box-shadow: inset 0 0 0 1px var(--sep); opacity: .5; } .np.hit b { text-decoration: line-through; } .np.hit i { background: var(--ok); color: #fff; }
 .ox2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .ox2 .btn { margin: 0; width: 100%; min-height: 60px; }
 .dest { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 8px 0; padding: 8px 12px; border-radius: 12px; background: var(--fill); font-size: .88rem; }
@@ -1622,6 +1626,23 @@ body.screen .s-fillhead .s-qhead { margin: 0; } body.screen .s-fillhead .s-qtext
 .bank { display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: repeat(var(--r), auto); grid-auto-flow: column; gap: 8px; margin: 12px 0; }
 .bank span { padding: 9px 12px; border-radius: 10px; background: var(--material); box-shadow: inset 0 0 0 1px var(--sep); text-align: center; overflow-wrap: anywhere; }
 .bank .used { opacity: .35; text-decoration: line-through; }
+/* 番号を選ぶリレーの答えの枠 */
+.rnum { display: grid; grid-template-columns: repeat(var(--c), minmax(0, 1fr)); gap: 6px; margin: 12px 0; }
+.rnum > div { display: grid; justify-items: center; align-content: start; gap: 3px; min-width: 0; padding: 7px 4px; border-radius: 10px; background: var(--material); box-shadow: inset 0 0 0 1px var(--sep); }
+.rnum i { width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; background: var(--accent); color: var(--on-accent); font-style: normal; font-weight: 600; font-size: 12px; font-variant-numeric: tabular-nums; }
+.rnum b { container-type: inline-size; width: 100%; height: 1.3em; line-height: 1.3; text-align: center; white-space: nowrap; font-weight: 600; font-size: 14px; } .rnum b span { font-size: min(1em, calc(97cqw / var(--e, 1))); }
+.rnum .hit { background: rgba(48, 209, 88, .22); box-shadow: inset 0 0 0 1px var(--ok); } .rnum .hit i { background: var(--ok); color: #fff; }
+.rnum .left { box-shadow: inset 0 0 0 1px var(--ng); } .rnum .left b { color: var(--ng); }
+body.screen .rnum { gap: 1.2vh .8vw; margin: 1vh 0 2.4vh; } body.screen .rnum > div { padding: 1vh .5vw; gap: .5vh; border-radius: 1.1vw; }
+body.screen .rnum i { width: 2.6vw; height: 2.6vw; font-size: 1.6vw; } body.screen .rnum b { font-size: 2.2vw; }
+body.screen:not(.withimg) .rnum ~ .bank { grid-template-columns: repeat(5, minmax(0, 1fr)); grid-template-rows: none; grid-auto-flow: row; } body.screen:not(.withimg) .rnum ~ .bank span { font-size: 1.8vw; padding: 1vh .6vw; } body.screen:not(.withimg) .rnum ~ .bank { margin-bottom: 1.6vh; } body.screen:not(.withimg) .rnum ~ .s-foot { margin-top: 0; } body.screen:not(.withimg) .rnum ~ .s-relay > div { padding: 1vh .5vw; } body.screen:not(.withimg) .rnum ~ .s-relay { gap: .4vh .8vw; margin: 0 0 1vh; } body.screen:not(.withimg) .s-qtext:has(+ .rnum) { margin-block: 0 1.4vh; }
+body.screen:not(.withimg) .rnum > div { grid-template-columns: auto minmax(0, 1fr); align-items: center; column-gap: .5vw; padding: 1vh .7vw; } body.screen:not(.withimg) .rnum { margin: 0 0 1.6vh; }
+/* 番号を選ぶリレー：答える人は1行に小さく（問題の番号とまぎれないように、順番の数字は出さない） */
+.s-relay.cols.nums > div { flex-direction: row; justify-content: center; padding: 1.5vh .5vw; gap: .6vw; } .s-relay.cols.nums small, .s-relay.cols.nums .n:empty { display: none; }
+.s-relay.cols.nums .n { flex: none; width: 2.2vw; height: 2.2vw; font-size: 1.2vw; } .s-relay.cols.nums b { font-size: min(2.2vw, calc(12vw / var(--n))); min-width: 0; }
+body.screen.withimg .rnum ~ .bank { gap: 1vh 1vw; margin: 0 0 2vh; } body.screen.withimg .rnum ~ .bank span { padding: 1vh 1vw; font-size: 2.2vw; }
+body.screen:has(#flash.ans.on) .s-qimg { filter: blur(8px) brightness(.45); transition: filter .3s; }
+#flash .fa { font-size: 6vw; font-weight: 600; margin: 2vh 0 0; }
 body.screen .bank { gap: 1.4vh 1.2vw; margin: 1vh 0 3vh; }
 body.screen .bank span { padding: 1.3vh 1vw; border-radius: 1.1vw; font-size: 2.5vw; line-height: 1.25; }
 /* 手札の端の傾いたカードで、細いスマホの画面が横に動かないように */

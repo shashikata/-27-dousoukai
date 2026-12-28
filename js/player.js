@@ -1,12 +1,12 @@
 // 参加者画面（スマホ）。answers / buzz に書くだけで、判定は司会画面が行う。
-import { initDB } from './db.js?v=my7f15ad';
-import { $, esc, arr, loginKey, normPass, bingoCard, bingoStatus, bingoLetter, keepAwake } from './common.js?v=my7f15ad';
-import { SHAPES, TYPE_SHORT, connBanner, toast, minhayaShown, startTicker, view, ranking, rosterList, visibleDrawn, choiceHTML, dispName, stateKey, phoneMode, drawTimer, drawEnd, teamScores, teamName, TEAM_COLORS, shrinkImage, qimgLoader , infoHTML, barAttrs, secAttrs, qTimerSource, fuwa, gReady, relaySeq, secUnit, limText , onlyOf , relayNow, bankHTML } from './ui.js?v=my7f15ad';
+import { initDB } from './db.js?v=my7fj6ok';
+import { $, esc, arr, loginKey, normPass, bingoCard, bingoStatus, bingoLetter, keepAwake } from './common.js?v=my7fj6ok';
+import { SHAPES, TYPE_SHORT, connBanner, toast, minhayaShown, startTicker, view, ranking, rosterList, visibleDrawn, choiceHTML, dispName, stateKey, phoneMode, drawTimer, drawEnd, teamScores, teamName, TEAM_COLORS, shrinkImage, qimgLoader , infoHTML, barAttrs, secAttrs, qTimerSource, fuwa, gReady, relaySeq, secUnit, limText , onlyOf , relayNow, isNums } from './ui.js?v=my7fj6ok';
 qTimerSource(() => S.game?.q);
-import { cardHTML, SUITS, rankLabel } from './baba.js?v=my7f15ad';
-import { check, canPlay, TITLES } from './dfg.js?v=my7f15ad';
-import { GlassKit } from './glass.js?v=my7f15ad';
-import { phoneHTML, startWnTicker } from './wnview.js?v=my7f15ad';
+import { cardHTML, SUITS, rankLabel } from './baba.js?v=my7fj6ok';
+import { check, canPlay, TITLES } from './dfg.js?v=my7fj6ok';
+import { GlassKit } from './glass.js?v=my7fj6ok';
+import { phoneHTML, startWnTicker } from './wnview.js?v=my7fj6ok';
 
 const S = { roster: undefined, claims: undefined, game: undefined, settings: undefined, scores: undefined, bingo: undefined };
 const main = $('#main');
@@ -287,7 +287,7 @@ async function uploadPhotos(pid, files, cap) {
 const qimg = qimgLoader(db, () => render());
 function drawQimg(g) {
   const el = $('#qimg'); const q = g.q;
-  const on = g.mode === 'quiz' && q?.img && q.phase !== 'ready' && showQ();
+  const on = g.mode === 'quiz' && q?.img && q.phase !== 'ready' && q.type !== 'relay' && showQ();
   const src = on ? qimg(q.qid) : null;
   if (!src) { if (!el.hidden) { el.hidden = true; el.removeAttribute('src'); } return; }
   if (el.getAttribute('src') !== src) el.src = src;
@@ -416,7 +416,7 @@ function renderNick(pid) {
 
 function renderQuiz(pid, q) {
   const head = `<div class="qhead"><span class="qno">${q.set ? `${esc(q.set)}　` : ''}第${q.index + 1}問</span><span class="tag t-${q.type}">${TYPE_SHORT[q.type]}</span></div>`;
-  const qtext = (cls = '') => (showQ() && q.text ? (q.type === 'buzzer' && q.readStart && q.phase === 'open' ? `<p class="qtext mh ${cls}"><span data-minhaya></span>${q.paused ? '' : '<i class="caret"></i>'}</p>` : `<p class="qtext ${cls}">${esc(q.text)}</p>`) : '');
+  const qtext = (cls = '') => (showQ() && q.text && q.type !== 'relay' ? /* リレーは大画面だけ */ (q.type === 'buzzer' && q.readStart && q.phase === 'open' ? `<p class="qtext mh ${cls}"><span data-minhaya></span>${q.paused ? '' : '<i class="caret"></i>'}</p>` : `<p class="qtext ${cls}">${esc(q.text)}</p>`) : '');
   const mine = myAns(q.key);
   if (q.phase === 'ready') {
     const ri = q.type === 'relay' ? arr(q.order).indexOf(pid) : -1;
@@ -473,16 +473,16 @@ function renderQuiz(pid, q) {
       const order = relaySeq(q); const t = q.turn || 0; const i = order.indexOf(pid, t); const past = order.indexOf(pid); // i＝次に自分が答える番（往復なら2回ある）
       if (q.fill) { // 穴埋め：答えが全部出るまで何周でも回る
         const o = arr(q.order); const n = o.length || 1; const nw = relayNow(q); const me = o.indexOf(pid); const dist = me < 0 ? -1 : (me - (t % n) + n) % n; const hit = arr(q.steps).filter((x) => x.pid === pid).length;
-        const fb = dist === 0 ? '<div class="yourturn">あなたの番<small>声で答えてね。分からなければ「パス」</small></div>' : dist === 1 ? `<p class="big">次はあなた</p><p class="muted">${esc(nameOf(nw))} さんが回答中</p>` : `<p class="big">${esc(nameOf(nw))} さんが回答中</p>${dist > 0 ? `<p class="muted">あなたは あと${dist}人</p>` : ''}`;
+        const fb = dist === 0 ? '<div class="yourturn">あなたの番<small>大画面を見て、声で答えてね。分からなければ「パス」</small></div>' : dist === 1 ? `<p class="big">次はあなた</p><p class="muted">${esc(nameOf(nw))} さんが回答中</p>` : `<p class="big">${esc(nameOf(nw))} さんが回答中</p>${dist > 0 ? `<p class="muted">あなたは あと${dist}人</p>` : ''}`;
         return show(`fl:${q.key}:${t}:${arr(q.steps).length}:${showQ()}`, () => `${head}${qtext()}${timer}<div class="card center">${fb}<p class="muted">${arr(q.steps).length} / ${q.slotN || 0}個 正解${me >= 0 ? `　あなたは ○${hit}${q.miss?.[pid] ? ` ×${q.miss[pid]}` : ''}` : ''}</p></div>`);
       }
       let body;
       if (t >= order.length) body = '<p class="big">結果発表を待ってね</p>';
-      else if (i === t) body = `<div class="yourturn">${order[t - 1] === pid ? 'もう1回あなたの番' : 'あなたの番'}<small>声で答えてね${order[t + 1] === pid ? '。続けて2回答えるよ' : ''}</small></div>`;
+      else if (i === t) body = `<div class="yourturn">${order[t - 1] === pid ? 'もう1回あなたの番' : 'あなたの番'}<small>${isNums(q) ? '大画面を見て、「①番 〇〇」と好きな番号を声で答えてね' : '大画面を見て、声で答えてね'}${order[t + 1] === pid ? '。続けて2回答えるよ' : ''}</small></div>`;
       else if (i === t + 1) body = `<p class="big">次はあなた</p><p class="muted">${esc(nameOf(order[t]))} さんが回答中</p>`;
       else if (i < 0 && past >= 0) body = `<p class="big okc">正解</p><p class="muted">${esc(nameOf(order[t]))} さんが回答中</p>`;
       else body = `<p class="big">${esc(nameOf(order[t]))} さんが回答中</p>${i > t ? `<p class="muted">あなたは${past < t ? 'もう1回、' : ''} ${i + 1}番目</p>` : ''}`;
-      return show(`rl:${q.key}:${t}:${showQ()}`, () => `${head}${qtext()}${timer}<div class="card center">${body}<p class="muted">${t} / ${order.length}${q.back ? '回' : '人'} 正解</p></div>${showQ() ? bankHTML(q) : ''}`);
+      return show(`rl:${q.key}:${t}:${arr(q.steps).map((x) => x.i).join()}:${showQ()}`, () => `${head}${qtext()}${timer}<div class="card center">${body}<p class="muted">${t} / ${order.length}${q.back ? '回' : '人'} 正解</p></div>`);
     }
     case 'hint': {
       const hgs = arr(q.hg); const k = hgs.findIndex((x) => arr(x.m).includes(pid)); const grp = hgs[k];
