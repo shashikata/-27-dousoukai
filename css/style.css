@@ -151,6 +151,7 @@ input.num { width: 96px; }
 }
 button.chip { cursor: pointer; min-height: 34px; }
 .chip.on { background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent); font-weight: 500; }
+.chip.gone { opacity: .4; text-decoration: line-through; }
 .chip.neg { background: color-mix(in srgb, var(--ng) 14%, transparent); color: var(--ng); }
 .tag {
   display: inline-block; padding: 3px 10px; border-radius: 999px; font-size: .76rem; font-weight: 600;
@@ -1446,10 +1447,10 @@ html.lite .glx > i { -webkit-backdrop-filter: none !important; backdrop-filter: 
 #gl0 { position: absolute; left: 16px; top: 50%; width: 0; height: 0; } /* ガラスの動きが広がり始める所（左上） */
 /* ---- リレー：人数ぶんの列に分ける。往復は上の段が行き、下の段が帰り ---- */
 .s-relay.cols { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); gap: .8vh .8vw; width: 100%; }
-.s-relay.cols > div { min-width: 0; padding: 1.5vh .5vw; gap: .4vh; }
+.s-relay.cols > div { container-type: inline-size; min-width: 0; padding: 1.5vh .5vw; gap: .4vh; }
 .s-relay.cols b, .s-relay.cols small { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .s-relay.cols b { font-size: min(2.6vw, calc(14vw / var(--n))); line-height: 1.2; white-space: normal; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
-.s-relay.cols small { font-size: min(1.6vw, calc(12vw / var(--n))); }
+.s-relay.cols small { font-size: min(1.6vw, calc(12vw / var(--n)), calc(96cqw / var(--e, 3))); } /* 長い答えは切らずに縮める */
 .s-relay.cols .n { width: 3vw; height: 3vw; font-size: 1.6vw; }
 .s-relay.cols .now { background: var(--accent); color: var(--on-accent); transform: scale(1.04); z-index: 1; }
 .s-relay.cols .now .n { background: var(--on-accent); color: var(--accent); }
@@ -1473,6 +1474,7 @@ html.lite .glx > i { -webkit-backdrop-filter: none !important; backdrop-filter: 
 .actbox .warn { margin: 10px 0 0; }
 .actbox .relay-now { display: block; margin: 0; padding: 0; background: none; }
 .actbox .relay-now > span { display: block; }
+.actbox .due { margin: 0 0 10px; text-align: center; color: var(--text-2); } .actbox .due b { color: var(--ok); font-weight: 600; font-size: 1.1rem; }
 .ox2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .ox2 .btn { margin: 0; width: 100%; min-height: 60px; }
 .dest { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 8px 0; padding: 8px 12px; border-radius: 12px; background: var(--fill); font-size: .88rem; }

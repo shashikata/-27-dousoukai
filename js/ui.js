@@ -1,5 +1,5 @@
 // 3画面で共通の表示まわり
-import { esc, arr } from './common.js?v=my7ev5pa';
+import { esc, arr } from './common.js?v=my7f15ad';
 
 // その人のスマホに出す画面。司会が「始める」で配信した画面（game/assign/{pid}）。phoneFollow なら司会のモードに合わせる
 export function phoneMode(game, pid) {
@@ -68,6 +68,8 @@ export function minhayaShown(q, now) {
   if (q.paused) return Math.min(len, off);
   return Math.min(len, off + Math.max(0, Math.floor(((now - q.readStart) / 1000) * (q.cps || 6))));
 }
+// 字の幅のめやす（全角1、半角0.56）。長い答えの字を縮めるのに使う
+const em = (s) => [...String(s ?? '')].reduce((w, c) => w + (/[ -~｡-ﾟ]/.test(c) ? 0.56 : 1), 0) || 1;
 
 // クイズの制限時間の表示（司会が止めている間は残りを固定して点滅）
 // data-qt の付いた要素は、描き直さなくても毎回いまの game/q から残りを計算する
@@ -87,7 +89,7 @@ export function fillHTML(q, name, { img = null, answers = null, open = false } =
   const o = arr(q.order); const now = open ? relayNow(q) : null; const miss = q.miss || {};
   const cols = img ? (N <= 6 ? 1 : N <= 14 ? 2 : 3) : (N <= 5 ? Math.max(1, N) : N <= 12 ? Math.ceil(N / 2) : Math.ceil(N / 3));
   // 答えの長さに合わせて字を小さくする（列が多いと名前が1文字しか出なくなるため）。em＝全角何文字ぶんか、vw＝1つの枠で字に使える幅
-  const em = (s) => [...String(s ?? '')].reduce((w, c) => w + (/[ -~｡-ﾟ]/.test(c) ? 0.56 : 1), 0) || 1; const vw = ((img ? 41 : 90) - 1.2 * (cols - 1)) / cols - 4.4;
+  const vw = ((img ? 41 : 90) - 1.2 * (cols - 1)) / cols - 4.4;
   const fit = (s) => `style="--fit:${Math.max(1, vw / em(s)).toFixed(2)}vw"`;
   const slot = (i) => `<div class="fs ${by[i] ? 'hit' : answers ? 'left' : ''}"><span class="n">${i + 1}</span><b ${fit(by[i] ? by[i].a : answers?.[i])}>${by[i] ? esc(by[i].a) : answers ? esc(answers[i] ?? '') : ''}</b></div>`; // だれが答えたかは出さない（下の人の欄に○の数が出る）
   const person = (p) => { const h = steps.filter((x) => x.pid === p).length; const m = miss[p] || 0;
@@ -107,7 +109,7 @@ export function relayHTML(q, name, { t = 0, steps = [], now = false, cls = '', s
   const o = arr(q.order); const n = Math.max(o.length, slots); const all = Array.from({ length: n }, (_, i) => o[i] || null);
   const seq = q.back ? [...all, ...[...all].reverse()] : all;
   const st = (i) => (i < t ? 'done' : now && i === t ? 'now' : '');
-  const cell = (p, i) => `<div class="${st(i)} ${p ? '' : 'blank'}" style="grid-area:${i < n ? `${q.back ? 2 : 1}/${i + 1}` : `4/${2 * n - i}`}"><span class="n">${i < t ? '○' : i + 1}</span><b>${p ? esc(name(p)) : '？'}</b><small>${i < t ? esc(steps[i]?.a || '正解') : now && i === t ? '回答中' : ''}</small></div>`;
+  const cell = (p, i) => `<div class="${st(i)} ${p ? '' : 'blank'}" style="grid-area:${i < n ? `${q.back ? 2 : 1}/${i + 1}` : `4/${2 * n - i}`}"><span class="n">${i < t ? '○' : i + 1}</span><b>${p ? esc(name(p)) : '？'}</b><small style="--e:${i < t ? em(steps[i]?.a || '正解') : 3}">${i < t ? esc(steps[i]?.a || '正解') : now && i === t ? '回答中' : ''}</small></div>`;
   const dir = q.back ? '<p class="rl-dir" style="grid-row:1">行き →</p><p class="rl-dir back" style="grid-row:3">← 帰り</p>' : '';
   return `<div class="s-relay cols ${q.back ? 'back' : ''} ${cls}" style="--n:${n}">${dir}${seq.map(cell).join('')}</div>`;
 }

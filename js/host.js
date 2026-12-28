@@ -1,13 +1,13 @@
 // 司会画面。判定・集計・得点計算はすべてここで行う。
-import { initDB } from './db.js?v=my7ev5pa';
-import { parse, check, has8, sortHand, TITLES } from './dfg.js?v=my7ev5pa';
-import { GlassKit } from './glass.js?v=my7ev5pa';
-import { SAMPLE_QS } from './samples.js?v=my7ev5pa';
-import { initMemo } from './memo.js?v=my7ev5pa';
-import { initWN } from './wnhost.js?v=my7ev5pa';
-import { cardHTML, deck, deckCount, shuffle, dropPairs, splitTables, seatOrder, nextActive, isJoker, rankOf } from './baba.js?v=my7ev5pa';
-import { $, esc, arr, QTYPES, loginKey, normPass, idOf, passOf, pad2, normalizeAnswer, isCorrectText, speedScore, bingoCard, bingoStatus, bingoLetter, keepAwake } from './common.js?v=my7ev5pa';
-import { gReady, relaySeq, secUnit, limText, SCR_LAYOUTS, scrLayout, SCR_AREAS, SHAPES, TYPE_SHORT, connBanner, toast, minhayaShown, startTicker, pageURL, withParams, rosterList, ranking, choiceHTML, dispName as pubDispName, stateKey, phoneMode, SCREEN_NAMES, drawTimer, drawEnd, teamScores, teamName, TEAM_COLORS, shrinkImage, qimgLoader , infoHTML, barAttrs, secAttrs, qTimerSource , ONLY_TYPES, onlyOf , relayNow, bankText } from './ui.js?v=my7ev5pa';
+import { initDB } from './db.js?v=my7f15ad';
+import { parse, check, has8, sortHand, TITLES } from './dfg.js?v=my7f15ad';
+import { GlassKit } from './glass.js?v=my7f15ad';
+import { SAMPLE_QS } from './samples.js?v=my7f15ad';
+import { initMemo } from './memo.js?v=my7f15ad';
+import { initWN } from './wnhost.js?v=my7f15ad';
+import { cardHTML, deck, deckCount, shuffle, dropPairs, splitTables, seatOrder, nextActive, isJoker, rankOf } from './baba.js?v=my7f15ad';
+import { $, esc, arr, QTYPES, loginKey, normPass, idOf, passOf, pad2, normalizeAnswer, isCorrectText, speedScore, bingoCard, bingoStatus, bingoLetter, keepAwake } from './common.js?v=my7f15ad';
+import { gReady, relaySeq, secUnit, limText, SCR_LAYOUTS, scrLayout, SCR_AREAS, SHAPES, TYPE_SHORT, connBanner, toast, minhayaShown, startTicker, pageURL, withParams, rosterList, ranking, choiceHTML, dispName as pubDispName, stateKey, phoneMode, SCREEN_NAMES, drawTimer, drawEnd, teamScores, teamName, TEAM_COLORS, shrinkImage, qimgLoader , infoHTML, barAttrs, secAttrs, qTimerSource , ONLY_TYPES, onlyOf , relayNow, bankText } from './ui.js?v=my7f15ad';
 qTimerSource(() => S.game?.q);
 
 const S = { admins: undefined, settings: null, roster: null, claims: null, qbank: null, game: null, scores: null, bingo: null, invites: null, secrets: null, results: null, answers: {}, buzz: {} };
@@ -232,6 +232,11 @@ const G = () => S.game?.q;
 const qPos = (g) => { const i = runQs().findIndex((q) => q.id === g.qid); return i >= 0 ? i : useLine() ? -1 : g.index; }; // 並べた順に入っていない問題のときは -1（次は1番目から）
 const curQ = () => (G() ? S.qbank?.[G().qid] || {} : {});
 const acceptOf = (q) => arr(q.accept);
+// 答えに ①② と番号が振ってあるリレー（1周・往復）で、次に答える番号の答え。大きい「○」だけ押しても、どの答えか記録できるように
+function dueAnswer(g, q) {
+  const L = acceptOf(q); if (g.fill || L.length < relaySeq(g).length || !L.every((a) => bankText(a) !== String(a))) return '';
+  const used = new Set(arr(g.steps).map((x) => normalizeAnswer(x.a))); return L.find((a) => !used.has(normalizeAnswer(a))) || '';
+}
 // 裏の書き込み（回答数の更新など）の最中に押されたら、捨てずに終わるのを待ってから実行する。
 // 待っている間に場面が変わっていたら、各操作の中の確認（phase など）で何もしない
 const lock = () => { busy = true; busyAt = Date.now(); };
@@ -780,8 +785,8 @@ function actBox(g, q, qs) {
         msg = `<span class="relay-now"><small>${arr(g.steps).length} / ${acceptOf(q).length}個 正解</small><b>${esc(nameOf(nw))}</b><span>次: ${esc(nameOf(nxp))}</span></span>`;
         btn = `<div class="ox2 one"><button class="btn ng big" data-act="relay-ng" data-t="${t}">× 不正解・パス → 次の人へ</button></div><p class="muted">正解は、下の一覧で言われた答えの ○ を押す</p>`; sub = end('ここで終了して結果発表');
       } else {
-      msg = `<span class="relay-now"><small>${t + 1}${u}目 / ${order.length}${u}</small><b>${esc(nameOf(order[t]))}</b><span>${order[t + 1] ? `次: ${esc(nameOf(order[t + 1]))}` : 'ラスト'}</span></span>`;
-      btn = `<div class="ox2"><button class="btn ok big" data-act="relay-ok" data-t="${t}">○ 正解 → 次へ</button><button class="btn ng big" data-act="relay-ng">× 不正解</button></div>`; sub = end('ここで終了して結果発表'); }
+      msg = `<span class="relay-now"><small>${t + 1}${u}目 / ${order.length}${u}</small><b>${esc(nameOf(order[t]))}</b><span>${order[t + 1] ? `次: ${esc(nameOf(order[t + 1]))}` : 'ラスト'}</span></span>`; const due = dueAnswer(g, q);
+      btn = `${due ? `<p class="due">正解：<b>${esc(due)}</b></p>` : ''}<div class="ox2"><button class="btn ok big" data-act="relay-ok" data-t="${t}">○ 正解 → 次へ</button><button class="btn ng big" data-act="relay-ng">× 不正解</button></div>`; sub = end('ここで終了して結果発表'); }
     } else if (g.type === 'hint') { msg = '当てる人が口で答えたら、下の ○ を押す'; sub = end('ここで終了して結果発表'); }
   } else if (g.phase === 'closed') msg = n && nAnswered() >= n ? '全員が答えたので締め切りました' : '締め切りました。まだ正解は出ていません';
   else if (g.phase === 'judging') msg = '下の答えをタップして○×を決めてから発表';
@@ -924,7 +929,7 @@ function relayPanel(g, q) {
   }
   const used = new Set(steps.map((x) => normalizeAnswer(x.a)).filter(Boolean));
   return `${acceptOf(q).length ? `<p class="hint">言った答えをタップすると、○にして答えも記録する（灰色はもう出た答え）</p>
-    <div class="chips sel">${acceptOf(q).map((a) => `<button class="chip ${used.has(normalizeAnswer(a)) ? 'neg' : ''}" data-act="relay-ok" data-t="${t}" data-a="${esc(a)}">${esc(a)}</button>`).join('')}</div>` : ''}
+    <div class="chips sel">${acceptOf(q).map((a) => `<button class="chip ${used.has(normalizeAnswer(a)) ? 'gone' : ''}" data-act="relay-ok" data-t="${t}" data-a="${esc(a)}">${esc(a)}</button>`).join('')}</div>` : ''}
     ${steps.length ? `<ol class="relay-steps">${steps.map((x) => `<li>${esc(nameOf(x.pid))}<span>${esc(x.a || '○')}</span></li>`).join('')}</ol>` : ''}`;
 }
 const relaySetOrder = busyWrap(async (order) => { await db.update('game/q', { order: order.length ? order : null }); });
@@ -947,7 +952,7 @@ const relayJudge = busyWrap(async (ok, ans, at, slot) => {
   }
   if (!ok) { await db.update('game/q', { flash: { t: 'ng', at: now, pid } }); return; }
   if (ans && arr(g.steps).some((x) => normalizeAnswer(x.a) === normalizeAnswer(ans))) { toast('その答えはもう出てるで'); return; }
-  const steps = [...arr(g.steps), { pid, a: ans || '' }];
+  const steps = [...arr(g.steps), { pid, a: ans || dueAnswer(g, curQ()) }];
   await db.update('game/q', { steps, turn: t + 1, flash: { t: 'ok', at: now, pid } });
   if (t + 1 >= order.length) await doReveal({ cleared: true });
 });

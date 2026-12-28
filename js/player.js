@@ -1,12 +1,12 @@
 // 参加者画面（スマホ）。answers / buzz に書くだけで、判定は司会画面が行う。
-import { initDB } from './db.js?v=my7ev5pa';
-import { $, esc, arr, loginKey, normPass, bingoCard, bingoStatus, bingoLetter, keepAwake } from './common.js?v=my7ev5pa';
-import { SHAPES, TYPE_SHORT, connBanner, toast, minhayaShown, startTicker, view, ranking, rosterList, visibleDrawn, choiceHTML, dispName, stateKey, phoneMode, drawTimer, drawEnd, teamScores, teamName, TEAM_COLORS, shrinkImage, qimgLoader , infoHTML, barAttrs, secAttrs, qTimerSource, fuwa, gReady, relaySeq, secUnit, limText , onlyOf , relayNow, bankHTML } from './ui.js?v=my7ev5pa';
+import { initDB } from './db.js?v=my7f15ad';
+import { $, esc, arr, loginKey, normPass, bingoCard, bingoStatus, bingoLetter, keepAwake } from './common.js?v=my7f15ad';
+import { SHAPES, TYPE_SHORT, connBanner, toast, minhayaShown, startTicker, view, ranking, rosterList, visibleDrawn, choiceHTML, dispName, stateKey, phoneMode, drawTimer, drawEnd, teamScores, teamName, TEAM_COLORS, shrinkImage, qimgLoader , infoHTML, barAttrs, secAttrs, qTimerSource, fuwa, gReady, relaySeq, secUnit, limText , onlyOf , relayNow, bankHTML } from './ui.js?v=my7f15ad';
 qTimerSource(() => S.game?.q);
-import { cardHTML, SUITS, rankLabel } from './baba.js?v=my7ev5pa';
-import { check, canPlay, TITLES } from './dfg.js?v=my7ev5pa';
-import { GlassKit } from './glass.js?v=my7ev5pa';
-import { phoneHTML, startWnTicker } from './wnview.js?v=my7ev5pa';
+import { cardHTML, SUITS, rankLabel } from './baba.js?v=my7f15ad';
+import { check, canPlay, TITLES } from './dfg.js?v=my7f15ad';
+import { GlassKit } from './glass.js?v=my7f15ad';
+import { phoneHTML, startWnTicker } from './wnview.js?v=my7f15ad';
 
 const S = { roster: undefined, claims: undefined, game: undefined, settings: undefined, scores: undefined, bingo: undefined };
 const main = $('#main');
