@@ -1,12 +1,12 @@
 // 参加者画面（スマホ）。answers / buzz に書くだけで、判定は司会画面が行う。
-import { initDB } from './db.js?v=my8rharh';
-import { $, esc, arr, loginKey, normPass, bingoCard, bingoStatus, bingoLetter, keepAwake } from './common.js?v=my8rharh';
-import { teamAt, SHAPES, TYPE_SHORT, connBanner, toast, minhayaShown, startTicker, view, ranking, rosterList, visibleDrawn, choiceHTML, dispName, stateKey, phoneMode, drawTimer, drawEnd, teamScores, teamName, TEAM_COLORS, shrinkImage, qimgLoader , infoHTML, barAttrs, secAttrs, qTimerSource, fuwa, gReady, relaySeq, secUnit, limText , onlyOf , relayNow, isNums } from './ui.js?v=my8rharh';
+import { initDB } from './db.js?v=my8rp5hd';
+import { $, esc, arr, loginKey, normPass, bingoCard, bingoStatus, bingoLetter, keepAwake } from './common.js?v=my8rp5hd';
+import { teamAt, SHAPES, TYPE_SHORT, connBanner, toast, minhayaShown, startTicker, view, ranking, rosterList, visibleDrawn, choiceHTML, dispName, stateKey, phoneMode, drawTimer, drawEnd, teamScores, teamName, TEAM_COLORS, shrinkImage, qimgLoader , infoHTML, barAttrs, secAttrs, qTimerSource, fuwa, gReady, relaySeq, secUnit, limText , onlyOf , relayNow, isNums } from './ui.js?v=my8rp5hd';
 qTimerSource(() => S.game?.q);
-import { cardHTML, SUITS, rankLabel } from './baba.js?v=my8rharh';
-import { check, canPlay, TITLES } from './dfg.js?v=my8rharh';
-import { GlassKit } from './glass.js?v=my8rharh';
-import { phoneHTML, startWnTicker } from './wnview.js?v=my8rharh';
+import { cardHTML, SUITS, rankLabel } from './baba.js?v=my8rp5hd';
+import { check, canPlay, TITLES } from './dfg.js?v=my8rp5hd';
+import { GlassKit } from './glass.js?v=my8rp5hd';
+import { phoneHTML, startWnTicker } from './wnview.js?v=my8rp5hd';
 
 const S = { roster: undefined, claims: undefined, game: undefined, settings: undefined, scores: undefined, bingo: undefined };
 const main = $('#main');
@@ -369,7 +369,7 @@ function renderWN(pid, k) {
   const sid = `${g.key}:${k === 'num' ? g.round || 1 : 1}`;
   const myAct = WN.act && WN.act.k === g.actKey ? WN.act.v : null;
   // 順位表：ほかの人の分は司会が書き写した board から。自分の分は、押した段がまだ空いていればすぐ出す
-  const board = {}; for (const [u, v] of Object.entries(g.board || {})) if (+v > 0) board[u] = +v;
+  const board = {}; for (const [u, v] of Object.entries(g.board || {})) if (+v > 0 && (!g.tm || g.tm.of?.[u] === g.tm.of?.[pid])) board[u] = +v; // チームごとの順位表
   if (k === 'num' && g.phase === 'rank' && g.actors?.[pid]) { delete board[pid]; const v = +myAct; if (v > 0 && !Object.values(board).includes(v)) board[pid] = v; }
   const fn = WN.flipN[sid] || 0; const flip = fn > 0 && WN.flipSeen[sid] !== fn;
   const html = phoneHTML(g, { me: pid, sec: WN.sec, myAct, board, shown: WN.shown.has(sid), flipN: fn, flip, name: nameOf, now: db.now() });

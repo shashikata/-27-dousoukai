@@ -125,18 +125,62 @@ export function gTop(targets) {
   return { counts: n, top: [...n].filter(([, c]) => c === max && max > 0).map(([t]) => t) };
 }
 
+// ---- チームごとに分かれて遊ぶ（g.tm = { of: { pid: チーム番号 }, n: { t番号: チーム名 } }）
+// 場面と時間は全チーム共通で、席・投票・順位表・勝ち負けだけがチームごと。tr = { t番号: チームの結果 }（ワード人狼）
+export const wnTeams = (g) => (g?.tm ? Object.keys(g.tm.n || {}).map((k) => +k.slice(1)).sort((a, b) => a - b).map((t) => ({ t, name: g.tm.n[`t${t}`], ps: arr0(g.players).filter((u) => g.tm.of?.[u] === t) })).filter((x) => x.ps.length) : []);
+const groups = (g) => (g?.tm ? wnTeams(g) : [{ t: null, name: '', ps: arr0(g?.players) }]);
+const pickBy = (o, ps) => (o ? Object.fromEntries(Object.entries(o).filter(([u]) => ps.includes(u))) : o);
+// そのチームだけのゲームに見せる
+export function subG(g, t) {
+  if (!g?.tm) return g;
+  const ps = arr0(g.players).filter((u) => g.tm.of?.[u] === t); const { tm, tr, ...r } = g; const my = tr?.[`t${t}`];
+  const s = { ...r, players: ps, team: tm.n?.[`t${t}`], teamNo: t, cands: g.cands ? arr0(g.cands).filter((u) => ps.includes(u)) : g.cands, minors: arr0(g.minors).filter((u) => ps.includes(u)), reveal: pickBy(g.reveal, ps), judge: pickBy(g.judge, ps),
+    hist: g.hist ? arr0(g.hist).map((h) => ({ ...h, nums: pickBy(h.nums, ps), ...(h.judge ? { judge: pickBy(h.judge, ps) } : {}) })) : g.hist };
+  if (my) { s.voted = my.voted ?? null; if (g.phase === 'ended') s.result = my; else if (!(g.phase === 'guess' && my.guess)) s.wait = `投票が終わりました。ほかのチームの${g.phase === 'guess' ? 'お題当て' : '決選投票'}を待っています`; }
+  if (g.kind === 'num' && g.phase === 'ended' && s.judge) { const j = Object.values(s.judge); const n = j.filter((x) => x.guess === x.pos).length; s.result = { text: `答え合わせ ・ 正解 ${n} / ${j.length}人${n === j.length ? '（全員正解！）' : ''}` }; }
+  return s;
+}
+// 数字ならべ：全部の回を合わせて、いちばん正解の割合が高いチーム（同じなら全部。1人も当たっていなければなし）
+export function nmBest(g) {
+  const L = wnTeams(g).map((x) => { let ok = 0; let n = 0; for (const h of arr0(g.hist)) for (const [u, j] of Object.entries(h.judge || {})) if (x.ps.includes(u)) { n++; if (j.guess === j.pos) ok++; } return { ...x, ok, n, r: n ? ok / n : 0 }; });
+  const max = Math.max(0, ...L.map((x) => x.r)); return { list: L, best: max > 0 ? L.filter((x) => x.r === max) : [] };
+}
+const teamLog = (x, L) => L.map((l) => ({ ...l, text: `【${x.name}】${l.text}` }));
+const wwSummary = (g, tr) => wnTeams(g).map((x) => `${x.name}：${tr[`t${x.t}`]?.winner === 'major' ? '多数派の勝ち' : '少数派の勝ち'}`).join('　');
+function wwTeamEnd(g, X, tr, log) {
+  const w = wordReveal(g, X); return { up: { ...wordEndUpdate(g, w, null, wwSummary(g, tr), null, log, X), tr } };
+}
+function wwTallyT(g, X) {
+  const o = g.opts || {}; const tr = { ...(g.tr || {}) }; const log = [...arr0(g.log)]; const run = [];
+  for (const x of wnTeams(g)) {
+    const k = `t${x.t}`; if (tr[k]) continue;
+    const u = wwTally({ ...subG(g, x.t), log: [] }, X).up; log.push(...teamLog(x, u.log));
+    if (u.actKey === 'v1b') run.push({ ps: x.ps, cands: u.cands }); else tr[k] = u.phase === 'guess' ? { guess: true, voted: u.voted } : u.result;
+  }
+  if (run.length) return { up: { actKey: 'v1b', actors: amap(run.flatMap((x) => x.ps)), cands: run.flatMap((x) => x.cands), endsAt: X.now + (o.voteSec ?? 60) * 1000, paused: null, tr, log } };
+  const mi = wordReveal(g, X).minors.filter((u) => tr[`t${g.tm.of[u]}`]?.guess);
+  if (mi.length) return { up: { phase: 'guess', actKey: 'g', actors: amap(mi), cands: null, endsAt: X.now + (o.guessSec ?? 45) * 1000, paused: null, tr, log } };
+  return wwTeamEnd(g, X, tr, log);
+}
+// お題当て。only があれば、そのチームだけ判定する（ほかのチームは続ける）
+function wwGuessEndT(g, X, judge, only) {
+  const tr = { ...(g.tr || {}) }; const log = [...arr0(g.log)];
+  for (const x of wnTeams(g)) { const k = `t${x.t}`; if (!tr[k]?.guess || (only != null && x.t !== only)) continue; const u = wwGuessEnd({ ...subG(g, x.t), log: [] }, X, judge).up; log.push(...teamLog(x, u.log)); tr[k] = u.result; }
+  const left = Object.keys(g.actors || {}).filter((u) => tr[`t${g.tm.of[u]}`]?.guess);
+  return left.length ? { up: { actors: amap(left), tr, log } } : wwTeamEnd(g, X, tr, log);
+}
+
 // ---- ワード人狼
 export const WORD_MIN = 3; export const NUM_MIN = 2;
-export function wwStart(players, o, pair, X, custom = []) {
-  const order = gShuffle(players);
+export function wwStart(players, o, pair, X, custom = [], tm = null) {
   const [a, c] = pair ?? gPick([...WORD_PAIRS, ...custom]);
   // 決めた言葉は [多数派, 少数派] のとおりに配る（「くじで決める」がオンのときだけ入れ替えることがある）。ランダムの組は、どちらが少数派かもくじ
   const flip = pair && !o.pairFlip ? false : gRand(2) === 1;
   const major = flip ? c : a; const minor = flip ? a : c;
-  const minors = new Set(order.slice(0, o.minority));
+  const minors = new Set(groups({ players, tm }).flatMap((x) => gShuffle(x.ps).slice(0, o.minority))); // 少数派の人数はチームごと
   const sec = Object.fromEntries(players.map((u) => [u, { word: minors.has(u) ? minor : major }]));
   const topicCat = wordTopicCat(a, c);
-  const up = { kind: 'word', players, phase: 'talk', step: 0, endsAt: X.now + o.talkMin * 60000, topicCat, topic: o.topicOn ? String(o.topic || wordTopicPick(topicCat)).slice(0, 80) : null,
+  const up = { kind: 'word', players, tm, tr: null, phase: 'talk', step: 0, endsAt: X.now + o.talkMin * 60000, topicCat, topic: o.topicOn ? String(o.topic || wordTopicPick(topicCat)).slice(0, 80) : null,
     log: [mkLog(X, 'お題を配りました。お題そのものは言わずに、お題について話し合いましょう。')], opts: o };
   return { up, sec };
 }
@@ -165,6 +209,7 @@ export function wordReveal(g, X) {
 }
 export function wwTally(g, X) {
   if (g.phase !== 'vote') return null;
+  if (g.tm) return wwTallyT(g, X);
   const o = g.opts || {};
   const r = gTally(g, X);
   const log = [...arr0(g.log), mkLog(X, `開票結果：${r.sum}`, r.lines)];
@@ -193,8 +238,9 @@ function wordEndUpdate(g, w, winner, text, voted, log, X) {
 // 言葉をくらべやすくする（ひらがな・カタカナ、全角・半角、大文字・小文字、空白の違いをなくす）
 export const wordNorm = (t) => String(t ?? '').normalize('NFKC').toLowerCase().replace(/[\s・ー〜~-]/g, '').replace(/[ァ-ヶ]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0x60));
 // お題当ての判定（judge：司会が「当たり」「はずれ」を決めたとき true / false）
-export function wwGuessEnd(g, X, judge = null) {
+export function wwGuessEnd(g, X, judge = null, only = null) {
   if (g.phase !== 'guess') return null;
+  if (g.tm) return wwGuessEndT(g, X, judge, only);
   const w = wordReveal(g, X);
   const answers = w.minors.map((u) => [u, X.act(u)]).filter(([, t]) => t);
   const hit = judge ?? answers.some(([, t]) => wordNorm(t) === wordNorm(w.majorWord));
@@ -204,6 +250,7 @@ export function wwGuessEnd(g, X, judge = null) {
 }
 // 勝った人・負けた人（決まらなかったときは null）
 export function wwWinLose(g) {
+  if (g.phase === 'ended' && g.tm) { const L = wnTeams(g).map((x) => wwWinLose(subG(g, x.t))).filter(Boolean); return L.length ? { win: L.flatMap((x) => x.win), lose: L.flatMap((x) => x.lose) } : null; }
   if (g.phase !== 'ended' || !g.result?.winner) return null;
   const mi = new Set(arr0(g.minors)); const ps = arr0(g.players);
   const minorWin = g.result.winner === 'minor';
@@ -215,13 +262,13 @@ export function wwWinLose(g) {
 export const numRounds = (g) => Math.max(1, Number(g.opts?.rounds) || 1);
 // 最後に「自分は小さいほうから何番目か」を一人ずつ答える（opts.rank）
 export const numRankOn = (g) => g.opts?.rank === true;
-export const numMax = (g) => Math.max(arr0(g.players).length, g.opts?.max ?? 100);
-export function nmStart(players, o, X) {
-  const max = Math.max(players.length, o.max ?? 100);
-  const nums = gShuffle(Array.from({ length: max }, (_, i) => i + 1)).slice(0, players.length);
-  const sec = Object.fromEntries(gShuffle(players).map((u, i) => [u, { number: nums[i], round: 1 }]));
+export const numMax = (g) => Math.max(g.tm ? 0 : arr0(g.players).length, g.opts?.max ?? 100);
+const dealNums = (g, max, round) => Object.fromEntries(groups(g).flatMap((x) => { const m = Math.max(x.ps.length, max); const nums = gShuffle(Array.from({ length: m }, (_, i) => i + 1)); return gShuffle(x.ps).map((u, i) => [u, { number: nums[i], round }]); }));
+export function nmStart(players, o, X, tm = null) {
+  const max = Math.max(tm ? 0 : players.length, o.max ?? 100);
+  const sec = dealNums({ players, tm }, max, 1);
   const R = Math.max(1, Number(o.rounds) || 1);
-  const up = { kind: 'num', players, phase: 'play', step: 0, round: 1, hist: null, theme: o.theme || gPick(NUM_THEMES), endsAt: o.limitMin ? X.now + o.limitMin * 60000 : null,
+  const up = { kind: 'num', players, tm, phase: 'play', step: 0, round: 1, hist: null, theme: o.theme || gPick(NUM_THEMES), endsAt: o.limitMin ? X.now + o.limitMin * 60000 : null,
     log: [mkLog(X, `${R > 1 ? `第1回（全${R}回）。` : ''}数字（1〜${max}）を配りました。お題に合わせて、自分の数字を例えで伝え合い、小さい順に並びましょう。${o.limitMin ? `（制限時間 ${o.limitMin}分）` : ''}`)], opts: o };
   return { up, sec };
 }
@@ -233,6 +280,7 @@ export function nmToRank(g, X) {
 }
 // 順位表（pid → 何番目）。1つの段には1人だけ。ほぼ同時に同じ段を押したら、先に届いた人だけが入る。答え 0 は「段から外れる」
 export function numPicks(g, X) {
+  if (g.tm) return Object.assign({}, ...wnTeams(g).map((x) => numPicks(subG(g, x.t), X))); // 段はチームごと
   const n = arr0(g.players).length; const xs = [];
   for (const u of wList(g)) {
     const v = Number(X.act(u));
@@ -249,15 +297,15 @@ export function nmJudgeEnd(g, X, force) {
   if (g.phase === 'ended') return null;
   const ps = arr0(g.players);
   const nums = Object.fromEntries(ps.map((u) => [u, X.sec(u)?.number ?? 0]));
-  const sorted = [...ps].sort((a, b) => nums[a] - nums[b]);
-  const line = sorted.map((u) => `${X.name(u)}（${nums[u]}）`).join(' → ');
+  const gs = groups(g).map((x) => ({ ...x, s: [...x.ps].sort((a, b) => nums[a] - nums[b]) })); const sorted = gs.flatMap((x) => x.s);
+  const line = gs.map((x) => `${x.name ? `【${x.name}】` : ''}${x.s.map((u) => `${X.name(u)}（${nums[u]}）`).join(' → ')}`).join('　');
   const R = numRounds(g); const r = g.round ?? 1;
   // 順位の答え合わせ（答えた回だけ）
   const asked = numRankOn(g) && g.actKey === `p${r}`;
   const picks = asked ? numPicks(g, X) : {};
-  const judge = asked ? Object.fromEntries(sorted.map((u, i) => [u, { pos: i + 1, guess: picks[u] ?? 0 }])) : null;
+  const judge = asked ? Object.fromEntries(gs.flatMap((x) => x.s.map((u, i) => [u, { pos: i + 1, guess: picks[u] ?? 0 }]))) : null;
   const okN = judge ? Object.values(judge).filter((x) => x.guess === x.pos).length : 0;
-  const score = judge ? `正解 ${okN} / ${ps.length}人${okN === ps.length ? '（全員正解！）' : ''}` : '';
+  const score = judge && g.tm ? gs.map((x) => `${x.name} ${x.s.filter((u) => judge[u].guess === judge[u].pos).length} / ${x.s.length}人`).join('　') : judge ? `正解 ${okN} / ${ps.length}人${okN === ps.length ? '（全員正解！）' : ''}` : '';
   const detail = judge ? sorted.map((u) => `${judge[u].guess === judge[u].pos ? '○' : '×'} ${X.name(u)}：${judge[u].pos}番目（回答 ${judge[u].guess ? `${judge[u].guess}番目` : 'なし'}）`).join('\n') : null;
   const hist = [...arr0(g.hist), { round: r, theme: g.theme ?? '', nums, ...(judge ? { judge } : {}) }];
   const base = { reveal: nums, hist, judge, actKey: null, actors: null, board: null, paused: null };
@@ -279,13 +327,12 @@ export function nmNextRound(g, X) {
   if (g.phase !== 'result') return null;
   const R = numRounds(g); const r = (g.round ?? 1) + 1; const ps = arr0(g.players);
   const max = numMax(g);
-  const nums = gShuffle(Array.from({ length: max }, (_, i) => i + 1)).slice(0, ps.length);
   const used = new Set(arr0(g.hist).map((x) => x.theme));
   const pool = NUM_THEMES.filter((t) => !used.has(t));
   const theme = gPick(pool.length ? pool : NUM_THEMES);
   return { up: { phase: 'play', round: r, theme, reveal: null, result: null, judge: null, actKey: null, actors: null, paused: null, endsAt: g.opts?.limitMin ? X.now + g.opts.limitMin * 60000 : null,
     log: [...arr0(g.log), mkLog(X, `第${r}回（${r}/${R}）・お題：${theme}`)] },
-  sec: Object.fromEntries(gShuffle(ps).map((u, i) => [u, { number: nums[i], round: r }])) };
+  sec: dealNums(g, max, r) };
 }
 // どちらのゲームでも「ここで終える」（答えを公開）
 export function gForceEnd(g, X) {
@@ -318,6 +365,8 @@ export function gPhaseText(g) {
 }
 export function gPrompt(g, name) {
   if (g.phase === 'ended') return g.result?.text ?? '';
+  if (g.wait) return g.wait;
+  if (g.tm && (g.phase === 'guess' || (g.phase === 'vote' && String(g.actKey).endsWith('b')))) { const L = wnTeams(g).filter((x) => x.ps.some((u) => g.actors?.[u])).map((x) => x.name).join('・'); return g.phase === 'guess' ? `${L}：少数派が多数派のお題を当てれば逆転` : `決選投票（${L}）`; }
   if (g.kind === 'word') return g.phase === 'talk' ? 'お題は言わずに話す' : g.phase === 'guess' ? `${name(g.voted)}さんは少数派 → 多数派のお題を当てれば逆転`
     : String(g.actKey).endsWith('b') ? `決選投票（${arr0(g.cands).map(name).join('・')}）` : '投票：少数派だと思う人を1人';
   if (g.phase === 'rank') return '自分の段をタップ（1＝いちばん小さい）';

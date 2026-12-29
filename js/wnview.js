@@ -1,6 +1,7 @@
 // ワード人狼・数字ならべの表示（スマホ・大画面・司会で共通の部品）。27旅行のアプリの画面に合わせている
-import { esc } from './common.js?v=my8rharh';
-import { gArr, numRounds, numMax, gPhaseText, gPrompt, gPhaseShort, G_EN, G_LABEL } from './wn.js?v=my8rharh';
+import { esc } from './common.js?v=my8rp5hd';
+import { TEAM_COLORS } from './ui.js?v=my8rp5hd';
+import { wnTeams, subG, gArr, numRounds, numMax, gPhaseText, gPrompt, gPhaseShort, G_EN, G_LABEL } from './wn.js?v=my8rp5hd';
 
 // 残り時間（data-wn-ends をティッカーが書き換える）。止めている間は「停止中」
 export function timeHTML(g, now) {
@@ -85,6 +86,7 @@ const initial = (s) => [...(s || '?')][0];
 
 // ---- スマホ。o = { me, sec, myAct（いまの回の自分の答え）, board, shown, name, now, player }
 export function phoneHTML(g, o) {
+  if (g.tm) return phoneHTML(subG(g, g.tm.of?.[o.me] ?? wnTeams(g)[0]?.t), o); // 自分のチームだけを出す
   const { me, sec, name, now } = o; const ps = gArr(g.players); const live = g.phase !== 'ended';
   const numCheck = g.kind === 'num' && g.phase === 'result';
   const shown = o.shown || g.phase === 'ended' || numCheck;
@@ -116,7 +118,7 @@ export function phoneHTML(g, o) {
   // 操作
   let ops = '';
   if (player && g.kind === 'word' && g.phase === 'guess') {
-    if (g.actors?.[me]) {
+    if (g.wait) ops += ''; else if (g.actors?.[me]) {
       const ans = o.myAct;
       ops += `<div class="wx-label2 ${ans ? '' : 'need'}">GUESS <small>多数派のお題を当てれば逆転</small></div><form class="wx-guess ${ans ? '' : 'need'}" data-form="wn-guess"><input name="t" maxlength="30" placeholder="多数派のお題" aria-label="多数派のお題" autocomplete="off"><button class="btn primary">GUESS</button></form>
         <p class="wx-note">${ans ? `✓「${esc(ans)}」 ・ 締切まで変更可` : 'あなたは少数派でした'}</p>`;
@@ -138,15 +140,33 @@ export function phoneHTML(g, o) {
     set = `<div class="wx-set ${wl === 'WIN' ? 'win' : wl === 'LOSE' ? 'lose' : ''}"><small>GAME SET</small>${wl ? `<b>${wl}</b>` : ''}<p>${esc(g.result?.text || '')}</p></div>${revealHTML(g, name, me)}${histHTML(g, name)}`;
   } else if (numCheck) set = revealHTML(g, name, me) + histHTML(g, name);
   return `<div class="bb wx wx-${g.kind}" data-phase="${g.phase}">
-    <div class="wx-top"><b>${G_LABEL[g.kind]}</b><small>${G_EN[g.kind]}</small><span class="wx-ph">${esc(gPhaseText(g))} ${timeHTML(g, now)}</span></div>
+    <div class="wx-top"><b>${G_LABEL[g.kind]}</b><small>${g.team ? `<span class="tdot" style="--tc:${TEAM_COLORS[g.teamNo % 6]}"></span>${esc(g.team)}` : G_EN[g.kind]}</small><span class="wx-ph">${esc(gPhaseText(g))} ${timeHTML(g, now)}</span></div>
     <p class="wx-prompt">${esc(gPrompt(g, name))}</p>
     ${set}
     ${flat ? `<div class="wx-flat ${canPick && !mine ? 'need' : ''}">${hubHTML(g, shown, numCheck)}${g.kind === 'num' && g.phase === 'rank' ? '' : `<div class="wx-names">${seatHTML}</div>`}</div>` : `<div class="bb-round wx-round ${seats.length > 7 ? 'crowd' : ''} ${canPick && !mine ? 'need' : ''}"><div class="bb-oval"></div>${seatHTML}${hubHTML(g, shown, numCheck)}</div>`}
     <div class="bb-me wx-me">${card}${ops}</div></div>`;
 }
 
+// 大画面（チームごと）：チームの枠を横に並べる。話し合い・投票は名前、順位表は段、終わったら答え
+function teamScreenHTML(g, name, now) {
+  const live = g.phase !== 'ended'; const T = wnTeams(g); const big = Math.max(...T.map((x) => x.ps.length));
+  const box = (x) => {
+    const s = subG(g, x.t); const act = live && g.actKey ? x.ps.filter((u) => g.actors?.[u]) : []; const dn = act.filter((u) => g.done?.[u]).length; const mi = new Set(gArr(s.minors));
+    let body;
+    if (g.kind === 'num' && g.phase === 'rank') body = boardHTML(s, g.board || {}, name);
+    else if (g.kind === 'num' && g.reveal) body = revealHTML(s, name);
+    else body = `<div class="sx-tn">${x.ps.map((u) => `<span class="${live && g.done?.[u] ? 'done' : ''} ${!live && mi.has(u) ? 'minor' : ''}">${esc(name(u))}${!live && g.reveal?.[u] != null ? `<em>${esc(String(g.reveal[u]))}${mi.has(u) ? ' ★' : ''}</em>` : ''}</span>`).join('')}</div>`;
+    const won = !live && g.best && String(g.best).split('・').includes(x.name);
+    return `<div class="sx-tb ${won ? 'won' : ''}" style="--tc:${TEAM_COLORS[x.t % 6]}"><h2><span class="tdot"></span>${esc(x.name)}${act.length ? `<small><b>${dn}</b> / ${act.length}人</small>` : won ? '<small>勝ち</small>' : ''}</h2>${s.wait ? `<p class="sx-tr">${g.phase === 'guess' ? '投票が終わりました' : '開票が終わりました'}</p>` : !live && s.result?.text && g.kind === 'word' ? `<p class="sx-tr">${esc(s.result.text)}</p>` : ''}${body}</div>`;
+  };
+  const topic = g.kind === 'word' && g.phase === 'talk' && g.topic ? `<p class="sx-topic">${esc(g.topic)}</p>` : '';
+  return `<div class="sx teams ph-${g.phase}"><div class="sx-head"><span class="s-sub">${G_LABEL[g.kind]}　${esc(gPhaseText(g))}</span>${timeHTML(g, now)}</div>
+    <p class="sx-prompt">${esc(g.kind === 'num' && !live ? (g.best ? `${g.best}の勝ち！` : g.result?.text || '') : gPrompt(g, name))}</p>${topic}
+    <div class="sx-tg" style="--n:${T.length};--m:${big}">${T.map(box).join('')}</div></div>`;
+}
 // ---- 大画面（秘密は出さない）
 export function screenHTML(g, name, now) {
+  if (g.tm) return teamScreenHTML(g, name, now);
   const ps = gArr(g.players); const live = g.phase !== 'ended'; const numCheck = g.kind === 'num' && g.phase === 'result';
   const minors = new Set(gArr(g.minors));
   const doneN = live && g.actKey ? ps.filter((u) => g.done?.[u]).length : null;

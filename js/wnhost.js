@@ -4,16 +4,17 @@
 //   wwAct|nmAct/{key}/{pid}        : { k: 回（actKey）, v: 投票先・お題の答え・順位, at }。本人と司会だけが読める。締め切りまで入れ直せる
 //   wnUndo/{kind}                  : 1つ前の場面に戻すための記録（司会だけ。秘密も入るので game には置かない）
 //   wnWords/word/{id}: { a, b }    : 司会が足した言葉の組（司会だけ）
-import { esc } from './common.js?v=my8rharh';
-import { WORD_PAIRS, WORD_MIN, NUM_MIN, gArr, wList, gTop, wwStart, nmStart, numPicks, gForwardFn, gAutoFn, gForceEnd, wwGuessEnd, wwWinLose, numRankOn, numRounds, gPhaseText, gPrompt, G_LABEL, G_DESC, wordTopicPick, gPick, NUM_THEMES } from './wn.js?v=my8rharh';
-import { timeHTML, revealHTML, histHTML, boardHTML, startWnTicker } from './wnview.js?v=my8rharh';
+import { esc } from './common.js?v=my8rp5hd';
+import { teamOn, teamName } from './ui.js?v=my8rp5hd';
+import { wnTeams, subG, nmBest, WORD_PAIRS, WORD_MIN, NUM_MIN, gArr, wList, gTop, wwStart, nmStart, numPicks, gForwardFn, gAutoFn, gForceEnd, wwGuessEnd, wwWinLose, numRankOn, numRounds, gPhaseText, gPrompt, G_LABEL, G_DESC, wordTopicPick, gPick, NUM_THEMES } from './wn.js?v=my8rp5hd';
+import { timeHTML, revealHTML, histHTML, boardHTML, startWnTicker } from './wnview.js?v=my8rp5hd';
 
 const P = { word: { g: 'ww', sec: 'wwSec', act: 'wwAct' }, num: { g: 'nm', sec: 'nmSec', act: 'nmAct' } };
 const UNDO_MAX = 5;
 // 設定（この端末に覚える）。初期値は27旅行のアプリと同じ
 const DEF = {
-  word: { auto: true, minority: 1, talkMin: 3, voteSec: 60, runoff: true, tie: 'minor', guess: false, guessSec: 45, mode: 'random', pairFlip: false, topicOn: true, win: 50, lose: 0 },
-  num: { auto: true, limitMin: 3, max: 100, rounds: 1, rank: true, rankSec: 60, gapSec: 15 },
+  word: { auto: true, minority: 1, talkMin: 3, voteSec: 60, runoff: true, tie: 'minor', guess: false, guessSec: 45, mode: 'random', pairFlip: false, topicOn: true, win: 50, lose: 0, team: true },
+  num: { auto: true, limitMin: 3, max: 100, rounds: 1, rank: true, rankSec: 60, gapSec: 15, team: true, win: 50 },
 };
 
 export function initWN(c) {
@@ -79,7 +80,16 @@ export function initWN(c) {
         if (Object.keys(pts).length) {
           for (const [p, v] of Object.entries(pts)) u[`scores/${p}`] = (S.scores?.[p] || 0) + v;
           ng.settled = pts;
-          if (+o.win && wl.win.length) u['game/award'] = { key: db.key(), at: db.TS, pts: +o.win, note: `ワード人狼 ${ng.result.winner === 'minor' ? '少数派' : '多数派'}の勝ち`, pids: Object.fromEntries(wl.win.map((p) => [p, true])) };
+          if (+o.win && wl.win.length) u['game/award'] = { key: db.key(), at: db.TS, pts: +o.win, note: g.tm ? 'ワード人狼 勝った人' : `ワード人狼 ${ng.result.winner === 'minor' ? '少数派' : '多数派'}の勝ち`, pids: Object.fromEntries(wl.win.map((p) => [p, true])) };
+        }
+      }
+      // 数字ならべをチームごとに遊んだら、いちばん当たったチームに点（1回だけ）
+      if (k === 'num' && g.tm && ng.phase === 'ended' && !g.settled && +g.opts?.win) {
+        const b = nmBest(ng).best; const ps = b.flatMap((x) => x.ps); const v = +g.opts.win;
+        if (ps.length) {
+          for (const p of ps) u[`scores/${p}`] = (S.scores?.[p] || 0) + v;
+          ng.settled = Object.fromEntries(ps.map((p) => [p, v])); ng.best = b.map((x) => x.name).join('・');
+          u['game/award'] = { key: db.key(), at: db.TS, pts: v, note: `数字ならべ ${ng.best}の勝ち`.slice(0, 40), pids: Object.fromEntries(ps.map((p) => [p, true])) };
         }
       }
       ng.done = null;
@@ -149,8 +159,15 @@ export function initWN(c) {
 
   // ---- 始める
   const people = () => c.claimed();
-  const players = () => { const off = offSet(); return people().filter((p) => !off.has(p)); };
-  function startErr(k, o, n) {
+  // チームごとに遊ぶとき。チームに入っていない人は遊ぶ人から外れる
+  const byTeam = (k) => teamOn(S.game?.teams) && opt(k).team !== false;
+  const players = (k) => { const off = offSet(); return people().filter((p) => !off.has(p) && (!byTeam(k) || S.game.teams.members?.[p] != null)); };
+  const teamMap = (k, ps) => { if (!byTeam(k)) return null; const T = S.game.teams; const of = Object.fromEntries(ps.map((p) => [p, T.members[p]])); return { of, n: Object.fromEntries([...new Set(Object.values(of))].sort().map((t) => [`t${t}`, teamName(T, t)])) }; };
+  // 画面をチームごとに分けて並べる
+  const each = (g, fn) => (g.tm ? wnTeams(g).map((x) => { const h = fn(subG(g, x.t)); return h ? `<div class="wn-team" data-t="${x.t}"><h3>${esc(x.name)}</h3>${h}</div>` : ''; }).join('') : fn(g));
+  function startErr(k, o, n, ps = null) {
+    const tm = ps && teamMap(k, ps);
+    if (tm) { if (!ps.length) return 'ログインしている人が、まだどのチームにもいません'; for (const x of wnTeams({ tm, players: ps })) { const e = startErr(k, o, x.ps.length); if (e) return `${x.name}：${e}`; } return null; }
     const min = k === 'word' ? WORD_MIN : NUM_MIN;
     if (n < min) return `${G_LABEL[k]}は${min}人以上で遊べます（いま ${n}人）`;
     if (k === 'word' && o.minority * 2 >= n) return '少数派は、遊ぶ人の半分より少なくしてください';
@@ -158,18 +175,18 @@ export function initWN(c) {
     return null;
   }
   async function start(k) {
-    const ps = players(); const o = opt(k);
-    const e = startErr(k, o, ps.length); if (e) return toast(e);
+    const ps = players(k); const o = opt(k); const tm = teamMap(k, ps);
+    const e = startErr(k, o, ps.length, ps); if (e) return toast(e);
     const g = gOf(k); if (live(g) && !confirm(`いまの${G_LABEL[k]}をやめて配り直しますか？`)) return;
     const x = { now: db.now(), name };
     let r;
     if (k === 'word') {
       const pair = o.mode === 'pick' ? [form.word.a.trim().slice(0, 30), form.word.b.trim().slice(0, 30)] : null;
       const opts = { auto: o.auto, minority: +o.minority, talkMin: +o.talkMin, voteSec: +o.voteSec, runoff: o.runoff, tie: o.tie, guess: o.guess, guessSec: +o.guessSec, pairFlip: o.pairFlip, topicOn: o.topicOn, topic: form.word.topic.trim().slice(0, 80), win: +o.win, lose: +o.lose };
-      r = wwStart(ps, opts, pair, x, customPairs()); // 決めた言葉（pair）は game に残さない（参加者に読まれないように）
+      r = wwStart(ps, opts, pair, x, customPairs(), tm); // 決めた言葉（pair）は game に残さない（参加者に読まれないように）
     } else {
       const opts = { auto: o.auto, limitMin: +o.limitMin, max: +o.max, theme: form.num.theme.trim().slice(0, 80), rounds: +o.rounds, gapSec: +o.gapSec, rank: o.rank, rankSec: +o.rankSec };
-      r = nmStart(ps, opts, x);
+      opts.win = tm ? +o.win : 0; r = nmStart(ps, opts, x, tm);
     }
     const key = db.key();
     const u = { [`game/${P[k].g}`]: clean({ ...r.up, key, at: db.now() }), 'game/driver': db.uid, 'game/mode': k, [`wnUndo/${k}`]: null };
@@ -193,9 +210,12 @@ export function initWN(c) {
   const tog = (id, v) => `<input type="checkbox" data-wn-opt="${id}" ${v ? 'checked' : ''}>`;
   const field = (label, ctl) => `<label class="wn-f"><span>${label}</span>${ctl}</label>`;
   function setupHTML(k) {
-    const o = opt(k); const off = offSet(); const ppl = people(); const ps = players();
-    const err = startErr(k, o, ps.length);
-    const pick = `<div class="wn-grp"><div class="wn-gh">遊ぶ人（${ps.length}人）<small>タップで外す・入れる</small></div><div class="chips">${ppl.map((p) => `<button class="chip ${off.has(p) ? '' : 'on'}" data-act="wn-pp" data-pid="${p}">${esc(c.nameOf(p))}</button>`).join('') || '<span class="muted">ログインしている人がまだいません</span>'}</div>
+    const o = opt(k); const off = offSet(); const ppl = people(); const ps = players(k); const T = S.game?.teams; const bt = byTeam(k);
+    const err = startErr(k, o, ps.length, ps);
+    const chip = (p) => `<button class="chip ${off.has(p) ? '' : 'on'}" data-act="wn-pp" data-pid="${p}">${esc(c.nameOf(p))}</button>`; const noT = bt ? ppl.filter((p) => T.members?.[p] == null) : [];
+    const teamBox = teamOn(T) ? `<div class="wn-grp">${field('チームごとに分かれて遊ぶ', tog('team', bt))}${bt && k === 'num' ? field('いちばん当たったチームの全員に', sel('win', [[0, 'なし'], [30, '+30点'], [50, '+50点'], [100, '+100点'], [200, '+200点']], o.win)) : ''}
+      ${bt ? `<p class="hint">${k === 'word' ? 'チームの中だけで話して投票します。少数派の人数は1チームあたり。言葉は全チーム同じ組です。' : 'チームごとに数字を配り、チームの中だけで並びます。お題と時間は全チーム共通です。順位表を埋める設定のとき、正解の割合で勝ちを決めます。'}</p>` : ''}</div>` : '';
+    const pick = `${teamBox}<div class="wn-grp"><div class="wn-gh">遊ぶ人（${ps.length}人）<small>タップで外す・入れる</small></div>${bt ? Array.from({ length: T.n || 2 }, (_, i) => { const m = ppl.filter((p) => T.members?.[p] === i); return `<h3 class="wn-th">${esc(teamName(T, i))}（${m.filter((p) => !off.has(p)).length}人）</h3><div class="chips">${m.map(chip).join('') || '<span class="muted">まだだれもログインしていません</span>'}</div>`; }).join('') + (noT.length ? `<p class="muted">チームなしで遊ばない人：${noT.map((p) => esc(c.nameOf(p))).join('・')}</p>` : '') : ''}<div class="chips">${bt ? '' : ppl.map(chip).join('') || '<span class="muted">ログインしている人がまだいません</span>'}</div>
       <div class="row gap"><button class="btn sm ghost" data-act="wn-pp-all">全員を入れる</button></div></div>`;
     let body;
     if (k === 'word') {
@@ -250,6 +270,7 @@ export function initWN(c) {
   }
   function secretsHTML(k, g) {
     if (!showAns || g.phase === 'ended') return '';
+    if (g.tm) return each(g, (s) => secretsHTML(k, s));
     const ps = gArr(g.players);
     const v = (u) => (k === 'word' ? K[k].sec[u]?.word : K[k].sec[u]?.number) ?? '…';
     const order = k === 'num' ? [...ps].sort((a, b) => (K[k].sec[a]?.number ?? 0) - (K[k].sec[b]?.number ?? 0)) : ps;
@@ -262,7 +283,7 @@ export function initWN(c) {
     const btn = (label, act, cls = 'primary') => `<button class="btn ${cls}" data-act="${act}" data-k="${k}">${label}</button>`;
     let next = '';
     if (k === 'word') next = g.phase === 'talk' ? btn('話し合いを終えて投票へ', 'wn-next') : g.phase === 'vote' ? btn('開票する', 'wn-next')
-      : g.phase === 'guess' ? `${btn('締め切って判定する', 'wn-next')}${btn('当たりにする（逆転）', 'wn-hit', 'sm')}${btn('はずれにする', 'wn-miss', 'sm')}` : '';
+      : g.phase === 'guess' ? `${btn('締め切って判定する', 'wn-next')}${g.tm ? wnTeams(g).filter((x) => g.tr?.[`t${x.t}`]?.guess).map((x) => `<span class="wn-hm">${esc(x.name)} <button class="btn sm" data-act="wn-hit" data-k="word" data-t="${x.t}">当たり</button><button class="btn sm" data-act="wn-miss" data-k="word" data-t="${x.t}">はずれ</button></span>`).join('') : `${btn('当たりにする（逆転）', 'wn-hit', 'sm')}${btn('はずれにする', 'wn-miss', 'sm')}`}` : '';
     else next = g.phase === 'result' ? btn(`次の回へ（第${(g.round ?? 1) + 1}回）`, 'wn-next') : g.phase === 'play' && numRankOn(g) ? btn('順位表へ進む', 'wn-next') : g.phase === 'rank' ? btn('締め切って答え合わせ', 'wn-next')
       : live(g) ? btn(numRounds(g) > 1 ? `第${g.round ?? 1}回の答え合わせ` : '終了して答え合わせ', 'wn-next') : '';
     const L = gArr(undo[k]); const canUndo = L.length && !g.settled && JSON.parse(L[L.length - 1].g || '{}').key === g.key;
@@ -274,14 +295,14 @@ export function initWN(c) {
       <p class="hint">戻すと、その場面の投票・回答はやり直し（最大5回。点を配ったあとは戻せない）。</p></div>`;
     const topic = k === 'word' && live(g) ? `<div class="wn-grp"><div class="wn-gh">話題のお題</div><p class="wn-topic">${g.topic ? esc(g.topic) : '<span class="muted">出していない</span>'}</p>
       <div class="row gap wrap"><button class="btn sm" data-act="wn-topic-rnd">↻ ランダムで変える</button><input id="wnTopicIn" maxlength="80" placeholder="入力して変える"><button class="btn sm" data-act="wn-topic-set">変える</button>${g.topic ? '<button class="btn sm ghost" data-act="wn-topic-off">消す</button>' : ''}</div></div>` : '';
-    const nb = k === 'num' && g.phase === 'rank' ? `<div class="wn-grp"><div class="wn-gh">みんなの順位表（小さい順）</div>${boardHTML(g, numPicks(g, X(k)), name)}</div>` : '';
+    const nb = k === 'num' && g.phase === 'rank' ? `<div class="wn-grp"><div class="wn-gh">みんなの順位表（小さい順）</div>${each(g, (s) => boardHTML(s, numPicks(g, X(k)), name))}</div>` : '';
     const settled = g.settled ? `<p class="muted">点：${Object.entries(g.settled).map(([p, v]) => `${esc(name(p))} ${v > 0 ? '+' : ''}${v}`).join('・')}</p>` : '';
     const log = `<details class="qjump wn-log" data-keep="wnlog"><summary>進行のログ（${gArr(g.log).length}）</summary><ol>${gArr(g.log).map((l) => `<li>${esc(l.text)}${l.detail ? `<pre>${esc(l.detail)}</pre>` : ''}</li>`).join('')}</ol></details>`;
     return `<div class="card wn-panel"><div class="qhead"><span class="qno">${G_LABEL[k]}</span><span class="phase">${esc(gPhaseText(g))}</span>${timeHTML(g, db.now())}</div>
       <p class="qtext">${esc(gPrompt(g, name))}</p>${c.destBar(k)}${c.driverNote()}
       ${g.opts?.auto && live(g) ? '<p class="hint">自動の司会がオン：全員がそろうか時間切れで次へ進みます（この端末を開いたままにしてね）。</p>' : ''}
       <div class="row wrap gap">${next}<button class="btn sm ${showAns ? 'on' : ''}" data-act="wn-ans">${showAns ? '答えを隠す' : '答えを見る'}</button></div>
-      ${topic}${progressHTML(k, g)}${nb}${secretsHTML(k, g)}${revealHTML(g, name)}${histHTML(g, name)}${settled}${ctl}${log}
+      ${topic}${progressHTML(k, g)}${nb}${secretsHTML(k, g)}${each(g, (s) => (g.tm && s.result && g.phase === 'ended' ? `<p class="wn-tr">${esc(s.result.text)}</p>` : '') + revealHTML(s, name) + histHTML(s, name))}${settled}${ctl}${log}
       <div class="row wrap gap">${live(g) ? '' : `<button class="btn primary" data-act="wn-again" data-k="${k}">もう一度遊ぶ（設定へ）</button>`}<button class="btn sm ghost" data-act="wn-clear" data-k="${k}">${G_LABEL[k]}を片付ける（みんな元の画面へ）</button></div></div>`;
   }
   // 参加者の状況の一覧
@@ -310,8 +331,8 @@ export function initWN(c) {
       case 'wn-book-del': await db.set(`wnWords/word/${d.id}`, null); return true;
       case 'wn-start': await start(d.k); return true;
       case 'wn-next': { const g = gOf(k); const fn = g && gForwardFn(g); if (fn) await step(k, fn); return true; }
-      case 'wn-hit': await step('word', wwGuessEnd, true); return true;
-      case 'wn-miss': await step('word', wwGuessEnd, false); return true;
+      case 'wn-hit': await step('word', wwGuessEnd, true, d.t != null ? +d.t : null); return true;
+      case 'wn-miss': await step('word', wwGuessEnd, false, d.t != null ? +d.t : null); return true;
       case 'wn-force': if (confirm('ここで終えて答えを公開しますか？')) await step(k, gForceEnd); return true;
       case 'wn-undo': await undoStep(k); return true;
       case 'wn-time': await addTime(k, +d.ms); return true;
