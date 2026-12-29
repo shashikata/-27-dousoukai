@@ -1,13 +1,13 @@
 // 司会画面。判定・集計・得点計算はすべてここで行う。
-import { initDB } from './db.js?v=my8qpqw4';
-import { parse, check, has8, sortHand, TITLES } from './dfg.js?v=my8qpqw4';
-import { GlassKit } from './glass.js?v=my8qpqw4';
-import { SAMPLE_QS } from './samples.js?v=my8qpqw4';
-import { initMemo } from './memo.js?v=my8qpqw4';
-import { initWN } from './wnhost.js?v=my8qpqw4';
-import { cardHTML, deck, deckCount, shuffle, dropPairs, splitTables, seatOrder, nextActive, isJoker, rankOf } from './baba.js?v=my8qpqw4';
-import { $, esc, arr, QTYPES, loginKey, normPass, idOf, passOf, pad2, normalizeAnswer, isCorrectText, speedScore, bingoCard, bingoStatus, bingoLetter, keepAwake } from './common.js?v=my8qpqw4';
-import { gReady, relaySeq, isNums, numsOf, relayWait, RELAY_WAIT, secUnit, limText, SCR_LAYOUTS, scrLayout, SCR_AREAS, SHAPES, TYPE_SHORT, connBanner, toast, minhayaShown, startTicker, pageURL, withParams, rosterList, ranking, choiceHTML, dispName as pubDispName, stateKey, phoneMode, SCREEN_NAMES, drawTimer, drawEnd, teamScores, teamName, TEAM_COLORS, shrinkImage, qimgLoader , infoHTML, barAttrs, secAttrs, qTimerSource , ONLY_TYPES, onlyOf , relayNow, bankText } from './ui.js?v=my8qpqw4';
+import { initDB } from './db.js?v=my8r4tgx';
+import { parse, check, has8, sortHand, TITLES } from './dfg.js?v=my8r4tgx';
+import { GlassKit } from './glass.js?v=my8r4tgx';
+import { SAMPLE_QS } from './samples.js?v=my8r4tgx';
+import { initMemo } from './memo.js?v=my8r4tgx';
+import { initWN } from './wnhost.js?v=my8r4tgx';
+import { cardHTML, deck, deckCount, shuffle, dropPairs, splitTables, seatOrder, nextActive, isJoker, rankOf } from './baba.js?v=my8r4tgx';
+import { $, esc, arr, QTYPES, loginKey, normPass, idOf, passOf, pad2, normalizeAnswer, isCorrectText, speedScore, bingoCard, bingoStatus, bingoLetter, keepAwake } from './common.js?v=my8r4tgx';
+import { gReady, relaySeq, isNums, numsOf, relayWait, RELAY_WAIT, secUnit, limText, SCR_LAYOUTS, scrLayout, SCR_AREAS, SHAPES, TYPE_SHORT, connBanner, toast, minhayaShown, startTicker, pageURL, withParams, rosterList, ranking, choiceHTML, dispName as pubDispName, stateKey, phoneMode, SCREEN_NAMES, drawTimer, drawEnd, teamScores, teamName, TEAM_COLORS, shrinkImage, qimgLoader , infoHTML, barAttrs, secAttrs, qTimerSource , ONLY_TYPES, onlyOf , relayNow, bankText } from './ui.js?v=my8r4tgx';
 qTimerSource(() => S.game?.q);
 
 const S = { admins: undefined, settings: null, roster: null, claims: null, qbank: null, game: null, scores: null, bingo: null, invites: null, secrets: null, results: null, answers: {}, buzz: {} };
@@ -71,6 +71,7 @@ const glassMode = GlassKit({ root: '.run-grid', title: '#modebar .on', pane: '#r
 const glassSide = GlassKit({ root: '.side-card', title: '#sideTabs .on', pane: '.side-pane', tap: '#sideTabs button', open: false });
 // 場面（クイズの段階・投票・ワード人狼など）が変わったパネルだけを動かす
 const glassScene = ['#runPanel', '#runPanel2'].map((pane) => GlassKit({ root: '.run-main', title: pane, pane, box: { [pane]: '.card' }, tap: `${pane} .btn`, open: false }));
+const glassQz = GlassKit({ root: '.qz-left', title: '#qzRun', pane: '#qzRun', box: { '#qzRun': '.card' }, tap: '#qzRun .btn, #qList .btn', open: false });
 function sceneOf(m) {
   const g = S.game || {}; const ks = {
     quiz: () => [g.q?.key, g.q?.phase], vote: () => [g.vote?.key, g.vote?.phase], bingo: () => [S.bingo?.seed],
@@ -108,7 +109,7 @@ function startAdmin() {
   keepAwake();
   main.hidden = true;
   $('#tabs').hidden = false;
-  showTab('run');
+  showTab('run'); $('#qLineBox').open = localStorage.getItem('hostQLine') === '1'; $('#qLineBox').addEventListener('toggle', (e) => localStorage.setItem('hostQLine', e.target.open ? '1' : ''));
   const subs = { settings: 'settings', roster: 'roster', claims: 'claims', qbank: 'qbank', game: 'game', scores: 'scores', bingo: 'bingo', invites: 'adminInvites', secrets: 'secrets', results: 'results', voteLog: 'voteLog', photoThumbs: 'photoThumbs', photoMeta: 'photoMeta' };
   let songSeen = null; // 届いたら知らせる（開いたときに既にある分は知らせない）
   db.sub('songs', (v) => {
@@ -119,7 +120,8 @@ function startAdmin() {
   db.sub('paid', (v) => { PAID = v || {}; renderPaid(); });
   for (const [k, path] of Object.entries(subs)) {
     db.sub(path, (v) => {
-      S[k] = v; loaded[k] = true;
+      const first = !loaded[k]; S[k] = v; loaded[k] = true;
+      if (k === 'game' && first && v?.mode === 'quiz' && !$('#tab-run').hidden) showTab('qbank'); // クイズの途中で読み込み直した
       if (k === 'game') { syncSongs(); const o = $('#songPanel [data-songscr]'); if (o) o.checked = !v?.songs?.off; watchRound(); watchVote(); watchBaba(); watchDfg(); wn.watch(); }
       onChange(k);
     });
@@ -173,6 +175,42 @@ function renderInfo() {
   $('#hostInfo').textContent = `参加 ${claimedPids().length}/${r.length}人`;
 }
 
+// ---------- クイズ専用の画面（クイズタブ） ----------
+// 進行パネル・参加者の状況・大画面のコピーは1つだけ作って、開いているタブのほうへ移す（どちらのタブでも同じ続きを操作できる）
+const move = (n, to, after) => { const ref = after ? after.nextSibling : null; if (!n || (n.parentNode === to && (!after || n.previousElementSibling === after))) return; if (to.moveBefore && n.isConnected) { try { to.moveBefore(n, ref); return; } catch { /* 下で移す */ } } to.insertBefore(n, ref); };
+const onQuizTab = () => !$('#tab-qbank').hidden;
+const quizSlot = () => ((S.game?.mode || 'lobby') === 'quiz' ? $('#runPanel') : mode2 === 'quiz' ? $('#runPanel2') : null);
+const PHONE_TYPES = ['choice', 'majority', 'free', 'buzzer', 'minhaya']; // スマホで答える形式
+let qzPick = ''; // 右側を自分で切り替えたとき：'問題のキー:出題中か:list|stat'（次の問題・次の段階では自動に戻る）
+function layoutQuiz() {
+  const qt = onQuizTab(); const run = !$('#tab-run').hidden; if (!qt && !run) return;
+  const sl = qt ? quizSlot() : null; const L = $('.run-main');
+  for (const [p, bar] of [['#runPanel', '#modebar'], ['#runPanel2', '#modebar2']]) { if ($(p) === sl) move(sl, $('#qzRun')); else move($(p), L, $(bar)); }
+  move($('#statusPanel'), qt ? $('#qzStat') : $('.run-mid')); if (!qt && $('.run-mid').firstElementChild !== $('#statusPanel')) $('.run-mid').prepend($('#statusPanel'));
+  move($('.live-scr'), qt ? $('#qzLive') : $('.live-row')); if (!qt && $('.live-row').firstElementChild !== $('.live-scr')) $('.live-row').prepend($('.live-scr'));
+  if (!qt) return;
+  const g = sl ? G() : null; const on = !!g && PHONE_TYPES.includes(g.type) && g.phase !== 'ready'; const k = `${g?.key || ''}:${on ? 1 : 0}:`;
+  const want = qzPick.startsWith(k) ? qzPick.slice(k.length) : on ? 'stat' : 'list';
+  if ($('#qzStat').hidden !== (want !== 'stat')) { $('#qzStat').hidden = want !== 'stat'; $('#qzList').hidden = want !== 'list'; $('.qz-right').scrollTop = 0; }
+  for (const b of document.querySelectorAll('#qzSeg button')) { b.classList.toggle('on', b.dataset.qzr === want); b.setAttribute('aria-selected', b.dataset.qzr === want); }
+  $('#qzSeg').dataset.k = k;
+  setHTML($('#qzIdle'), sl || Date.now() - goQuizAt < 1200 ? '' : `<div class="card"><h2>クイズ</h2><p class="muted">いまは「${esc(MODES.find(([m]) => m === (S.game?.mode || 'lobby'))?.[1] || '')}」を出しています。</p><button class="btn primary big" data-act="mode" data-mode="quiz">クイズを始める${G() ? '（続きから）' : ''}</button></div>`);
+  setHTML($('#qzAns'), quizAnswerCard(g));
+}
+$('#qzSeg').addEventListener('click', (e) => { const b = e.target.closest('[data-qzr]'); if (b) { qzPick = $('#qzSeg').dataset.k + b.dataset.qzr; layoutQuiz(); } });
+let goQuizAt = 0;
+// 真ん中の下：いまの問題の解答（司会だけ）
+function quizAnswerCard(g) {
+  if (!g) return '<h2>解答</h2><p class="muted">問題を出すと、ここに解答が出ます。</p>';
+  const q = curQ(); const acc = acceptOf(q); let body = '';
+  if (g.type === 'choice' || g.type === 'majority') body = `<ul class="qa-list">${arr(q.choices).map((t, i) => `<li class="${g.type === 'choice' && i === q.answer ? 'hit' : ''}"><i>${SHAPES[i].mark}</i><b>${esc(t)}</b>${g.type === 'choice' && i === q.answer ? '<em>正解</em>' : ''}</li>`).join('')}</ul>${g.type === 'majority' ? '<p class="muted">一番多く選ばれた答えが正解（発表のとき決まる）</p>' : q.answer == null ? '<p class="warn">正解が未設定です。右の一覧の「編集」で設定できます</p>' : ''}`;
+  else if (g.type === 'points') body = '<p class="muted">決まった解答はありません。司会が点をあげる人を選びます。</p>';
+  else if (!acc.length) body = '<p class="warn">正解が未設定です。右の一覧の「編集」で設定できます</p>';
+  else if (g.type === 'relay') { const st = arr(g.phase === 'reveal' ? g.result?.steps : g.steps); const did = new Set(st.map((x) => x.i).filter((i) => i != null)); const num = g.fill || isNums(g); body = `<ul class="qa-list two">${acc.map((a, i) => `<li class="${did.has(i) ? 'hit' : ''}"><i>${num ? i + 1 : '・'}</i><b>${esc(num ? bankText(a) : a)}</b></li>`).join('')}</ul>`; }
+  else body = `<p class="qa-big">${esc(acc[0])}</p>${acc.length > 1 ? `<p class="muted">これも正解：${acc.slice(1).map(esc).join(' ／ ')}</p>` : ''}`;
+  return `<div class="row between"><h2>${g.type === 'hint' ? 'お題' : '解答'}</h2><span class="muted">司会だけに見えています</span></div>${body}`;
+}
+
 // ---------- タブ ----------
 function showTab(name) {
   if ($(`#tab-${name}`).hidden) glassTab.go();
@@ -180,12 +218,13 @@ function showTab(name) {
   for (const s of document.querySelectorAll('.tab')) s.hidden = s.id !== `tab-${name}`;
   if (name === 'roster') drawRosterTable();
   if (name === 'settings') renderSettings();
+  if (started) { layoutQuiz(); renderStatus(); }
 }
 $('#tabs').addEventListener('click', (e) => { const t = e.target.closest('button')?.dataset.tab; if (t) showTab(t); });
 
 // ---------- ヘルパー ----------
 // クイズのセクション。qbank/{qid}/set に名前、game/qsecs に並び（空のセクションもここに残る）。game/qset で出題するセクションを選ぶ（空なら全部）
-const secName = (v) => String(v ?? '').trim().slice(0, 20).replace(/^\*$/, '＊'); // '*' は「並べた順」の印なので名前には使わない
+const secName = (v) => String(v ?? '').trim().slice(0, 20).trim().replace(/^\*$/, '＊'); // '*' は「並べた順」の印なので名前には使わない
 const byOrder = () => Object.entries(S.qbank || {}).map(([id, q]) => ({ id, ...q, set: secName(q.set) })).sort((a, b) => (a.order ?? 0) - (b.order ?? 0) || (a.id < b.id ? -1 : 1));
 // 名前つきのセクションを並び順で（一覧に無い名前が問題に付いていたら後ろに足す）
 const secNames = () => [...new Set([...arr(S.game?.qsecs).map(secName), ...byOrder().map((q) => q.set)])].filter(Boolean);
@@ -218,7 +257,7 @@ function qNo(qs, i) {
   const q = qs[i]; if (!q || useLine() || !secNames().length) return { set: null, i, n: qs.length };
   const L = qs.filter((x) => x.set === q.set); return { set: q.set || null, i: L.findIndex((x) => x.id === q.id), n: L.length };
 }
-const noText = (qs, i) => { const x = qNo(qs, i); return `${x.set ? `${esc(x.set)} ` : ''}第${x.i + 1}問`; };
+const noText = (qs, i) => { const x = qNo(qs, i); return `${x.set ? `${esc(x.set)} ` : curSet() === '' && !useLine() ? 'セクションなし ' : ''}第${x.i + 1}問`; };
 // セクションを1つ選んで出しているときの、次のセクション（問題が入っているもの）
 const nextSec = () => { const s = useLine() ? null : curSet(); if (s == null) return null; const L = qsetNames(); return L[L.indexOf(s) + 1] ?? null; };
 function setBar() {
@@ -246,7 +285,8 @@ const nameOf = (pid) => (S.roster?.[pid] ? dispName(S.roster[pid]) : '（不明�
 const pubName = (pid) => (S.roster?.[pid] ? pubDispName(S.roster[pid]) : '');
 const G = () => S.game?.q;
 // いまの問題が一覧の何番目か（途中で並べ替えても、次・前がずれないように問題そのもので探す）
-const qPos = (g) => { const i = runQs().findIndex((q) => q.id === g.qid); return i >= 0 ? i : useLine() ? -1 : g.index; }; // 並べた順に入っていない問題のときは -1（次は1番目から）
+const qPos = (g) => { const i = runQs().findIndex((q) => q.id === g.qid); return i >= 0 ? i : useLine() ? -1 : Math.min(g.index, runQs().length) - 1; }; // 並べた順に入っていない問題のときは -1（次は1番目から）。出題中の問題をほかのセクションへ動かしたときは、空いた場所の次から
+const qPrev = (g) => { const p = qPos(g); return runQs()[p]?.id === g.qid ? p - 1 : p; };
 const curQ = () => (G() ? S.qbank?.[G().qid] || {} : {});
 const acceptOf = (q) => arr(q.accept);
 
@@ -311,6 +351,8 @@ function panelHTML(m) {
   return lobbyPanel();
 }
 const setMode = busyWrap(async (mode) => {
+  // クイズにしたらクイズ専用の画面へ。ほかのモードにしたら進行へ戻る（押した端末だけ）
+  if (mode === 'quiz') { goQuizAt = Date.now(); if (!onQuizTab()) showTab('qbank'); } else if (onQuizTab()) showTab('run');
   const upd = { mode, driver: db.uid };
   if (mode === 'ranking') upd.rankAt = db.TS;
   if (mode === 'bingo' && !S.bingo?.seed) await newBingo();
@@ -336,7 +378,9 @@ function renderRun() {
   const sc = [sceneOf(m), m2 && sceneOf(m2)]; const was0 = renderRun.sc || []; const vis = renderRun.m !== undefined && !$('#tab-run').hidden;
   if (renderRun.m !== mk) { if (vis) { glassMode.go(); cardsChg = true; } }
   else if (vis) sc.forEach((s, i) => { if (s && s !== was0[i]) glassScene[i].go(); });
+  else if (onQuizTab() && quizSlot()) { const i = quizSlot() === el ? 0 : 1; if (was0[i] && sc[i] !== was0[i]) glassQz.go(); }
   renderRun.m = mk; renderRun.sc = sc;
+  layoutQuiz();
   setHTML(el, panelHTML(m));
   const el2 = $('#runPanel2'); const j2 = el2.querySelector('.qjump')?.open;
   el2.hidden = !m2; setHTML(el2, m2 ? panelHTML(m2) : '');
@@ -407,7 +451,7 @@ function renderStatus() {
   const el = $('#statusPanel'); if (!el) return;
   const all = rosterList(S.roster);
   const inn = all.filter((r) => S.claims?.[r.pid]); const out = all.filter((r) => !S.claims?.[r.pid]);
-  const m = S.game?.mode || 'lobby'; const g = G();
+  const m = onQuizTab() && quizSlot() ? 'quiz' : S.game?.mode || 'lobby'; const g = G(); // クイズの画面ではいつもクイズの状況
   let title = '参加者の状況'; let sum = `ログイン <b>${inn.length}</b> / ${all.length}`;
   const sb = sepBusy();
   let cell = (r) => (r.noQuiz ? { cls: '', v: 'クイズ見学（タップで参加）', act: 'quiz-toggle' } : { cls: 'done', v: 'ログイン中', act: 'quiz-toggle' });
@@ -710,9 +754,9 @@ function quizPanel() {
     ${redo ? `<div class="row wrap gap qopts">${redo}</div>` : ''}
     <div class="qnext"><span class="qnext-l">${nx ? `次：${noText(qs, pos + 1)} <span class="tag t-${nx.type}">${TYPE_SHORT[nx.type]}</span> ${esc(String(nx.text || '').slice(0, 30))}` : ns != null ? `次：${esc(setLabel(ns))}（${esc(setLabel(curSet()))}はこれが最後）` : '次：ランキング（これが最後の問題）'}</span></div>
     <div class="navbar">
-      <button class="btn sm" data-act="q-prepare" data-i="${pos - 1}" ${pos > 0 ? '' : 'disabled'} title="←キー">‹ 前の問題</button>
+      <button class="btn sm" data-act="q-prepare" data-i="${qPrev(g)}" ${qPrev(g) >= 0 ? '' : 'disabled'} title="←キー">‹ 前の問題</button>
       <span class="navpos">第${no}問 / ${tot}</span>
-      <button class="btn sm" data-act="${pos + 1 < qs.length ? 'q-prepare' : 'mode'}" data-i="${pos + 1}" data-mode="ranking">${pos + 1 < qs.length ? '次の問題 ›' : 'ランキング ›'}</button>
+      <button class="btn sm" data-act="${nx ? 'q-prepare' : ns != null ? 'sec-next' : 'mode'}" data-i="${pos + 1}" data-mode="ranking">${nx ? '次の問題 ›' : ns != null ? '次のセクション ›' : 'ランキング ›'}</button>
     </div>${list}${RESET_BTN}</div>`;
 }
 // 時間のある形式（残り時間と時間調整を出す）
@@ -831,7 +875,7 @@ function nextStep(g, qs) {
 const resetQuiz = busyWrap(async () => {
   if (!confirm('クイズを最初の状態に戻しますか？\n\n消えるもの: いま出ている問題、みんなの回答、回答履歴\n残るもの: 登録した問題、出題する順番、名簿')) return;
   const zero = confirm('点数も全員0に戻しますか？\n\nOK＝0に戻す／キャンセル＝点数はそのまま');
-  await db.update('', { 'game/q': null, answers: null, buzz: null, results: null, hintWord: null, ...(zero ? { scores: null } : {}) });
+  await db.update('', { 'game/q': null, ...(useLine() ? {} : { 'game/qset': null }), answers: null, buzz: null, results: null, hintWord: null, ...(zero ? { scores: null } : {}) });
   toast(`クイズを初期化しました${zero ? '（点数も0）' : ''}`);
 });
 const redoQ = busyWrap(async () => {
@@ -849,7 +893,7 @@ const redoQ = busyWrap(async () => {
 });
 
 function answerLine(q, g) {
-  const row = (l, v, c = 'ans') => `<dt>${l}</dt><dd class="${c}">${v}</dd>`;
+  const row = (l, v, c = 'ans') => `<dt class="qa-a">${l}</dt><dd class="qa-a ${c}">${v}</dd>`; // クイズタブでは真ん中に出すので隠す（.qa-a）
   const acc = acceptOf(q).map(esc);
   if (g.type === 'choice') return row('正解', q.answer != null && SHAPES[q.answer] ? `${SHAPES[q.answer].mark} ${esc(arr(q.choices)[q.answer] ?? '')}` : '未設定', q.answer != null ? 'ans' : 'ans warn');
   if (g.type === 'majority') return row('正解', '一番多く選ばれた答え（発表のとき決まる）', 'muted');
@@ -1082,18 +1126,25 @@ function newRound(qid, fallback = 0, qs = runQs()) {
   if (!(mode2 === 'quiz' && S.game?.mode !== 'quiz')) u['game/mode'] = 'quiz'; // 「もう1つ」で進めているときは上のモードを変えない
   return u;
 }
-const prepareQ = busyWrap(async (i, force, sec) => { // sec: このセクションに切り替えてから、その i 番目
-  const qs = sec == null ? runQs() : inSec(sec); const q = qs[i]; if (!q) return;
+const prepareQ = busyWrap(async (i, force, sec, list) => { // sec: このセクションに切り替えてから、その i 番目。list: 一覧から直接出すとき
+  const qs = list || (sec == null ? runQs() : inSec(sec)); const q = qs[i]; if (!q) return;
   const old = G();
   if (!force && old && ['open', 'closed', 'judging'].includes(old.phase) && !confirm('今の問題がまだ終わっていません。次へ進みますか？（点数は入りません）')) return;
   if (G()?.key !== old?.key) return; // 確認している間に別の端末が進めていた
   const u = newRound(q.id, i, qs); if (sec != null) u['game/qset'] = sec;
   if (old && S.results?.[old.key] && !S.results[old.key].t) u[`results/${old.key}`] = null; // 判定の途中で離れた問題の○×の下書きを片付ける
   if (old?.type === 'hint') u[`hintWord/${old.key}`] = null;
+  if (u['game/mode'] && S.game?.mode !== 'quiz' && !onQuizTab()) { goQuizAt = Date.now(); showTab('qbank'); } // ロビーなどから始めたとき
   await db.update('', u);
 });
 
 const goSec = (n) => prepareQ(0, false, n);
+// 問題一覧の「出す」：いま出題している並びに無い問題なら、その問題のセクションに切り替えて出す（「並べた順」のときは並びはそのまま）
+function showQid(id) {
+  const at = (L) => L.findIndex((q) => q.id === id); const i = at(runQs()); if (i >= 0) return prepareQ(i);
+  if (useLine()) { const L = sortedQ(); return prepareQ(at(L), false, null, L); }
+  const s = secName(S.qbank?.[id]?.set); return prepareQ(at(inSec(s)), false, s);
+}
 const shuffled = (L) => { const a = [...L]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 const openQ = busyWrap(async () => {
   const g = G(); const q = curQ(); if (!g || g.phase !== 'ready') return;
@@ -1424,16 +1475,21 @@ const doAward = busyWrap(async () => {
 
 // ---------- 問題の編集 ----------
 const qsel = new Set();
+const rowMore = new Set(); // 「…」を開いている行
 const secFold = new Set((() => { try { return JSON.parse(localStorage.getItem('hostSecFold')) || []; } catch { return []; } })()); // 閉じているセクション（この端末だけ）
+const foldSave = () => localStorage.setItem('hostSecFold', JSON.stringify([...secFold]));
+const foldMove = (a, b) => { const was = secFold.delete(a); if (b && was) secFold.add(b); foldSave(); }; // 名前を変えた・なくした・新しく作ったとき
 function renderQList() {
+  if (chipDrag) { chipDrag.dirty = true; return; } // つかんでいる間は描き替えない（離したあとに描く）
   const qs = sortedQ();
   for (const id of [...qsel]) if (!S.qbank?.[id]) qsel.delete(id);
   const bar = qs.length ? `<div class="qsel-bar row wrap gap"><button class="btn sm" data-act="qsel-all">${qsel.size === qs.length ? '選択を外す' : 'すべて選ぶ'}</button><button class="btn sm ghost ngt" data-act="qsel-del" ${qsel.size ? '' : 'disabled'}>選んだ${qsel.size}問を削除</button><span class="muted">左のチェックで選べる</span></div>` : '';
-  const names = secNames(); const line = qLine();
-  const row = (q, i, L) => `<div class="qrow ${qsel.has(q.id) ? 'sel' : ''}" data-drop-qline="@q:${q.id}">
+  const names = secNames(); const line = qLine(); const now = G()?.qid;
+  const row = (q, i, L) => `<div class="qrow ${qsel.has(q.id) ? 'sel' : ''} ${q.id === now ? 'cur' : ''}" data-drop-qline="@q:${q.id}">
     ${GRIP(q.id)}<input type="checkbox" class="qchk" data-id="${q.id}" ${qsel.has(q.id) ? 'checked' : ''} aria-label="選ぶ"><span class="qn">${i + 1}</span><span class="tag t-${q.type}">${TYPE_SHORT[q.type] || q.type}</span>${onlyOf(q) ? `<span class="tag">指定${Object.keys(q.only).length}人</span>` : ''}
-    <span class="qt dragq" data-pid="${q.id}">${esc(q.text)}<small>${esc(qSummary(q))}</small></span>
-    <span class="qbtns">${line.includes(q.id) ? `<span class="ql-in">${line.indexOf(q.id) + 1}番目</span>` : `<button class="btn sm" data-act="ql-add" data-id="${q.id}" title="出題する順番に入れる">順番へ</button>`}<button class="btn sm" data-act="q-up" data-id="${q.id}" ${i === 0 ? 'disabled' : ''} aria-label="上へ">↑</button><button class="btn sm" data-act="q-down" data-id="${q.id}" ${i === L.length - 1 ? 'disabled' : ''} aria-label="下へ">↓</button><button class="btn sm" data-act="q-edit" data-id="${q.id}">編集</button><button class="btn sm ghost" data-act="q-del" data-id="${q.id}">削除</button></span>
+    <span class="qt dragq" data-pid="${q.id}"><span class="qtx">${esc(q.text)}</span><small>${q.id === now ? '<em>出題中</em>' : ''}${line.includes(q.id) ? `<em>${line.indexOf(q.id) + 1}番目</em>` : ''}${esc(qSummary(q))}</small></span>
+    <span class="qbtns"><button class="btn sm" data-act="q-show" data-id="${q.id}" ${q.id === now ? 'disabled' : ''}>出す</button><button class="btn sm" data-act="q-edit" data-id="${q.id}">編集</button><button class="btn sm ghost" data-act="row-more" data-id="${q.id}" aria-expanded="${rowMore.has(q.id)}" aria-label="ほかの操作">…</button></span>
+    ${rowMore.has(q.id) ? `<span class="qbtns more">${line.includes(q.id) ? '' : `<button class="btn sm" data-act="ql-add" data-id="${q.id}">出題する順番に入れる</button>`}<button class="btn sm" data-act="q-up" data-id="${q.id}" ${i === 0 ? 'disabled' : ''} aria-label="上へ">↑</button><button class="btn sm" data-act="q-down" data-id="${q.id}" ${i === L.length - 1 ? 'disabled' : ''} aria-label="下へ">↓</button><button class="btn sm ghost ngt" data-act="q-del" data-id="${q.id}">削除</button></span>` : ''}
   </div>`;
   const setTool = qsel.size ? `<div class="qsel-to row wrap gap"><b>選んだ${qsel.size}問を</b>${names.map((n) => `<button class="btn sm" data-act="qsel-set" data-set="${esc(n)}">${esc(n)}へ</button>`).join('')}<button class="btn sm primary" data-act="qsel-new">＋ ${esc(newSecName())}を作って入れる</button>${names.length ? '<button class="btn sm ghost" data-act="qsel-set" data-set="">セクションから外す</button>' : ''}</div>` : '';
   const box = (n) => { const L = qs.filter((q) => q.set === n); if (!n && !L.length) return ''; const k = names.indexOf(n); const f = secFold.has(n); const a = `data-set="${esc(n)}"`;
@@ -1446,7 +1502,7 @@ function renderQList() {
 const GRIP = (id) => `<span class="qgrip dragq" data-pid="${id}" title="ドラッグで動かす" aria-hidden="true"><svg viewBox="0 0 10 16" width="10" height="16"><g fill="currentColor"><circle cx="2.5" cy="3" r="1.3"/><circle cx="7.5" cy="3" r="1.3"/><circle cx="2.5" cy="8" r="1.3"/><circle cx="7.5" cy="8" r="1.3"/><circle cx="2.5" cy="13" r="1.3"/><circle cx="7.5" cy="13" r="1.3"/></g></svg></span>`;
 function renderQLine() {
   if (!started || chipDrag) return;
-  const L = qLine(); const cur = G()?.qid; const all = sortedQ().length;
+  const L = qLine(); $('#qLineN').textContent = L.length ? `${L.length}問${useLine() ? '' : '（今は使っていない）'}` : '（自分で並べたいとき）'; const cur = G()?.qid; const all = sortedQ().length;
   setHTML($('#qLine'), `<div class="ql-box ${L.length ? '' : 'empty'}" data-drop-qline="">${L.map((id, i) => { const q = S.qbank[id];
     return `<div class="ql ${id === cur ? 'cur' : ''}" data-drop-qline="${id}">${GRIP(id)}<b class="qn">${i + 1}</b><span class="tag t-${q.type}">${TYPE_SHORT[q.type] || q.type}</span><span class="qt dragq" data-pid="${id}">${esc(q.text)}${id === cur ? '<small>いま出している問題</small>' : ''}</span>
       <span class="ql-b"><button class="btn sm" data-act="ql-mv" data-id="${id}" data-d="-1" ${i ? '' : 'disabled'} aria-label="上へ">↑</button><button class="btn sm" data-act="ql-mv" data-id="${id}" data-d="1" ${i < L.length - 1 ? '' : 'disabled'} aria-label="下へ">↓</button><button class="btn sm ghost" data-act="ql-del" data-id="${id}" aria-label="順番から外す">×</button></span></div>`; }).join('')}
@@ -1570,14 +1626,15 @@ async function moveQ(id, d) {
 
 // ids をセクション sec に入れる。at の問題の前（after なら後ろ）、at が無ければ最後
 async function moveToSec(ids, sec, at, after) {
-  ids = ids.filter((x) => S.qbank?.[x]); if (!ids.length || ids.includes(at)) return;
+  ids = ids.filter((x) => S.qbank?.[x]); if (!ids.length) return;
+  if (ids.includes(at)) { if (ids.every((x) => secName(S.qbank[x].set) === sec)) return; at = null; } // 選んだ問題の上に落とした：別のセクションから混ざっているなら、そこの最後へまとめる
   const all = sortedQ(); const rest = all.filter((q) => !ids.includes(q.id)); let i = at ? rest.findIndex((q) => q.id === at) : -1;
   if (i >= 0) i += after ? 1 : 0; else { i = rest.length; while (sec && i > 0 && rest[i - 1].set !== sec) i--; if (sec && !i) i = rest.length; }
   rest.splice(i, 0, ...ids.map((x) => ({ id: x, set: sec })));
   const u = secU(sec); rest.forEach((q, k) => { const o = S.qbank[q.id]; if (o.order !== k + 1) u[`qbank/${q.id}/order`] = k + 1; if (secName(o.set) !== q.set) u[`qbank/${q.id}/set`] = q.set || null; });
   await db.update('', u);
 }
-async function selToSec(sec) { const ids = sortedQ().map((q) => q.id).filter((x) => qsel.has(x)); if (!ids.length) return; await moveToSec(ids, sec); toast(sec ? `${ids.length}問を「${sec}」に入れました` : `${ids.length}問をセクションから外しました`); qsel.clear(); renderQList(); }
+async function selToSec(sec) { const ids = sortedQ().map((q) => q.id).filter((x) => qsel.has(x)); if (!ids.length) return; ids.forEach((x) => qsel.delete(x)); try { await moveToSec(ids, sec); } catch (e) { ids.forEach((x) => qsel.add(x)); renderQList(); throw e; } toast(sec ? `${ids.length}問を「${sec}」に入れました` : `${ids.length}問をセクションから外しました`); renderQList(); }
 
 const TYPE_ALIASES = { '4択': 'choice', 'よんたく': 'choice', choice: 'choice', '早押し': 'buzzer', buzzer: 'buzzer', '自由記述': 'free', '自由': 'free', '記述': 'free', free: 'free', '多数派': 'majority', majority: 'majority', 'みんはや': 'minhaya', 'みんはや風': 'minhaya', minhaya: 'minhaya', 'ポイント': 'points', 'ポイント付与': 'points', 'ゲーム': 'points', points: 'points', 'リレー': 'relay', '往復リレー': 'relay', '穴埋めリレー': 'relay', '穴埋め': 'relay', 'リレー往復': 'relay', '5ボンバー': 'relay', 'ボンバー': 'relay', relay: 'relay', 'ヒント': 'hint', 'ヒント当て': 'hint', hint: 'hint' };
 function parseTSV(text) {
@@ -1808,6 +1865,9 @@ document.addEventListener('click', async (e) => {
     case 'mode2-open': mb2Open = true; return renderRun();
     case 'mode2': { mode2 = d.mode || ''; if (!mode2) mb2Open = false; localStorage.setItem('hostMode2', mode2); if (mode2 === 'bingo' && !S.bingo?.seed) await newBingo(); return renderRun(); }
     case 'q-prepare': return tapOK(true) ? prepareQ(+d.i) : undefined;
+    case 'sec-next': { const n = nextSec(); return n != null && tapOK(true) ? goSec(n) : undefined; }
+    case 'q-show': return tapOK(true) ? showQid(d.id) : undefined;
+    case 'row-more': { if (rowMore.has(d.id)) rowMore.delete(d.id); else rowMore.add(d.id); return renderQList(); }
     case 'q-open': return openQ();
     case 'gain-toggle': return toggleGain(d.pid);
     case 'team-n': { const u = { n: +d.n }; for (const [p, t] of Object.entries(S.game?.teams?.members || {})) if (t >= +d.n) u[`members/${p}`] = null; return db.update('game/teams', u); } // 無くなったチームの人は「チームなし」に戻す
@@ -1861,20 +1921,22 @@ document.addEventListener('click', async (e) => {
       return db.update('game', { qset: v, q: null }); // 切り替えたら第1問から
     }
     case 'qsel-set': return selToSec(secName(d.set));
-    case 'qsel-new': return selToSec(newSecName());
-    case 'sec-add': { const n = newSecName(); await db.set('game/qsecs', [...secNames(), n]); toast(`「${n}」を作りました。問題をドラッグして入れてね`, 3500); [...document.querySelectorAll('#qList .qsec')].find((x) => x.dataset.sec === n)?.scrollIntoView({ block: 'center', behavior: 'smooth' }); return; }
+    case 'qsel-new': foldMove(newSecName()); return selToSec(newSecName());
+    case 'sec-add': { const n = newSecName(); foldMove(n); await db.set('game/qsecs', [...secNames(), n]); toast(`「${n}」を作りました。問題をドラッグして入れてね`, 3500); [...document.querySelectorAll('#qList .qsec')].find((x) => x.dataset.sec === n)?.scrollIntoView({ block: 'center', behavior: 'smooth' }); return; }
     case 'sec-mv': { const L = secNames(); const i = L.indexOf(d.set); const j = i + +d.d; if (i < 0 || j < 0 || j >= L.length) return; [L[i], L[j]] = [L[j], L[i]]; return db.set('game/qsecs', L); }
-    case 'sec-fold': { if (secFold.has(d.set)) secFold.delete(d.set); else secFold.add(d.set); localStorage.setItem('hostSecFold', JSON.stringify([...secFold])); return renderQList(); }
+    case 'sec-fold': { if (secFold.has(d.set)) secFold.delete(d.set); else secFold.add(d.set); foldSave(); return renderQList(); }
     case 'sec-del': {
+      if (G()?.set === d.set) return toast(`「${d.set}」はいま出題中やから、なくされへん。別の問題に進んでからにしてね`, 3500);
       const L = byOrder().filter((q) => q.set === d.set); if (L.length && !confirm(`「${d.set}」をなくしますか？\n中の${L.length}問は消えずに「セクションなし」へ移ります。`)) return;
       const rest = secNames().filter((n) => n !== d.set); const u = { 'game/qsecs': rest.length ? rest : null, ...(S.game?.qset === d.set ? { 'game/qset': null } : {}) }; for (const q of L) u[`qbank/${q.id}/set`] = null;
-      return db.update('', u);
+      foldMove(d.set); return db.update('', u);
     }
     case 'qset-rename': {
       const old = d.set; const v = prompt('セクションの名前（20字まで）', old); if (v == null) return; const n = secName(v); if (!n || n === old) return;
       if (secNames().includes(n)) return toast(`「${n}」はもうあるで。別の名前にしてね`);
       const u = { 'game/qsecs': secNames().map((x) => (x === old ? n : x)) }; for (const q of byOrder()) if (q.set === old) u[`qbank/${q.id}/set`] = n;
       if (S.game?.qset === old) u['game/qset'] = n; if (G()?.set === old) u['game/q/set'] = n;
+      foldMove(old, n);
       return db.update('', u);
     }
     case 'step': { if ((d.sig && d.sig !== stepSig()) || !tapOK(true)) return; const g = G(); const st = g && nextStep(g, runQs()); return st?.run(); }
@@ -2010,7 +2072,7 @@ document.addEventListener('click', async (e) => {
     case 'reset-scores': if (confirm('全員の点数を0にしますか？')) await db.remove('scores'); return;
     case 'reset-all':
       if (confirm('点数・回答・ビンゴをすべて消して、ロビーに戻しますか？') && confirm('本当に消しますか？元に戻せません。')) {
-        await db.update('', { game: { mode: 'lobby', driver: db.uid, qline: S.game?.qline ?? null, qset: S.game?.qset ?? null, qsecs: S.game?.qsecs ?? null }, answers: null, buzz: null, scores: null, bingo: null, results: null });
+        await db.update('', { game: { mode: 'lobby', driver: db.uid, qline: S.game?.qline ?? null, qset: useLine() ? '*' : null, qsecs: S.game?.qsecs ?? null }, answers: null, buzz: null, scores: null, bingo: null, results: null });
         toast('リセットしました');
       }
       return;
@@ -2035,7 +2097,8 @@ $('#awardPanel').addEventListener('input', (e) => { if (e.target.id === 'awardPt
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape' && !$('#scrModal').hidden && !document.fullscreenElement) return $('#scrClose').click();
   if (!started || e.target.closest('input, textarea, select, dialog') || e.metaKey || e.ctrlKey || e.altKey) return;
-  if ($('#tab-run').hidden) return;
+  const qt = onQuizTab() && S.game?.mode === 'quiz'; if ($('#tab-run').hidden && !qt) return;
+  if (qt && e.key === ' ' && e.target.closest('.qz-right, .qz-mid')) return; // 一覧のボタンを選んでいるときのスペースは、そのボタンに使う
   const g = G();
   if (e.key === 'ArrowRight' || e.key === ' ') {
     e.preventDefault(); if (e.repeat) return;
@@ -2043,7 +2106,7 @@ document.addEventListener('keydown', (e) => {
     if (S.game?.mode === 'photos') return stepPhoto(1);
     if (S.game?.mode === 'quiz' && g && tapOK(true)) nextStep(g, runQs())?.run();
   } else if (e.key === 'ArrowLeft' && S.game?.mode === 'photos') stepPhoto(-1);
-  else if (e.key === 'ArrowLeft' && !e.repeat && S.game?.mode === 'quiz' && g && qPos(g) > 0 && tapOK(true)) prepareQ(qPos(g) - 1);
+  else if (e.key === 'ArrowLeft' && !e.repeat && S.game?.mode === 'quiz' && g && qPrev(g) >= 0 && tapOK(true)) prepareQ(qPrev(g));
 });
 
 // ---------- チーム戦 ----------
@@ -2074,18 +2137,18 @@ const DRAGS = [
   // 出題する順番：一覧から入れる・中で並べ替える。スマホでは左の点々だけがつまみ（文字の所は画面のスクロールに使う）
   //   一覧の中で落とすとセクションの移動・並べ替え（行き先は '@q:問題' か '@s:セクション'）、右の箱に落とすと出題する順番
   { sel: '#qList .dragq, #qLine .dragq', zone: 'data-drop-qline', half: true, scroll: true, skip: (e, c) => e.pointerType !== 'mouse' && !c.classList.contains('qgrip'),
-    many: (c) => (c.closest('#qList') && qsel.has(c.dataset.pid) ? sortedQ().map((q) => q.id).filter((x) => qsel.has(x)) : [c.dataset.pid]),
+    many: (c, d) => (d.from && qsel.has(c.dataset.pid) ? sortedQ().map((q) => q.id).filter((x) => qsel.has(x)) : [c.dataset.pid]),
     label: (c, ids) => String(S.qbank?.[ids[0]]?.text || '').slice(0, 20) + (ids.length > 1 ? ` ほか${ids.length - 1}問` : ''),
     drop: async (pid, to, d) => {
-      if (to[0] === '@') { if (!d.c.closest('#qList')) return; const ids = d.k.many(d.c); const at = to[1] === 'q' ? to.slice(3) : null; await moveToSec(ids, at ? secName(S.qbank?.[at]?.set) : to.slice(3), at, d.low); if (ids.length > 1) qsel.clear(); return; }
-      const L = lineInsert(d.k.many(d.c), to || null, d.low); if (L) await setLine(L); }, after: () => { renderQList(); renderQLine(); } },
+      if (to[0] === '@') { if (!d.from) return; const ids = d.ids; const at = to[1] === 'q' ? to.slice(3) : null; if (ids.length > 1) ids.forEach((x) => qsel.delete(x)); await moveToSec(ids, at ? secName(S.qbank?.[at]?.set) : to.slice(3), at, d.low); return; }
+      const L = lineInsert(d.ids, to || null, d.low); if (L) await setLine(L); }, after: () => { renderQList(); renderQLine(); } },
   { sel: '#teamPanel .dragc', zone: 'data-drop-team', drop: async (pid, to) => { const cur = S.game?.teams?.members?.[pid]; const v = to === 'none' ? null : +to; if ((cur ?? null) !== v) await db.set(`game/teams/members/${pid}`, v); }, after: () => renderTeams() },
   { sel: '#screenPanel .scr-map .dragc', zone: 'data-drop-scr', drop: async (from, to) => { const L = scrShow(); const a = +from; const b = +to; if (a === b || !L[a] || !L[b]) return; [L[a], L[b]] = [L[b], L[a]]; await db.set('game/screen/show', L); }, after: () => renderRun() },
   { sel: '#deliverPanel .dragc', zone: 'data-drop-dlv', drop: async (pid, to) => { const ps = dsel.has(pid) ? [...dsel] : [pid]; const moving = ps.filter((p) => phoneMode(S.game, p) !== to); if (moving.length) await deliver(to, moving); else ps.forEach((p) => dsel.delete(p)); }, after: () => renderRun() },
 ];
 document.addEventListener('pointerdown', (e) => {
   if (e.button > 0) return;
-  for (const k of DRAGS) { const c = e.target.closest?.(k.sel); if (c && !k.skip?.(e, c)) { chipDrag = { k, pid: c.dataset.pid, c, x: e.clientX, y: e.clientY, on: false, ghost: null, zone: null }; return; } }
+  for (const k of DRAGS) { const c = e.target.closest?.(k.sel); if (c && !k.skip?.(e, c)) { chipDrag = { k, pid: c.dataset.pid, c, x: e.clientX, y: e.clientY, on: false, ghost: null, zone: null, from: !!c.closest('#qList') }; return; } }
 });
 // いま指（マウス）の下にある箱
 function chipZone(d) {
@@ -2096,8 +2159,10 @@ function chipZone(d) {
 // 長い一覧：画面の上や下の端まで持っていくと、つかんだまま送る
 function dragScroll(d) {
   d.raf = 0; if (chipDrag !== d) return;
-  const top = 130; const bot = innerHeight - 70; const v = d.py < top ? d.py - top : d.py > bot ? d.py - bot : 0;
-  if (v) { const y = scrollY; scrollBy(0, Math.max(-14, Math.min(14, v / 4))); if (scrollY !== y) chipZone(d); d.raf = requestAnimationFrame(() => dragScroll(d)); }
+  const col = d.c.closest('.qz-right'); const own = !!col && getComputedStyle(col).overflowY === 'auto' && col.scrollHeight > col.clientHeight; const r = own ? col.getBoundingClientRect() : null;
+  if (r && (d.px < r.left || d.px > r.right)) return; // 列の外に持っていったときは送らない（戻ったらまた動く）
+  const top = r ? r.top + 50 : 130; const bot = r ? Math.min(r.bottom, innerHeight) - 50 : innerHeight - 70; const v = d.py < top ? d.py - top : d.py > bot ? d.py - bot : 0;
+  if (v) { const el = own ? col : document.scrollingElement; const y = el.scrollTop; el.scrollTop = y + Math.max(-14, Math.min(14, Math.sign(v) * Math.max(1, Math.abs(v) / 4))); if (el.scrollTop !== y) chipZone(d); d.raf = requestAnimationFrame(() => dragScroll(d)); }
 }
 document.addEventListener('pointermove', (e) => {
   const d = chipDrag; if (!d) return;
@@ -2106,7 +2171,8 @@ document.addEventListener('pointermove', (e) => {
     d.on = true; d.c.classList.add('dragging');
     d.ghost = d.c.cloneNode(true); d.ghost.className = 'chip drag-ghost';
     const many = d.k.zone === 'data-drop-dlv' && dsel.has(d.pid) && dsel.size > 1;
-    if (d.k.label) d.ghost.textContent = d.k.label(d.c, d.k.many(d.c));
+    if (d.k.many) d.ids = d.k.many(d.c, d);
+    if (d.k.label) d.ghost.textContent = d.k.label(d.c, d.ids);
     if (many) d.ghost.textContent = `${nameOf(d.pid)} ほか${dsel.size - 1}人`;
     document.body.append(d.ghost);
   }
@@ -2116,7 +2182,7 @@ document.addEventListener('pointermove', (e) => {
 }, { passive: false });
 const endChipDrag = async (e) => {
   const d = chipDrag; if (!d) return; chipDrag = null;
-  if (!d.on) return; // ただのタップ
+  if (!d.on) { if (d.dirty) { renderQList(); renderQLine(); } return; } // ただのタップ
   d.ghost?.remove(); d.c.classList.remove('dragging'); d.zone?.classList.remove('drop-on', 'low');
   const swallow = (ev) => { ev.stopPropagation(); ev.preventDefault(); }; document.addEventListener('click', swallow, { capture: true }); setTimeout(() => document.removeEventListener('click', swallow, { capture: true }), 60);
   const to = e.type === 'pointerup' ? d.zone?.getAttribute(d.k.zone) : null;

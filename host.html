@@ -18,7 +18,7 @@ setTimeout(() => {
 </script>
 <!-- 開いたとき、動きの JS が読まれる前に中身を見せない（g-ready で外す。付け忘れても2.6秒で出る） -->
 <style>@media (prefers-reduced-motion:no-preference){@supports (clip-path:circle(1px at 0 0)){html:not(.g-ready) :is(#main,#tabBody){animation:g-pre 2.6s step-end both}}}@keyframes g-pre{from{opacity:0}to{opacity:1}}</style>
-<link rel="stylesheet" href="css/style.css?v=my8qpqw4">
+<link rel="stylesheet" href="css/style.css?v=my8r4tgx">
 </head>
 <body class="host">
 <header class="topbar">
@@ -29,7 +29,7 @@ setTimeout(() => {
 </header>
 <nav class="tabs" id="tabs" hidden>
   <button data-tab="run" class="on">進行</button>
-  <button data-tab="qbank">問題</button>
+  <button data-tab="qbank">クイズ</button>
   <button data-tab="roster">名簿</button>
   <button data-tab="memo">メモ</button>
   <button data-tab="settings">設定</button>
@@ -84,16 +84,22 @@ setTimeout(() => {
 </section>
 
 <section id="tab-qbank" class="tab" hidden>
-  <div class="qb-grid">
-  <div class="card">
-    <div class="row between wrap qb-head"><h2>問題一覧</h2><div class="row wrap gap"><label class="btn">ファイルから追加<input type="file" id="qAddFile" accept=".json,application/json" hidden></label><button class="btn" data-act="sec-add">＋ セクションを追加</button><button class="btn" data-act="q-samples">例題を追加</button><button class="btn primary" data-act="q-new">＋ 問題を追加</button></div></div>
-    <div id="qList"></div>
+ <!-- クイズ専用の画面。左=進行、中=大画面と解答、右=問題一覧（スマホで答える問題の間は解答状況）。進行パネル・状況・大画面の部品は進行タブと同じものを移して使う（host.js の layoutQuiz） -->
+ <div class="qz-grid">
+  <div class="qz-left"><div id="qzRun"></div><div id="qzIdle"></div></div>
+  <div class="qz-mid">
+   <div class="card qz-live"><div class="row between"><b>大画面</b><button class="btn sm" type="button" data-act="scr-view">大きく見る</button></div><div id="qzLive"></div></div>
+   <div class="card" id="qzAns"></div>
   </div>
-  <div class="card ql-card">
-    <h2>出題する順番</h2>
-    <div id="qLine"></div>
-  </div>
-  </div>
+  <div class="qz-right">
+   <div class="seg qz-seg" id="qzSeg" role="tablist"><button data-qzr="list" role="tab">問題一覧</button><button data-qzr="stat" role="tab">解答状況</button></div>
+   <div id="qzStat" hidden></div>
+   <div id="qzList">
+    <div class="card">
+     <div class="qb-head"><h2>問題一覧</h2><div class="row wrap gap"><label class="btn">ファイルから追加<input type="file" id="qAddFile" accept=".json,application/json" hidden></label><button class="btn" data-act="sec-add">＋ セクションを追加</button><button class="btn" data-act="q-samples">例題を追加</button><button class="btn primary" data-act="q-new">＋ 問題を追加</button></div></div>
+     <details class="ql-card" id="qLineBox"><summary data-drop-qline="">出題する順番<span class="muted" id="qLineN"></span></summary><div id="qLine"></div></details>
+     <div id="qList"></div>
+    </div>
   <details class="card">
     <summary>スプレッドシートから一括登録（TSV）</summary>
     <p class="hint">スプレッドシートで下の列順に作って、範囲をコピーしてそのまま貼り付け。1行目が「形式」なら見出しとして飛ばす。<br>
@@ -111,6 +117,9 @@ setTimeout(() => {
     </div>
     <p class="hint">写真も一緒に入る。復元すると今の問題は全部置き換わる（今の問題に足すだけなら、上の「ファイルから追加」）。</p>
   </details>
+   </div>
+  </div>
+ </div>
 </section>
 
 <section id="tab-roster" class="tab" hidden>
@@ -230,7 +239,7 @@ setTimeout(() => {
   </form>
 </dialog>
 
-<script type="module" src="js/host.js?v=my8qpqw4"></script>
+<script type="module" src="js/host.js?v=my8r4tgx"></script>
 <div id="scrModal" class="scr-modal" hidden><div class="scr-bar"><b id="scrTitle">大画面</b><button class="btn sm" type="button" id="scrFs">全画面</button><button class="btn sm" type="button" id="scrClose">閉じる</button></div><div class="scr-fit"><iframe id="scrFrame" title="大画面"></iframe></div></div>
 </body>
 </html>

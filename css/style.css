@@ -1422,7 +1422,7 @@ input.num.time { width: auto; min-width: 7.5em; }
 }
 /* PC：進行以外のタブは読みやすい幅に。設定は2列 */
 @media (min-width: 1200px) {
-  body.host .tab:not(#tab-run) { max-width: 1180px; }
+  body.host .tab:not(#tab-run):not(#tab-qbank) { max-width: 1180px; }
   #tab-settings { columns: 2; column-gap: 14px; }
   #tab-settings > .card { break-inside: avoid; }
 }
@@ -1549,17 +1549,46 @@ button.np { cursor: pointer; } button.np:active { background: color-mix(in srgb,
 .qsel-to { position: sticky; top: 108px; z-index: 6; margin: 0 0 10px; padding: 8px 10px; border-radius: 14px; border: .5px solid var(--sep); background: #1c1b22; align-items: center; }
 .qsel-to b { font-weight: 600; white-space: nowrap; }
 @media (max-width: 700px) { .qsel-to.wrap { flex-wrap: nowrap; overflow-x: auto; } .qsel-to .btn { flex: none; white-space: nowrap; } }
-@media (min-width: 700px) { #qList .qrow { padding: 4px 0; gap: 8px; } #qList .qrow .qt { flex-basis: 110px; } #qList .qbtns .btn { margin: 0; padding-inline: 9px; } #qList .qbtns { gap: 4px; } }
+.qb-head .row .btn { padding-inline: 11px; margin: 0; }
+#qList .qrow { padding: 5px 0; gap: 6px; } #qList .qrow .qt { flex: 1 1 90px; font-size: .93rem; } #qList .qrow .qn { width: 1.3em; }
+#qList .qtx { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+#qList .qt small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } #qList .qt em { font-style: normal; font-weight: 600; color: var(--accent); margin-right: 6px; }
+#qList .qbtns .btn { margin: 0; padding-inline: 9px; white-space: nowrap; } #qList .qbtns.more { flex: 1 1 100%; justify-content: flex-end; }
+#qList .qrow.cur { background: color-mix(in srgb, var(--accent) 16%, transparent); border-radius: 10px; }
+.qz-right .qsec { padding-inline: 8px; } .qz-right .qsec-b .btn { padding-inline: 8px; }
+@media (min-width: 1200px) { .qz-right .qsel-to { top: 0; } }
 .qsel-to .btn { margin: 0; }
 /* ---- 出題する順番（問題タブの右） ---- */
-.qb-grid { display: grid; gap: 14px; align-items: start; }
-.qb-grid > .card { margin: 0; min-width: 0; }
-.qb-grid + * { margin-top: 14px; }
+.qz-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; align-items: start; }
+.qz-grid .card { margin: 0 0 14px; min-width: 0; }
+.qz-left, .qz-mid, .qz-right { min-width: 0; }
+.qz-right { container-type: inline-size; }
+#qzIdle:empty { display: none; }
+.qz-live { padding-bottom: 10px; } .qz-live .live-scr { margin: 8px 0 0; } .qz-live figcaption { display: none; }
+.qz-seg { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; margin-bottom: 10px; padding: 4px; border-radius: 14px; background: var(--fill); }
+.qz-seg button { min-height: 38px; border: 0; border-radius: 10px; background: none; color: var(--text-2); font: inherit; font-weight: 600; cursor: pointer; }
+.qz-seg button.on { background: color-mix(in srgb, var(--accent) 26%, transparent); color: var(--text); }
+#qzRun .qjump { display: none; } /* 問題を選んで出すのは右の一覧から */
 @media (min-width: 900px) {
-  .qb-grid { grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); }
-  .ql-card { position: sticky; top: 118px; }
-  .ql-box { max-height: calc(100vh - 330px); overflow: auto; }
+  #qzRun .qa-a { display: none; }
+  .qz-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr); }
+  .qz-left { grid-row: 1 / span 2; } .qz-mid { grid-column: 2; } .qz-right { grid-column: 2; }
 }
+@media (min-width: 1200px) {
+  .qz-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr) minmax(0, 1.1fr); }
+  .qz-left { grid-row: 1; } .qz-right { grid-column: 3; }
+  body.host #tab-qbank { padding-bottom: 0; } .qz-left, .qz-mid, .qz-right { height: calc(100dvh - 126px); overflow: hidden auto; } /* 3列とも画面の高さに収めて、列ごとにスクロール */
+}
+.qa-big { margin: 8px 0; font-size: 1.7rem; font-weight: 600; line-height: 1.35; overflow-wrap: anywhere; color: var(--accent); }
+.qa-list { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 6px; }
+.qa-list.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.qa-list li { display: flex; align-items: center; gap: 8px; min-height: 40px; padding: 6px 10px; border-radius: 12px; background: var(--fill); }
+.qa-list i { flex: none; min-width: 1.3em; text-align: center; font-style: normal; color: var(--text-2); font-variant-numeric: tabular-nums; }
+.qa-list b { flex: 1; min-width: 0; font-weight: 600; overflow-wrap: anywhere; }
+.qa-list em { font-style: normal; font-size: .8rem; font-weight: 600; color: var(--ok, #30d158); }
+.qa-list li.hit { background: color-mix(in srgb, var(--ok, #30d158) 20%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ok, #30d158) 60%, transparent); }
+.ql-card { margin: 10px 0; } .ql-card > summary { padding: 10px 12px; border-radius: 12px; background: var(--fill); cursor: pointer; font-weight: 600; } .ql-card > summary .muted { margin-left: 8px; font-weight: 400; font-size: .85rem; }
+.ql-card > summary.drop-on { box-shadow: inset 0 0 0 2px var(--accent); }
 .qgrip { flex: none; display: grid; place-items: center; width: 28px; height: 36px; color: var(--text-3); cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; }
 .qgrip:hover { color: var(--accent); }
 .qt.dragq { cursor: grab; user-select: none; -webkit-user-select: none; }
