@@ -8,6 +8,7 @@ export const arr = (v) => (v == null ? [] : Array.isArray(v) ? v.filter((x) => x
 
 export const QTYPES = {
   choice: '4択（早いほど高得点）',
+  own: '人ごとに正解が違う（自分の出席番号など。自動で○×）',
   buzzer: '早押し（口頭で回答）',
   free: '自由記述',
   majority: '多数派が正解',
@@ -28,6 +29,12 @@ export function normalizeAnswer(s) {
 export function isCorrectText(input, acceptList) {
   const n = normalizeAnswer(input);
   return n !== '' && arr(acceptList).some((a) => normalizeAnswer(a) === n);
+}
+
+// 人ごとの正解（own）との照合。数字は「12」「12番」「０１２」を同じとみなす。正解は「／」区切りで何通りか書ける
+export function isOwnRight(input, right) {
+  const num = (s) => { const m = /^(\d+)(?:番|ばん)?$/.exec(normalizeAnswer(s)); return m ? +m[1] : null; }; const n = num(input);
+  return String(right ?? '').split(/[／|｜\n]/).some((r) => isCorrectText(input, [r]) || (n != null && num(r) === n));
 }
 
 // 4択の得点：正解なら 満点×(1 − 0.5×経過/制限) 、最低でも満点の半分

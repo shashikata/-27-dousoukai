@@ -18,7 +18,7 @@ setTimeout(() => {
 </script>
 <!-- 開いたとき、動きの JS が読まれる前に中身を見せない（g-ready で外す。付け忘れても2.6秒で出る） -->
 <style>@media (prefers-reduced-motion:no-preference){@supports (clip-path:circle(1px at 0 0)){html:not(.g-ready) :is(#main,#tabBody){animation:g-pre 2.6s step-end both}}}@keyframes g-pre{from{opacity:0}to{opacity:1}}</style>
-<link rel="stylesheet" href="css/style.css?v=my8sojlr">
+<link rel="stylesheet" href="css/style.css?v=my8wbewv">
 </head>
 <body class="host">
 <header class="topbar">
@@ -96,7 +96,7 @@ setTimeout(() => {
    <div id="qzStat" hidden></div>
    <div id="qzList">
     <div class="card">
-     <div class="qb-head"><h2>問題一覧</h2><div class="row wrap gap"><label class="btn">ファイルから追加<input type="file" id="qAddFile" accept=".json,application/json" hidden></label><button class="btn" data-act="sec-add">＋ セクションを追加</button><button class="btn" data-act="q-samples">例題を追加</button><button class="btn primary" data-act="q-new">＋ 問題を追加</button></div></div>
+     <div class="qb-head"><h2>問題一覧</h2><div class="row wrap gap"><button class="btn primary" data-act="q-new">＋ 問題を追加</button><button class="btn" data-act="sec-add">＋ セクション</button><label class="btn">ファイルから追加<input type="file" id="qAddFile" accept=".json,application/json" hidden></label><button class="btn ghost" data-act="q-samples">例題を追加</button></div></div>
      <details class="ql-card" id="qLineBox"><summary data-drop-qline="">出題する順番<span class="muted" id="qLineN"></span></summary><div id="qLine"></div></details>
      <div id="qList"></div>
     </div>
@@ -203,8 +203,9 @@ setTimeout(() => {
 <dialog id="qDialog">
   <form id="qForm" method="dialog">
     <h2 id="qFormTitle">問題</h2>
-    <label class="field">形式<select name="type" id="qType"></select></label>
-    <label class="field">セクション<select name="qset"></select></label>
+    <div class="qf-top"><label class="field">形式<select name="type" id="qType"></select></label>
+    <label class="field">セクション<select name="qset"></select></label></div>
+    <p class="hint" id="qTypeHint"></p>
     <label class="field">問題文<textarea name="text" rows="3" required></textarea></label>
     <div class="field">写真（任意・「これ誰？」などに）
       <img id="qImgPrev" class="qimg-prev" alt="" hidden>
@@ -219,29 +220,41 @@ setTimeout(() => {
       <div class="field">選択肢<span class="hint">（2〜4個。空欄は使わない）</span></div>
       <div class="choiceEdit" id="choiceEdit"></div>
     </div>
-    <label class="field" data-for="buzzer free minhaya relay hint">正解（「／」区切り。リレーは答えの候補を全部（発表のとき大画面に出る）。頭に ①②③ と番号を付けると、答える人が番号を選んで答える形になる。ヒント当てはお題を1つ。例: 富士山／ふじさん）<input name="accept" autocomplete="off"></label>
-    <label class="field" data-for="relay">フェイクの選択肢（正解じゃない選択肢。「／」区切り。入れると「選択肢を出す」が自動でオンになって、正解に混ざって並ぶ。1周・往復のとき）<input name="fakes" autocomplete="off" placeholder="例: りんご／みかん／もも"></label>
-    <label class="field" data-for="relay">運営メモ（解答例など。司会だけに見える）<textarea name="memo" rows="4" maxlength="4000" placeholder="例: りんご、みかん、もも…（「トマト」は×にする）"></textarea></label>
-    <div class="row wrap">
-      <label class="field small" data-for="choice majority free relay hint">制限時間(秒)<input name="limit" type="number" min="5" max="1800"></label>
-      <label class="field small">配点<input name="points" type="number" min="0" max="10000"></label>
-      <label class="field small" data-for="buzzer minhaya">誤答の減点<input name="penalty" type="number" min="0" max="10000"></label>
-      <label class="field small" data-for="minhaya">表示速度(文字/秒)<input name="cps" type="number" min="1" max="30"></label>
-      <label class="field small" data-for="relay">答える人数<input name="runners" type="number" min="1" max="30"></label>
-      <label class="field small chkf" data-for="relay">往復（1→5→5→1）<input name="back" type="checkbox"></label>
-      <label class="field small" data-for="choice majority free buzzer minhaya">代表者解答<select name="rep"><option value="">なし（全員）</option><option value="rep">代表者だけ</option><option value="sub">サブだけ</option><option value="both">代表者とサブ</option></select></label>
-      <label class="field small chkf" data-for="relay">選択肢を出す（正解欄の答えをバラバラの順で並べる。1周・往復のとき）<input name="opts" type="checkbox"></label>
-      <label class="field small chkf" data-for="relay">穴埋め（答えが全部出るまで順番に。×で次の人）<input name="fill" type="checkbox"></label>
+    <div class="field ac-box" data-for="own"><div class="row between"><b>1人ずつの正解</b><span class="muted" id="ownCount"></span></div>
+      <p class="hint">スプレッドシートの列を貼り付けると、下の人へ順番に入る。</p>
+      <div class="row wrap gap"><button class="btn sm" type="button" id="ownNo">名簿の番号を全員に入れる</button></div>
+      <div class="acards own" id="acOwn"></div>
     </div>
-    <p class="hint" id="qTypeHint"></p>
-    <div class="row between">
+    <div class="field ac-box" data-for="buzzer free minhaya relay hint"><b>正解</b>
+      <p class="hint" id="acHint"></p>
+      <div class="acards" id="acAccept" data-word="答え"></div>
+      <button class="btn sm" type="button" data-acadd="acAccept">＋ 答えを追加</button>
+      <label class="ac-num" data-for="relay"><input name="nums" type="checkbox"><span>番号をつける（答える人が番号を選んで答える形）</span></label>
+    </div>
+    <div class="field ac-box" data-for="relay"><b>フェイクの選択肢</b>
+      <p class="hint">正解じゃない選択肢。入れると「選択肢を出す」が自動でオンになって、正解に混ざって並ぶ（1周・往復のとき）</p>
+      <div class="acards" id="acFakes" data-word="フェイク"></div>
+      <button class="btn sm" type="button" data-acadd="acFakes">＋ フェイクを追加</button>
+    </div>
+    <div class="qf-opts">
+      <label class="field" data-for="choice majority free own relay hint">制限時間(秒)<input name="limit" type="number" min="5" max="1800" inputmode="numeric"></label>
+      <label class="field">配点<input name="points" type="number" min="0" max="10000" inputmode="numeric"></label>
+      <label class="field" data-for="buzzer minhaya">誤答の減点<input name="penalty" type="number" min="0" max="10000" inputmode="numeric"></label>
+      <label class="field" data-for="minhaya">表示速度(文字/秒)<input name="cps" type="number" min="1" max="30" inputmode="numeric"></label>
+      <label class="field" data-for="choice majority free own buzzer minhaya">答える人<select name="rep"><option value="">全員</option><option value="rep">代表者だけ</option><option value="sub">サブだけ</option><option value="both">代表者とサブ</option></select></label>
+      <label class="field" data-for="relay">答える人数<input name="runners" type="number" min="1" max="30" inputmode="numeric"></label>
+      <label class="field" data-for="relay">回り方<select name="way"><option value="">1周</option><option value="back">往復（1→5→5→1）</option><option value="fill">穴埋め（全部出るまで回る）</option></select></label>
+    </div>
+    <label class="ac-num" data-for="relay"><input name="opts" type="checkbox"><span>選択肢を出す（正解をバラバラの順で大画面に並べる。1周・往復のとき）</span></label>
+    <label class="field" data-for="relay">運営メモ（解答例など。司会だけに見える）<textarea name="memo" rows="4" maxlength="4000" placeholder="例: りんご、みかん、もも…（「トマト」は×にする）"></textarea></label>
+    <div class="row between qf-foot">
       <button class="btn" value="cancel" formnovalidate>やめる</button>
       <button class="btn primary" id="qSave" value="save">保存</button>
     </div>
   </form>
 </dialog>
 
-<script type="module" src="js/host.js?v=my8sojlr"></script>
+<script type="module" src="js/host.js?v=my8wbewv"></script>
 <div id="scrModal" class="scr-modal" hidden><div class="scr-bar"><b id="scrTitle">大画面</b><button class="btn sm" type="button" id="scrFs">全画面</button><button class="btn sm" type="button" id="scrClose">閉じる</button></div><div class="scr-fit"><iframe id="scrFrame" title="大画面"></iframe></div></div>
 </body>
 </html>

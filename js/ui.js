@@ -1,5 +1,5 @@
 // 3画面で共通の表示まわり
-import { esc, arr } from './common.js?v=my8sojlr';
+import { esc, arr } from './common.js?v=my8wbewv';
 
 // その人のスマホに出す画面。司会が「始める」で配信した画面（game/assign/{pid}）。phoneFollow なら司会のモードに合わせる
 export function phoneMode(game, pid) {
@@ -42,7 +42,7 @@ export const SHAPES = [
   { cls: 'c2', mark: '●', name: '黄' },
   { cls: 'c3', mark: '■', name: '緑' },
 ];
-export const TYPE_SHORT = { choice: '4択', buzzer: '早押し', free: '自由記述', majority: '多数派', minhaya: 'みんはや', relay: 'リレー', points: 'ポイント', hint: 'ヒント当て' };
+export const TYPE_SHORT = { choice: '4択', buzzer: '早押し', free: '自由記述', own: '人ごと', majority: '多数派', minhaya: 'みんはや', relay: 'リレー', points: 'ポイント', hint: 'ヒント当て' };
 
 // 接続が切れたら「再接続中…」を出す（つながる前の一瞬はちらつかないよう少し待つ）
 export function connBanner(db) {
@@ -372,5 +372,7 @@ export function infoHTML(info, roster, paid, { edit = '', me = null, compact = f
 }
 
 // 問題ごとの回答者の指定（game/q/only/{pid}: true。無ければ全員）。効くのは全員が答える形式だけ
-export const ONLY_TYPES = ['choice', 'majority', 'free', 'buzzer', 'minhaya'];
+// 人ごとに正解が違う問題は、問題では type:'own'、出すと game/q は type:'free'＋own:true（答え方は自由記述と同じ。正解は発表まで game に書かない）
+export const typeName = (q) => TYPE_SHORT[q?.own ? 'own' : q?.type] || '';
+export const ONLY_TYPES = ['choice', 'majority', 'free', 'own', 'buzzer', 'minhaya'];
 export const onlyOf = (q) => (q?.only && ONLY_TYPES.includes(q.type) && Object.keys(q.only).length ? q.only : null);

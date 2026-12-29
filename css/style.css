@@ -1828,3 +1828,28 @@ body.screen:not(.withimg) .s-qtext:has(~ .bank) { font-size: 2.3vw; margin-block
 body.screen:not(.withimg) .bank ~ .s-relay > div { padding: .8vh .5vw; } body.screen:not(.withimg) .bank ~ .s-relay .rl-dir { font-size: 1.1vw; line-height: 1.1; } body.screen:not(.withimg) .bank ~ .s-relay.nums > div { padding: .7vh .5vw; }
 body.screen:not(.withimg) .bank ~ .s-relay:not(.nums) > div { display: grid; grid-template-columns: auto minmax(0, auto); justify-content: center; align-items: center; gap: .2vh .6vw; } body.screen:not(.withimg) .bank ~ .s-relay:not(.nums) .n { width: 2.3vw; height: 2.3vw; font-size: 1.3vw; } body.screen:not(.withimg) .bank ~ .s-relay:not(.nums) small { grid-column: 1 / -1; min-height: 1.3em; line-height: 1.3; } body.screen:not(.withimg) .bank ~ .s-relay:not(.nums) b { font-size: min(2.2vw, calc(11vw / var(--n))); }
 body.screen:not(.withimg) .bank ~ .s-foot .s-answered { padding-right: 9vw; }
+
+/* 問題の編集：答えのカード */
+.ac-box > b { font-weight: 600; } .ac-box .hint { margin: 4px 0 8px; }
+.acards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 230px), 1fr)); gap: 8px; margin-bottom: 10px; }
+.acard { display: flex; align-items: center; gap: 6px; min-width: 0; padding: 4px 4px 4px 10px; border: 1px solid var(--sep); border-radius: 12px; background: var(--fill); }
+.acard:focus-within { border-color: var(--accent); }
+.acard > i { flex: none; min-width: 1.4em; font-style: normal; font-size: 13px; color: var(--text-2); text-align: center; font-variant-numeric: tabular-nums; }
+.acard > input { flex: 1; min-width: 0; margin: 0; padding: 8px 4px; border: 0; background: none; font-weight: 500; box-shadow: none; }
+.acard > input:focus { outline: none; }
+.acard > button { flex: none; min-width: 40px; min-height: 40px; padding: 0 8px; border: 0; border-radius: 9px; background: none; color: var(--text-2); font: inherit; font-size: 14px; cursor: pointer; }
+.acard > button:hover { background: var(--fill-2); } .acard > .ac-del { font-size: 18px; }
+.acards:not(.cuts) .ac-cut { display: none; }
+.acards.cuts .acard.cut { background: color-mix(in srgb, var(--ng) 14%, transparent); border-color: color-mix(in srgb, var(--ng) 45%, transparent); }
+.acards.cuts .acard.cut > input { text-decoration: line-through; color: var(--ng); } .acards.cuts .acard.cut > .ac-cut { background: var(--ng); color: #fff; font-weight: 600; }
+.ac-num { display: flex; align-items: center; gap: 10px; margin-top: 12px; font-size: 15px; } .ac-num[hidden] { display: none; } .ac-num input { width: 24px; height: 24px; margin: 0; accent-color: var(--accent); flex: none; }
+.qf-top, .qf-opts { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 0 12px; align-items: end; }
+.qf-foot { position: sticky; bottom: -20px; z-index: 2; margin: 14px -20px -20px; padding: 12px 20px 14px; background: #1c1c1e; border-top: 1px solid var(--sep); }
+.acards.own { margin-top: 10px; } .acards.own .acard { cursor: text; padding: 4px 10px; } .acards.own .acard > b { flex: none; width: 7em; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* 大画面：人ごとの正解 */
+.s-own { display: grid; grid-auto-flow: column; grid-template-columns: repeat(var(--c), minmax(0, 1fr)); grid-template-rows: repeat(var(--r), auto); gap: .9vh 1vw; width: 100%; }
+.s-own > div { display: flex; align-items: center; gap: .6vw; min-width: 0; padding: .7vh .9vw; border-radius: .8vw; background: var(--fill); font-size: var(--fs, 1.7vw); }
+.s-own i { flex: none; font-style: normal; font-weight: 600; } .s-own b { flex: 1; min-width: 0; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.s-own span { flex: none; max-width: 55%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; } .s-own s { color: var(--ng); font-weight: 500; opacity: .85; }
+.s-own .ok i { color: var(--ok); } .s-own .ng i { color: var(--ng); } .s-own .none { opacity: .55; }
+@media (min-width: 900px) { #qDialog { width: min(860px, 94vw); } }
