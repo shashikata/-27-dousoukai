@@ -1769,3 +1769,29 @@ body.screen.songs.withimg #stage { transform-origin: 0 0; transform: translate(4
 body.screen.songs .s-qimg { left: 2.4vw; top: 14vh; bottom: auto; width: 36.8vw; height: 72vh; } body.screen.songs .s-teambar { left: 40%; }
 body.screen.songs .s-mini.br, body.screen.songs .s-mini.tr { right: 21vw; }
 #rosterList .btn.sm.ghost { padding-left: 8px; padding-right: 8px; }
+
+/* ---- チーム前提の部品・先に消す答え ---- */
+.tgrp { margin: 10px 0; padding: 8px 10px; border-radius: 12px; background: var(--fill); box-shadow: inset 3px 0 0 var(--tc); }
+.tgrp-h { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 32px; } .tgrp .award-grid { margin: 6px 0 0; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); } .tgrp .aw { background: var(--fill-2); } .tgrp .aw.on { background: color-mix(in srgb, var(--accent) 22%, transparent); }
+.rep { display: inline-block; margin-right: 5px; padding: 0 6px; border-radius: 6px; background: var(--accent); color: var(--on-accent); font-size: .7em; font-weight: 600; line-height: 1.7; }
+.chip.away { opacity: .6; } .chip.away small { margin-left: 5px; font-size: .75em; }
+.repsel { display: flex; align-items: center; gap: 8px; margin-top: 6px; font-size: .85rem; color: var(--text-2); } .repsel select { flex: 1; min-width: 0; padding: 6px 8px; font-size: .9rem; }
+.tgain { display: flex; flex-wrap: wrap; gap: 4px 14px; }
+.cutbox { margin: 6px 0 12px; padding: 4px 12px 12px; border-radius: 12px; background: var(--fill); } .cut-c { min-width: 1.6em; text-align: center; font-variant-numeric: tabular-nums; align-self: center; }
+.cut-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 6px; }
+.cutb { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 6px 10px; border: 0; border-radius: 10px; background: var(--fill-2); color: var(--text); font: inherit; font-weight: 500; text-align: left; cursor: pointer; overflow-wrap: anywhere; } .cutb i { font-style: normal; color: var(--text-2); font-variant-numeric: tabular-nums; }
+.cutb.on { text-decoration: line-through; color: var(--ng); background: color-mix(in srgb, var(--ng) 16%, transparent); }
+.np.cut, .fl.cut, .qa-list li.cut { opacity: .4; } .np.cut b, .fl.cut b, .qa-list li.cut b, .rnum .cut b, .fs.cut b { text-decoration: line-through; }
+.np.cut { background: none; box-shadow: inset 0 0 0 1px var(--sep); }
+.rnum .cut, .fs.cut { opacity: .38; } .rnum .cut i, .fs.cut .n { background: var(--fill-2); color: var(--text-2); }
+.s-cut { margin-top: 3vh; } .s-cut p { margin: 0 0 1.2vh; font-size: 1.8vw; color: var(--text-2); } .s-cut p b { color: var(--text); font-variant-numeric: tabular-nums; }
+.s-cut > div { display: flex; flex-wrap: wrap; justify-content: center; gap: 1vh .8vw; max-width: 80vw; } .s-cut span { padding: .8vh 1.2vw; border-radius: .9vw; background: var(--material); font-size: 1.9vw; text-decoration: line-through; color: var(--text-2); }
+.s-teambar .tb em { font-style: normal; font-weight: 600; color: var(--ok); margin-left: .2vw; }
+.s-tl li.away { opacity: .5; } .s-tl li small { margin-left: .5vw; font-size: .6em; }
+
+.s-center.relay-ready .s-qbig { font-size: 5vw; margin-top: 5vh; } .relay-ready .s-sub { margin: .8vh 0; font-size: 1.8vw; } .relay-ready .s-relay.cols.ready { margin-top: 1vh; } .relay-ready .s-relay.cols > div { padding: 1vh .5vw; }
+.relay-ready .s-cut { margin: 1vh 0 5vh; } .relay-ready .s-cut p { margin-bottom: .8vh; }
+.s-tl ul.many { grid-auto-flow: column; grid-template-rows: repeat(var(--r), auto); grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 1vw; font-size: min(1.8vw, calc(52vh / var(--r))); }
+.s-tl-grid.n3 ul.many { font-size: min(1.5vw, calc(52vh / var(--r))); } .s-tl-grid.n4 ul.many, .s-tl-grid.n5 ul.many, .s-tl-grid.n6 ul.many { font-size: min(1.2vw, calc(52vh / var(--r))); } .s-tl ul.many li { line-height: 1.3; }
+.qsec-h > .qgrip { margin-right: -4px; }
+.reps { margin: 8px 0; padding: 4px 12px 10px; border-radius: 12px; background: var(--fill); }
