@@ -569,6 +569,11 @@ body.fx-ok main { animation: okpop .45s ease-out; }
 #flash p { font-size: 3vw; font-weight: 600; margin: 2vh 0 0; }
 @keyframes draw { to { stroke-dashoffset: 0; } }
 body.screen:has(#flash.ng.on) #stage { animation: shake .5s ease-in-out .3s; }
+body.screen.rlwait #stage, body.screen.rlwait .s-qimg { filter: blur(18px) brightness(.4) !important; transition: filter .25s; } /* リレーの不正解：待っている間は読めないくらいぼかす */
+#rlwait { position: fixed; left: 0; right: 0; bottom: 9vh; z-index: 46; text-align: center; font-size: 9vw; line-height: 1; font-weight: 600; color: #fff; font-variant-numeric: tabular-nums; pointer-events: none; }
+body.screen.rlwait #flash { bottom: 14vh; }
+.rlw { margin: 0 0 8px; text-align: center; font-weight: 600; color: var(--ng); min-height: 1.5em; }
+body.rlwait #runPanel :is([data-act=relay-ok], [data-act=relay-ng]), body.rlwait #runPanel2 :is([data-act=relay-ok], [data-act=relay-ng]) { opacity: .35; pointer-events: none; }
 body.screen:has(#flash.on) #stage { filter: blur(8px) brightness(.6); transition: filter .3s; }
 #stage { transition: filter .4s; }
 .s-answer.clear { color: var(--ok); animation: okpop .6s cubic-bezier(.2,.9,.3,1.2); }

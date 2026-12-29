@@ -1,5 +1,5 @@
 // 3画面で共通の表示まわり
-import { esc, arr } from './common.js?v=my7fj6ok';
+import { esc, arr } from './common.js?v=my89kwb8';
 
 // その人のスマホに出す画面。司会が「始める」で配信した画面（game/assign/{pid}）。phoneFollow なら司会のモードに合わせる
 export function phoneMode(game, pid) {
@@ -100,6 +100,9 @@ export function fillHTML(q, name, { img = null, answers = null, open = false } =
   return `<div class="s-fill ${img ? 'has-img' : ''}">${img ? `<img class="f-img" src="${img}" alt="">` : ''}<div class="f-slots" style="--c:${cols};--r:${Math.ceil(N / cols)}">${Array.from({ length: N }, (_, i) => slot(i)).join('')}</div></div>
     <div class="f-people" style="--n:${o.length || 1}">${o.map(person).join('')}</div>`;
 }
+// リレーで × のあとの待ち時間。game/q/waitUntil（サーバー時刻）まで大画面をぼかし、司会も ○× を押せない。残りミリ秒を返す
+export const RELAY_WAIT = 3000;
+export const relayWait = (q, now) => (q?.type === 'relay' && q.phase === 'open' && q.waitUntil > now ? Math.min(RELAY_WAIT, q.waitUntil - now) : 0);
 // リレーの選択肢（game/q/bank。出題のときに順番をバラバラにして入る）。もう出た答えは線を引いて薄くする
 export const bankText = (a) => String(a ?? '').replace(/^\s*(?:[①-⑳]|\d{1,2}[.．)）])\s*/, '');
 export function bankHTML(q, cls = '') {

@@ -1,12 +1,12 @@
 // 大画面（プロジェクター用）。読むだけで、何も書き込まない。
-import { initDB } from './db.js?v=my7fj6ok';
-import { $, esc, arr, bingoLetter, keepAwake, normalizeAnswer } from './common.js?v=my7fj6ok';
-import { gReady, relaySeq, relayHTML, limText, phoneMode, SCR_LAYOUTS, scrLayout, SCR_AREAS, SHAPES, TYPE_SHORT, connBanner, minhayaShown, startTicker, view, ranking, rosterList, visibleDrawn, pageURL, choiceHTML, dispName, stateKey, drawTimer, drawEnd, teamScores, TEAM_COLORS, qimgLoader, fuwa, barAttrs, secAttrs, qTimerSource , onlyOf , relayNow, fillHTML, bankHTML, numsHTML, isNums } from './ui.js?v=my7fj6ok';
+import { initDB } from './db.js?v=my89kwb8';
+import { $, esc, arr, bingoLetter, keepAwake, normalizeAnswer } from './common.js?v=my89kwb8';
+import { gReady, relaySeq, relayHTML, limText, phoneMode, SCR_LAYOUTS, scrLayout, SCR_AREAS, SHAPES, TYPE_SHORT, connBanner, minhayaShown, startTicker, view, ranking, rosterList, visibleDrawn, pageURL, choiceHTML, dispName, stateKey, drawTimer, drawEnd, teamScores, TEAM_COLORS, qimgLoader, fuwa, barAttrs, secAttrs, qTimerSource , onlyOf , relayNow, fillHTML, bankHTML, numsHTML, isNums, relayWait } from './ui.js?v=my89kwb8';
 qTimerSource(() => S.game?.q);
-import { TITLES } from './dfg.js?v=my7fj6ok';
-import { cardHTML } from './baba.js?v=my7fj6ok';
-import { GlassKit } from './glass.js?v=my7fj6ok';
-import { screenHTML, startWnTicker } from './wnview.js?v=my7fj6ok';
+import { TITLES } from './dfg.js?v=my89kwb8';
+import { cardHTML } from './baba.js?v=my89kwb8';
+import { GlassKit } from './glass.js?v=my89kwb8';
+import { screenHTML, startWnTicker } from './wnview.js?v=my89kwb8';
 
 const S = { roster: undefined, claims: undefined, game: undefined, settings: undefined, scores: undefined, bingo: undefined };
 const stage = $('#stage');
@@ -527,7 +527,7 @@ function onFlash() {
   el.innerHTML = `<div class="mk">${f.t === 'ok' ? '<svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="38"/></svg>' : '<svg viewBox="0 0 100 100"><path d="M22 22L78 78M78 22L22 78"/></svg>'}</div>${f.a ? `<p class="fa">${esc(f.a)}</p>` : `<p>${esc(nameOf(f.pid))}</p>`}`; // 番号を選ぶリレーは、開いた番号と答えを大きく
   el.className = `${f.t === 'ok' ? 'ok' : 'ng'} on${f.a ? ' ans' : ''}`;
   (f.t === 'ok' ? SFX.ok : SFX.ng)();
-  clearTimeout(onFlash.t); onFlash.t = setTimeout(() => { el.className = f.t; }, f.a ? 1700 : 1300);
+  clearTimeout(onFlash.t); onFlash.t = setTimeout(() => { el.className = f.t; }, relayWait(S.game.q, db.now()) || (f.a ? 1700 : 1300));
 }
 
 // ---- ポイント付与のお知らせ ----
@@ -547,6 +547,8 @@ function onAward() {
 
 function tick(now) {
   const q = S.game?.q;
+  const w = curPanel === 'quiz' ? relayWait(q, now) : 0; const rw = $('#rlwait'); document.body.classList.toggle('rlwait', w > 0); // リレーの不正解：3秒ぼかして待つ
+  const wt = w ? String(Math.ceil(w / 1000)) : ''; if (rw && rw.textContent !== wt) rw.textContent = wt;
   if (curPanel === 'quiz' && (q?.type === 'minhaya' || q?.type === 'buzzer')) {
     const t = (q.text || '').slice(0, minhayaShown(q, now));
     for (const el of document.querySelectorAll('[data-minhaya]')) if (el.textContent !== t) el.textContent = t;
