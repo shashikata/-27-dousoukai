@@ -1,12 +1,12 @@
 // 大画面（プロジェクター用）。読むだけで、何も書き込まない。
-import { initDB } from './db.js?v=my89kwb8';
-import { $, esc, arr, bingoLetter, keepAwake, normalizeAnswer } from './common.js?v=my89kwb8';
-import { gReady, relaySeq, relayHTML, limText, phoneMode, SCR_LAYOUTS, scrLayout, SCR_AREAS, SHAPES, TYPE_SHORT, connBanner, minhayaShown, startTicker, view, ranking, rosterList, visibleDrawn, pageURL, choiceHTML, dispName, stateKey, drawTimer, drawEnd, teamScores, TEAM_COLORS, qimgLoader, fuwa, barAttrs, secAttrs, qTimerSource , onlyOf , relayNow, fillHTML, bankHTML, numsHTML, isNums, relayWait } from './ui.js?v=my89kwb8';
+import { initDB } from './db.js?v=my8qpqw4';
+import { $, esc, arr, bingoLetter, keepAwake, normalizeAnswer } from './common.js?v=my8qpqw4';
+import { gReady, relaySeq, relayHTML, limText, phoneMode, SCR_LAYOUTS, scrLayout, SCR_AREAS, SHAPES, TYPE_SHORT, connBanner, minhayaShown, startTicker, view, ranking, rosterList, visibleDrawn, pageURL, choiceHTML, dispName, stateKey, drawTimer, drawEnd, teamScores, TEAM_COLORS, qimgLoader, fuwa, barAttrs, secAttrs, qTimerSource , onlyOf , relayNow, fillHTML, bankHTML, numsHTML, isNums, relayWait } from './ui.js?v=my8qpqw4';
 qTimerSource(() => S.game?.q);
-import { TITLES } from './dfg.js?v=my89kwb8';
-import { cardHTML } from './baba.js?v=my89kwb8';
-import { GlassKit } from './glass.js?v=my89kwb8';
-import { screenHTML, startWnTicker } from './wnview.js?v=my89kwb8';
+import { TITLES } from './dfg.js?v=my8qpqw4';
+import { cardHTML } from './baba.js?v=my8qpqw4';
+import { GlassKit } from './glass.js?v=my8qpqw4';
+import { screenHTML, startWnTicker } from './wnview.js?v=my8qpqw4';
 
 const S = { roster: undefined, claims: undefined, game: undefined, settings: undefined, scores: undefined, bingo: undefined };
 const stage = $('#stage');
@@ -89,6 +89,7 @@ if (CHILD) { document.body.classList.add('child'); for (const id of ['#tmr', '#e
 window.__tone = (...a) => tone(...a);
 
 function render() {
+  if (S.game?.q?.set) for (const e of document.querySelectorAll('[data-qset]')) if (e.textContent !== S.game.q.set) e.textContent = S.game.q.set; // 出題中にセクションの名前が変わったら、文字だけ替える（入力中の答えを消さない）
   if (Object.values(S).some((v) => v === undefined)) return;
   document.title = `大画面 | ${S.settings?.title || '同窓会'}`;
   const g = S.game || {};
@@ -384,11 +385,11 @@ function renderLobby() {
 }
 
 function renderQuiz(q) {
-  const head = `<div class="s-qhead"><span class="s-qno">${q.set ? `<small>${esc(q.set)}　</small>` : ''}第${q.index + 1}問<small> / ${q.total}</small></span><span class="tag t-${q.type}">${TYPE_SHORT[q.type]}</span></div>`;
+  const head = `<div class="s-qhead"><span class="s-qno">${q.set ? `<small><span data-qset>${esc(q.set)}</span>　</small>` : ''}第${q.index + 1}問<small> / ${q.total}</small></span><span class="tag t-${q.type}">${TYPE_SHORT[q.type]}</span></div>`;
   if (q.phase === 'ready') {
     const lineup = q.type === 'relay' ? `${relayHTML(q, nameOf, { cls: 'ready', slots: q.runners || 0 })}<p class="s-sub">${q.fill ? `答えは${q.slotN || 0}個　全部出るまで順番に　` : q.back ? `往復で${Math.min(Math.max(arr(q.order).length, q.runners || 0) * 2, isNums(q) ? q.nums : 999)}回答　` : ''}${isNums(q) ? '番号は自分で選ぶ　' : ''}制限時間 ${limText(q.limit)}</p>` : '';
     const oq = onlyOf(q); const who = oq ? Object.keys(oq).filter((p) => S.roster?.[p]) : [];
-    return show(`ready:${q.key}:${arr(q.order).join()}:${!!q.back}:${!!q.fill}:${q.slotN}:${q.limit}:${q.runners}:${who.join()}`, () => `<div class="s-center pop">${q.set ? `<p class="s-sub">${esc(q.set)}</p>` : ''}<p class="s-qbig">第${q.index + 1}問</p><p class="s-sub"><span class="tag t-${q.type}">${TYPE_SHORT[q.type]}</span></p>${lineup}${who.length ? `<p class="s-sub s-only">答える人　<b>${who.length <= 8 ? who.map((p) => esc(nameOf(p))).join('・') : `${who.length}人`}</b></p>` : ''}</div>`);
+    return show(`ready:${q.key}:${arr(q.order).join()}:${!!q.back}:${!!q.fill}:${q.slotN}:${q.limit}:${q.runners}:${who.join()}`, () => `<div class="s-center pop">${q.set ? `<p class="s-sub"><span data-qset>${esc(q.set)}</span></p>` : ''}<p class="s-qbig">第${q.index + 1}問</p><p class="s-sub"><span class="tag t-${q.type}">${TYPE_SHORT[q.type]}</span></p>${lineup}${who.length ? `<p class="s-sub s-only">答える人　<b>${who.length <= 8 ? who.map((p) => esc(nameOf(p))).join('・') : `${who.length}人`}</b></p>` : ''}</div>`);
   }
   const timer = q.deadline && q.phase === 'open' ? `<div class="s-timer"><b ${secAttrs(q)}></b><div class="bar"><i ${barAttrs(q)}></i></div></div>` : '';
   const sb = {}; if (S.game?.baba?.sep) for (const t of Object.values(S.game.baba.tables || {})) if (t.turn) for (const p of arr(t.seats)) sb[p] = 1;

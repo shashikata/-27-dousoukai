@@ -1,13 +1,13 @@
 // 司会画面。判定・集計・得点計算はすべてここで行う。
-import { initDB } from './db.js?v=my89kwb8';
-import { parse, check, has8, sortHand, TITLES } from './dfg.js?v=my89kwb8';
-import { GlassKit } from './glass.js?v=my89kwb8';
-import { SAMPLE_QS } from './samples.js?v=my89kwb8';
-import { initMemo } from './memo.js?v=my89kwb8';
-import { initWN } from './wnhost.js?v=my89kwb8';
-import { cardHTML, deck, deckCount, shuffle, dropPairs, splitTables, seatOrder, nextActive, isJoker, rankOf } from './baba.js?v=my89kwb8';
-import { $, esc, arr, QTYPES, loginKey, normPass, idOf, passOf, pad2, normalizeAnswer, isCorrectText, speedScore, bingoCard, bingoStatus, bingoLetter, keepAwake } from './common.js?v=my89kwb8';
-import { gReady, relaySeq, isNums, numsOf, relayWait, RELAY_WAIT, secUnit, limText, SCR_LAYOUTS, scrLayout, SCR_AREAS, SHAPES, TYPE_SHORT, connBanner, toast, minhayaShown, startTicker, pageURL, withParams, rosterList, ranking, choiceHTML, dispName as pubDispName, stateKey, phoneMode, SCREEN_NAMES, drawTimer, drawEnd, teamScores, teamName, TEAM_COLORS, shrinkImage, qimgLoader , infoHTML, barAttrs, secAttrs, qTimerSource , ONLY_TYPES, onlyOf , relayNow, bankText } from './ui.js?v=my89kwb8';
+import { initDB } from './db.js?v=my8qpqw4';
+import { parse, check, has8, sortHand, TITLES } from './dfg.js?v=my8qpqw4';
+import { GlassKit } from './glass.js?v=my8qpqw4';
+import { SAMPLE_QS } from './samples.js?v=my8qpqw4';
+import { initMemo } from './memo.js?v=my8qpqw4';
+import { initWN } from './wnhost.js?v=my8qpqw4';
+import { cardHTML, deck, deckCount, shuffle, dropPairs, splitTables, seatOrder, nextActive, isJoker, rankOf } from './baba.js?v=my8qpqw4';
+import { $, esc, arr, QTYPES, loginKey, normPass, idOf, passOf, pad2, normalizeAnswer, isCorrectText, speedScore, bingoCard, bingoStatus, bingoLetter, keepAwake } from './common.js?v=my8qpqw4';
+import { gReady, relaySeq, isNums, numsOf, relayWait, RELAY_WAIT, secUnit, limText, SCR_LAYOUTS, scrLayout, SCR_AREAS, SHAPES, TYPE_SHORT, connBanner, toast, minhayaShown, startTicker, pageURL, withParams, rosterList, ranking, choiceHTML, dispName as pubDispName, stateKey, phoneMode, SCREEN_NAMES, drawTimer, drawEnd, teamScores, teamName, TEAM_COLORS, shrinkImage, qimgLoader , infoHTML, barAttrs, secAttrs, qTimerSource , ONLY_TYPES, onlyOf , relayNow, bankText } from './ui.js?v=my8qpqw4';
 qTimerSource(() => S.game?.q);
 
 const S = { admins: undefined, settings: null, roster: null, claims: null, qbank: null, game: null, scores: null, bingo: null, invites: null, secrets: null, results: null, answers: {}, buzz: {} };
@@ -184,9 +184,18 @@ function showTab(name) {
 $('#tabs').addEventListener('click', (e) => { const t = e.target.closest('button')?.dataset.tab; if (t) showTab(t); });
 
 // ---------- ヘルパー ----------
-const sortedQ = () => Object.entries(S.qbank || {}).map(([id, q]) => ({ id, ...q })).sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
-// クイズのセット（分野）。qbank/{qid}/set に名前。game/qset で出題するセットを選ぶ（空なら全部）
-const qsetNames = () => { const o = []; for (const q of sortedQ()) { const n = q.set || ''; if (!o.includes(n)) o.push(n); } return o; };
+// クイズのセクション。qbank/{qid}/set に名前、game/qsecs に並び（空のセクションもここに残る）。game/qset で出題するセクションを選ぶ（空なら全部）
+const secName = (v) => String(v ?? '').trim().slice(0, 20).replace(/^\*$/, '＊'); // '*' は「並べた順」の印なので名前には使わない
+const byOrder = () => Object.entries(S.qbank || {}).map(([id, q]) => ({ id, ...q, set: secName(q.set) })).sort((a, b) => (a.order ?? 0) - (b.order ?? 0) || (a.id < b.id ? -1 : 1));
+// 名前つきのセクションを並び順で（一覧に無い名前が問題に付いていたら後ろに足す）
+const secNames = () => [...new Set([...arr(S.game?.qsecs).map(secName), ...byOrder().map((q) => q.set)])].filter(Boolean);
+// 問題の一覧。セクションの順 → その中の順。セクションなしは最後
+const sortedQ = () => { const at = new Map(secNames().map((n, i) => [n, i])); const k = (q) => (q.set ? at.get(q.set) : at.size); return byOrder().sort((a, b) => k(a) - k(b)); };
+const inSec = (n) => sortedQ().filter((q) => q.set === n);
+const qsetNames = () => [...new Set(sortedQ().map((q) => q.set))]; // 問題が入っているセクション
+const newSecName = () => { const has = secNames(); for (let i = 0; i < 26; i++) { const n = `セクション${String.fromCharCode(65 + i)}`; if (!has.includes(n)) return n; } let k = 27; while (has.includes(`セクション${k}`)) k++; return `セクション${k}`; };
+// 問題が動いても空になったセクションが消えないように、いまの並びを一緒に書く
+const secU = (add) => { const L = secNames(); if (add && !L.includes(add)) L.push(add); return L.length ? { 'game/qsecs': L } : {}; };
 // 出題する順番：game/qline に問題IDの並び。game/qset が '*' のときはこの順で出す（IDだけなので、全員に読めてもネタバレしない）
 const qLine = () => [...new Set(arr(S.game?.qline))].filter((id) => S.qbank?.[id]);
 const useLine = () => S.game?.qset === '*' && qLine().length > 0;
@@ -202,12 +211,20 @@ function lineInsert(ids, at, after) {
   i = i < 0 ? rest.length : i + (after ? 1 : 0); rest.splice(i, 0, ...ids); return rest;
 }
 const curSet = () => { const s = S.game?.qset; return s != null && qsetNames().includes(s) ? s : null; };
-const runQs = () => { if (useLine()) return qLine().map((id) => ({ id, ...S.qbank[id] })); const s = curSet(); return s == null ? sortedQ() : sortedQ().filter((q) => (q.set || '') === s); };
-const setLabel = (n) => n || 'セットなし';
+const runQs = () => { if (useLine()) return qLine().map((id) => ({ id, ...S.qbank[id] })); const s = curSet(); return s == null ? sortedQ() : inSec(s); };
+const setLabel = (n) => n || 'セクションなし';
+// 画面に出す番号。セクションで分けているときは、全部を続けて出していても「セクションB 第1問 / 3」と、その中の番号にする
+function qNo(qs, i) {
+  const q = qs[i]; if (!q || useLine() || !secNames().length) return { set: null, i, n: qs.length };
+  const L = qs.filter((x) => x.set === q.set); return { set: q.set || null, i: L.findIndex((x) => x.id === q.id), n: L.length };
+}
+const noText = (qs, i) => { const x = qNo(qs, i); return `${x.set ? `${esc(x.set)} ` : ''}第${x.i + 1}問`; };
+// セクションを1つ選んで出しているときの、次のセクション（問題が入っているもの）
+const nextSec = () => { const s = useLine() ? null : curSet(); if (s == null) return null; const L = qsetNames(); return L[L.indexOf(s) + 1] ?? null; };
 function setBar() {
   const names = qsetNames(); const ln = qLine().length; const sets = names.length > 1 || names[0]; if (!sets && !ln) return '';
-  const cur = useLine() ? '*' : curSet(); const cnt = (n) => sortedQ().filter((q) => (q.set || '') === n).length;
-  return `<div class="qset-bar"><span class="muted">出題するセット</span><div class="seg">${[...(ln ? [['*', `並べた順（${ln}）`]] : []), [null, `全部（${sortedQ().length}）`], ...(sets ? names : []).map((n) => [n, `${setLabel(n)}（${cnt(n)}）`])].map(([n, l]) => `<button class="btn sm ${cur === n ? 'on' : ''}" data-act="qset-pick" data-set="${n == null ? '' : esc(n)}" data-all="${n == null ? 1 : ''}">${esc(l)}</button>`).join('')}</div></div>`;
+  const cur = useLine() ? '*' : curSet(); const cnt = (n) => inSec(n).length;
+  return `<div class="qset-bar"><span class="muted">出題するセクション</span><div class="seg">${[...(ln ? [['*', `並べた順（${ln}）`]] : []), [null, `全部（${sortedQ().length}）`], ...(sets ? names : []).map((n) => [n, `${setLabel(n)}（${cnt(n)}）`])].map(([n, l]) => `<button class="btn sm ${cur === n ? 'on' : ''}" data-act="qset-pick" data-set="${n == null ? '' : esc(n)}" data-all="${n == null ? 1 : ''}">${esc(l)}</button>`).join('')}</div></div>`;
 }
 const claimedPids = () => Object.keys(S.claims || {}).filter((p) => S.roster?.[p]);
 // クイズに参加する人（名簿で「見学」にした人を除く）
@@ -396,7 +413,7 @@ function renderStatus() {
   let cell = (r) => (r.noQuiz ? { cls: '', v: 'クイズ見学（タップで参加）', act: 'quiz-toggle' } : { cls: 'done', v: 'ログイン中', act: 'quiz-toggle' });
   if (m === 'lobby') sum += `　クイズ参加 <b>${quizEligible().length}</b>`;
   if (m === 'quiz' && g) {
-    title = `第${g.index + 1}問の状況`;
+    title = `${g.set ? `${esc(g.set)} ` : ''}第${g.index + 1}問の状況`;
     const ans = S.answers; const gains = g.result?.gains || {}; const rv = g.phase === 'reveal';
     const resCls = (pid, base) => (rv ? (gains[pid] > 0 ? 'good' : gains[pid] < 0 ? 'bad' : base) : base);
     const gainTxt = (pid) => (rv && gains[pid] ? `　${gains[pid] > 0 ? '+' : ''}${gains[pid]}` : '');
@@ -526,7 +543,7 @@ function lobbyPanel() {
   return `<div class="card"><h2>ロビー</h2>${destBar('lobby')}
     <p>参加用のQRコードと人数を大画面に出す画面です。ログイン済み <b>${claimedPids().length}</b> / ${r.length}人</p>
     ${r.length ? '' : '<p class="warn">名簿がまだありません。「名簿」タブで登録してね。</p>'}
-    ${setBar()}${runQs().length ? `<button class="btn primary big" data-act="q-prepare" data-i="0">クイズを始める（${curSet() != null ? esc(setLabel(curSet())) + 'の' : ''}第1問へ）</button>` : '<p class="warn">問題がまだありません。「問題」タブで登録してね。</p>'}
+    ${setBar()}${runQs().length ? `<button class="btn primary big" data-act="q-prepare" data-i="0">クイズを始める（${noText(runQs(), 0)}へ）</button>` : '<p class="warn">問題がまだありません。「問題」タブで登録してね。</p>'}
   </div>`;
 }
 
@@ -654,11 +671,11 @@ const RESET_BTN = '<div class="row gap"><button class="btn sm ghost ngt" data-ac
 function quizPanel() {
   const g = G(); const qs = runQs();
   const list = `${setBar()}<details class="qjump"><summary>問題を選んで出す（${curSet() != null ? esc(setLabel(curSet())) + '・' : ''}全${qs.length}問）</summary>
-    ${qs.map((q, i) => `<div class="qrow"><span class="qn">${i + 1}</span><span class="tag t-${q.type}">${TYPE_SHORT[q.type]}</span><span class="qt">${esc(q.text)}</span><button class="btn sm" data-act="q-prepare" data-i="${i}">出す</button></div>`).join('')}</details>`;
+    ${qs.map((q, i) => { const no = qNo(qs, i); return `${no.i === 0 && curSet() == null && (no.set || i) ? `<div class="qset-h"><b>${esc(setLabel(no.set))}</b><span class="muted">${no.n}問</span></div>` : ''}<div class="qrow"><span class="qn">${no.i + 1}</span><span class="tag t-${q.type}">${TYPE_SHORT[q.type]}</span><span class="qt">${esc(q.text)}</span><button class="btn sm" data-act="q-prepare" data-i="${i}">出す</button></div>`; }).join('')}</details>`;
   if (!g) {
-    return `<div class="card"><h2>クイズ</h2>${qs.length ? `<button class="btn primary big" data-act="q-prepare" data-i="0">第1問へ</button>` : '<p class="warn">問題がありません</p>'}${list}${RESET_BTN}</div>`;
+    return `<div class="card"><h2>クイズ</h2>${qs.length ? `<button class="btn primary big" data-act="q-prepare" data-i="0">${noText(qs, 0)}へ</button>` : '<p class="warn">問題がありません</p>'}${list}${RESET_BTN}</div>`;
   }
-  const q = curQ(); const pos = qPos(g); const no = pos >= 0 ? pos + 1 : g.index + 1;
+  const q = curQ(); const pos = qPos(g); const no = g.index + 1; const tot = Math.max(g.total || 0, no); const ns = nextSec();
   let body = '';
   switch (g.phase) {
     case 'ready':
@@ -683,7 +700,7 @@ function quizPanel() {
   const pts = g.phase === 'ready' ? `<div class="ptsbar"><span>配点</span>${[...new Set([50, 100, 200, 300, g.points ?? 100])].sort((x, y) => x - y).map((p) => `<button class="btn sm ${(g.points ?? 100) === p ? 'on' : ''}" data-act="q-points" data-p="${p}">${p}</button>`).join('')}</div>` : '';
   const redo = g.phase !== 'ready' ? `<button class="btn sm ghost" data-act="q-redo">${g.phase === 'reveal' ? '得点を取り消してやり直す' : 'この問題を最初から'}</button>` : '';
   const nx = qs[pos + 1];
-  return `<div class="card qz"><div class="qtop"><div class="qhead"><span class="qno">${g.set ? `${esc(g.set)}　` : ''}第${no}問<small> / ${qs.length}</small></span><span class="tag t-${g.type}">${TYPE_SHORT[g.type]}</span><span class="tag">${g.points ?? 100}点</span></div>${qClock(g)}</div>
+  return `<div class="card qz"><div class="qtop"><div class="qhead"><span class="qno">${g.set ? `${esc(g.set)}　` : ''}第${no}問<small> / ${tot}</small></span><span class="tag t-${g.type}">${TYPE_SHORT[g.type]}</span><span class="tag">${g.points ?? 100}点</span></div>${qClock(g)}</div>
     ${stepsBar(g)}
     <dl class="qa"><dt>問題</dt><dd class="qa-q">${esc(q.text ?? g.text ?? '')}</dd>${g.img ? `<dt>写真</dt><dd>${qimg(g.qid) ? `<img class="qimg-host" src="${qimg(g.qid)}" alt="">` : '<span class="muted">（読み込み中）</span>'}</dd>` : ''}${answerLine(q, g)}</dl>
     ${qStats(g, q)}
@@ -691,10 +708,10 @@ function quizPanel() {
     ${actBox(g, q, qs)}
     ${g.type === 'relay' && g.phase === 'ready' ? relayMemo(q) : ''}${body}${g.type === 'relay' && g.phase !== 'ready' ? relayMemo(q) : ''}${pts}
     ${redo ? `<div class="row wrap gap qopts">${redo}</div>` : ''}
-    <div class="qnext"><span class="qnext-l">${nx ? `次：第${pos + 2}問 <span class="tag t-${nx.type}">${TYPE_SHORT[nx.type]}</span> ${esc(String(nx.text || '').slice(0, 30))}` : '次：ランキング（これが最後の問題）'}</span></div>
+    <div class="qnext"><span class="qnext-l">${nx ? `次：${noText(qs, pos + 1)} <span class="tag t-${nx.type}">${TYPE_SHORT[nx.type]}</span> ${esc(String(nx.text || '').slice(0, 30))}` : ns != null ? `次：${esc(setLabel(ns))}（${esc(setLabel(curSet()))}はこれが最後）` : '次：ランキング（これが最後の問題）'}</span></div>
     <div class="navbar">
       <button class="btn sm" data-act="q-prepare" data-i="${pos - 1}" ${pos > 0 ? '' : 'disabled'} title="←キー">‹ 前の問題</button>
-      <span class="navpos">第${no}問 / ${qs.length}</span>
+      <span class="navpos">第${no}問 / ${tot}</span>
       <button class="btn sm" data-act="${pos + 1 < qs.length ? 'q-prepare' : 'mode'}" data-i="${pos + 1}" data-mode="ranking">${pos + 1 < qs.length ? '次の問題 ›' : 'ランキング ›'}</button>
     </div>${list}${RESET_BTN}</div>`;
 }
@@ -788,14 +805,15 @@ function actBox(g, q, qs) {
     } else if (g.type === 'hint') { msg = '当てる人が口で答えたら、下の ○ を押す'; sub = end('ここで終了して結果発表'); }
   } else if (g.phase === 'closed') msg = n && nAnswered() >= n ? '全員が答えたので締め切りました' : '締め切りました。まだ正解は出ていません';
   else if (g.phase === 'judging') msg = '下の答えをタップして○×を決めてから発表';
-  else if (g.phase === 'reveal') { const nx = qs[qPos(g) + 1]; msg = nx ? `正解を発表中。次は ${TYPE_SHORT[nx.type]}「${esc(String(nx.text || '').slice(0, 24))}」` : '正解を発表中。これが最後の問題です'; }
+  else if (g.phase === 'reveal') { const nx = qs[qPos(g) + 1]; msg = nx ? `正解を発表中。次は ${TYPE_SHORT[nx.type]}「${esc(String(nx.text || '').slice(0, 24))}」` : nextSec() != null ? `正解を発表中。${esc(setLabel(curSet()))}はこれで終わり。次は「${esc(setLabel(nextSec()))}」` : '正解を発表中。これが最後の問題です'; }
   return `<div class="actbox ${g.phase}"><p class="act-msg">${msg}</p>${g.type === 'relay' && g.phase === 'open' ? '<p class="rlw" data-rlwait></p>' : ''}${btn}${sub}</div>`;
 }
 
 // いまの段階で「次へ」を押したら何をするか
 function nextStep(g, qs) {
   const pos = qPos(g); const last = pos + 1 >= qs.length;
-  const toNext = last ? { label: 'ランキングを出す', run: () => setMode('ranking') } : { label: `次の問題へ（第${pos + 2}問）`, run: () => prepareQ(pos + 1) };
+  const ns = nextSec();
+  const toNext = last && ns != null ? { label: `次のセクションへ（${esc(setLabel(ns))}）`, run: () => goSec(ns) } : last ? { label: 'ランキングを出す', run: () => setMode('ranking') } : { label: `次の問題へ（${noText(qs, pos + 1)}）`, run: () => prepareQ(pos + 1) };
   switch (g.phase) {
     case 'ready': return (g.type === 'relay' && !arr(g.order).length) || (g.type === 'hint' && !Object.keys(g.guessers || {}).length) ? null : { label: '出題する', run: openQ };
     case 'open':
@@ -1057,24 +1075,25 @@ function revealSummary(g) {
 
 // ---- クイズの操作 ----
 // 新しいラウンドの書き込み内容。番号は、出す順番の中の位置（入っていなければ fallback）
-function newRound(qid, fallback = 0) {
-  const qs = runQs(); const q = { id: qid, ...S.qbank[qid] }; const at = qs.findIndex((x) => x.id === qid); const i = at >= 0 ? at : Math.min(fallback, Math.max(0, qs.length - 1));
-  const u = { 'game/driver': db.uid, 'game/q': { key: db.key(), qid, index: i, total: Math.max(qs.length, i + 1), set: curSet() || null, type: q.type, img: !!q.img, back: q.type === 'relay' && q.back && !q.fill ? true : null, fill: q.type === 'relay' && q.fill ? true : null, slotN: q.type === 'relay' && q.fill ? arr(q.accept).length : null, nums: (q.type === 'relay' && numsOf(q.accept)) || null, runners: q.type === 'relay' ? +q.runners || 5 : null, limit: +q.limit || 20, points: Number.isFinite(+q.points) ? +(q.points ?? 100) : 100, phase: 'ready', acceptAnswers: false, acceptBuzz: false, answeredCount: 0 } };
+function newRound(qid, fallback = 0, qs = runQs()) {
+  const q = { id: qid, ...S.qbank[qid] }; const at = qs.findIndex((x) => x.id === qid); const no = at >= 0 ? qNo(qs, at) : { set: G()?.set || null, i: fallback, n: G()?.total || qs.length }; const i = no.i;
+  const u = { 'game/driver': db.uid, 'game/q': { key: db.key(), qid, index: i, total: Math.max(no.n, i + 1), set: no.set, type: q.type, img: !!q.img, back: q.type === 'relay' && q.back && !q.fill ? true : null, fill: q.type === 'relay' && q.fill ? true : null, slotN: q.type === 'relay' && q.fill ? arr(q.accept).length : null, nums: (q.type === 'relay' && numsOf(q.accept)) || null, runners: q.type === 'relay' ? +q.runners || 5 : null, limit: +q.limit || 20, points: Number.isFinite(+q.points) ? +(q.points ?? 100) : 100, phase: 'ready', acceptAnswers: false, acceptBuzz: false, answeredCount: 0 } };
   if (ONLY_TYPES.includes(q.type) && q.only) { const o = {}; for (const p of Object.keys(q.only)) if (S.roster?.[p] && !S.roster[p].noQuiz) o[p] = true; if (Object.keys(o).length) u['game/q'].only = o; }
   if (!(mode2 === 'quiz' && S.game?.mode !== 'quiz')) u['game/mode'] = 'quiz'; // 「もう1つ」で進めているときは上のモードを変えない
   return u;
 }
-const prepareQ = busyWrap(async (i, force) => {
-  const q = runQs()[i]; if (!q) return;
+const prepareQ = busyWrap(async (i, force, sec) => { // sec: このセクションに切り替えてから、その i 番目
+  const qs = sec == null ? runQs() : inSec(sec); const q = qs[i]; if (!q) return;
   const old = G();
   if (!force && old && ['open', 'closed', 'judging'].includes(old.phase) && !confirm('今の問題がまだ終わっていません。次へ進みますか？（点数は入りません）')) return;
   if (G()?.key !== old?.key) return; // 確認している間に別の端末が進めていた
-  const u = newRound(q.id, i);
+  const u = newRound(q.id, i, qs); if (sec != null) u['game/qset'] = sec;
   if (old && S.results?.[old.key] && !S.results[old.key].t) u[`results/${old.key}`] = null; // 判定の途中で離れた問題の○×の下書きを片付ける
   if (old?.type === 'hint') u[`hintWord/${old.key}`] = null;
   await db.update('', u);
 });
 
+const goSec = (n) => prepareQ(0, false, n);
 const shuffled = (L) => { const a = [...L]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 const openQ = busyWrap(async () => {
   const g = G(); const q = curQ(); if (!g || g.phase !== 'ready') return;
@@ -1173,7 +1192,7 @@ async function doReveal(extra = {}) {
   for (const [pid, a] of Object.entries(S.answers)) short[pid] = typeof a.v === 'number' ? (SHAPES[a.v]?.mark || '') : String(a.v).slice(0, 12);
   if (g.type === 'relay') for (const x of arr(g.steps)) short[x.pid] = `${short[x.pid] ? `${short[x.pid]}・` : ''}${String(x.a || '○').slice(0, 12)}`;
   if (g.type === 'hint') arr(g.hg).forEach((x, k) => { short[x.g] = g.done?.[k] ? '○当てた' : '×'; });
-  u[`results/${g.key}`] = { i: g.index, t: g.type, p: pts, title: String(q.text || g.text || '').slice(0, 24), g: Object.keys(gains).length ? gains : null, a: Object.keys(short).length ? short : null, at: db.TS };
+  u[`results/${g.key}`] = { i: g.index, s: g.set || null, t: g.type, p: pts, title: String(q.text || g.text || '').slice(0, 24), g: Object.keys(gains).length ? gains : null, a: Object.keys(short).length ? short : null, at: db.TS };
   await db.update('', u);
 }
 const revealQ = busyWrap(doReveal);
@@ -1405,20 +1424,23 @@ const doAward = busyWrap(async () => {
 
 // ---------- 問題の編集 ----------
 const qsel = new Set();
+const secFold = new Set((() => { try { return JSON.parse(localStorage.getItem('hostSecFold')) || []; } catch { return []; } })()); // 閉じているセクション（この端末だけ）
 function renderQList() {
   const qs = sortedQ();
   for (const id of [...qsel]) if (!S.qbank?.[id]) qsel.delete(id);
   const bar = qs.length ? `<div class="qsel-bar row wrap gap"><button class="btn sm" data-act="qsel-all">${qsel.size === qs.length ? '選択を外す' : 'すべて選ぶ'}</button><button class="btn sm ghost ngt" data-act="qsel-del" ${qsel.size ? '' : 'disabled'}>選んだ${qsel.size}問を削除</button><span class="muted">左のチェックで選べる</span></div>` : '';
-  const names = qsetNames(); const grouped = names.length > 1 || names[0];
-  const line = qLine();
-  const row = (q, i) => `<div class="qrow ${qsel.has(q.id) ? 'sel' : ''}">
+  const names = secNames(); const line = qLine();
+  const row = (q, i, L) => `<div class="qrow ${qsel.has(q.id) ? 'sel' : ''}" data-drop-qline="@q:${q.id}">
     ${GRIP(q.id)}<input type="checkbox" class="qchk" data-id="${q.id}" ${qsel.has(q.id) ? 'checked' : ''} aria-label="選ぶ"><span class="qn">${i + 1}</span><span class="tag t-${q.type}">${TYPE_SHORT[q.type] || q.type}</span>${onlyOf(q) ? `<span class="tag">指定${Object.keys(q.only).length}人</span>` : ''}
     <span class="qt dragq" data-pid="${q.id}">${esc(q.text)}<small>${esc(qSummary(q))}</small></span>
-    <span class="qbtns">${line.includes(q.id) ? `<span class="ql-in">${line.indexOf(q.id) + 1}番目</span>` : `<button class="btn sm" data-act="ql-add" data-id="${q.id}">順番に入れる</button>`}<button class="btn sm" data-act="q-up" data-id="${q.id}" ${i === 0 ? 'disabled' : ''}>↑</button><button class="btn sm" data-act="q-down" data-id="${q.id}" ${i === qs.length - 1 ? 'disabled' : ''}>↓</button><button class="btn sm" data-act="q-edit" data-id="${q.id}">編集</button><button class="btn sm ghost" data-act="q-del" data-id="${q.id}">削除</button></span>
+    <span class="qbtns">${line.includes(q.id) ? `<span class="ql-in">${line.indexOf(q.id) + 1}番目</span>` : `<button class="btn sm" data-act="ql-add" data-id="${q.id}" title="出題する順番に入れる">順番へ</button>`}<button class="btn sm" data-act="q-up" data-id="${q.id}" ${i === 0 ? 'disabled' : ''} aria-label="上へ">↑</button><button class="btn sm" data-act="q-down" data-id="${q.id}" ${i === L.length - 1 ? 'disabled' : ''} aria-label="下へ">↓</button><button class="btn sm" data-act="q-edit" data-id="${q.id}">編集</button><button class="btn sm ghost" data-act="q-del" data-id="${q.id}">削除</button></span>
   </div>`;
-  const setTool = qsel.size ? `<div class="qsel-bar row wrap gap"><input id="qselSet" list="qsetList2" maxlength="20" placeholder="セット名（例: セットA）"><datalist id="qsetList2">${names.filter(Boolean).map((n) => `<option value="${esc(n)}">`).join('')}</datalist><button class="btn sm primary" data-act="qsel-set">選んだ${qsel.size}問をこのセットに</button></div>` : '';
-  const body = !qs.length ? '<p class="muted">まだ問題がありません</p>' : !grouped ? qs.map(row).join('') : names.map((n) => { const L = qs.map((q, i) => [q, i]).filter(([q]) => (q.set || '') === n);
-    return `<div class="qset-h"><b>${esc(setLabel(n))}</b><span class="muted">${L.length}問</span>${n ? `<button class="btn sm ghost" data-act="qset-rename" data-set="${esc(n)}">名前を変える</button>` : ''}</div>${L.map(([q, i]) => row(q, i)).join('')}`; }).join('');
+  const setTool = qsel.size ? `<div class="qsel-to row wrap gap"><b>選んだ${qsel.size}問を</b>${names.map((n) => `<button class="btn sm" data-act="qsel-set" data-set="${esc(n)}">${esc(n)}へ</button>`).join('')}<button class="btn sm primary" data-act="qsel-new">＋ ${esc(newSecName())}を作って入れる</button>${names.length ? '<button class="btn sm ghost" data-act="qsel-set" data-set="">セクションから外す</button>' : ''}</div>` : '';
+  const box = (n) => { const L = qs.filter((q) => q.set === n); if (!n && !L.length) return ''; const k = names.indexOf(n); const f = secFold.has(n); const a = `data-set="${esc(n)}"`;
+    return `<div class="qsec ${n ? '' : 'none'}" data-sec="${esc(n)}" data-drop-qline="@s:${esc(n)}"><div class="qsec-h"><button class="qsec-t" data-act="sec-fold" ${a} aria-expanded="${!f}"><svg viewBox="0 0 10 10" width="10" height="10" aria-hidden="true"><path d="M2 3.5 5 6.5 8 3.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg><b>${esc(setLabel(n))}</b><span class="muted">${L.length}問</span></button>
+      ${n ? `<span class="qsec-b"><button class="btn sm" data-act="q-new" ${a}>＋ 問題</button><button class="btn sm ghost" data-act="qset-rename" ${a}>名前を変える</button><button class="btn sm ghost" data-act="sec-mv" ${a} data-d="-1" ${k ? '' : 'disabled'} aria-label="${esc(n)}を上へ">↑</button><button class="btn sm ghost" data-act="sec-mv" ${a} data-d="1" ${k < names.length - 1 ? '' : 'disabled'} aria-label="${esc(n)}を下へ">↓</button><button class="btn sm ghost" data-act="sec-del" ${a}>なくす</button></span>` : ''}</div>
+      ${f ? '' : L.length ? L.map(row).join('') : '<p class="ql-tip">ここに問題をドラッグ</p>'}</div>`; };
+  const body = names.length ? [...names, ''].map(box).join('') : qs.length ? qs.map(row).join('') : '<p class="muted">まだ問題がありません</p>';
   setHTML($('#qList'), bar + setTool + body);
 }
 const GRIP = (id) => `<span class="qgrip dragq" data-pid="${id}" title="ドラッグで動かす" aria-hidden="true"><svg viewBox="0 0 10 16" width="10" height="16"><g fill="currentColor"><circle cx="2.5" cy="3" r="1.3"/><circle cx="7.5" cy="3" r="1.3"/><circle cx="2.5" cy="8" r="1.3"/><circle cx="7.5" cy="8" r="1.3"/><circle cx="2.5" cy="13" r="1.3"/><circle cx="7.5" cy="13" r="1.3"/></g></svg></span>`;
@@ -1430,7 +1452,7 @@ function renderQLine() {
       <span class="ql-b"><button class="btn sm" data-act="ql-mv" data-id="${id}" data-d="-1" ${i ? '' : 'disabled'} aria-label="上へ">↑</button><button class="btn sm" data-act="ql-mv" data-id="${id}" data-d="1" ${i < L.length - 1 ? '' : 'disabled'} aria-label="下へ">↓</button><button class="btn sm ghost" data-act="ql-del" data-id="${id}" aria-label="順番から外す">×</button></span></div>`; }).join('')}
     <p class="ql-tip">${L.length ? 'ここに落とすと最後に入る' : '問題をここへドラッグ'}</p></div>
     <div class="row wrap gap"><button class="btn sm" data-act="ql-all" ${all > L.length ? '' : 'disabled'}>残りを全部入れる</button><button class="btn sm ghost" data-act="ql-clear" ${L.length ? '' : 'disabled'}>空にする</button></div>
-    <p class="hint">${L.length ? (useLine() ? `上から順に出題します（${L.length}問）。` : '今は使っていません。進行タブの「出題するセット」で「並べた順」を選ぶと、この順で出ます。') : '空のときは、左の一覧の順に出ます。'}</p>`);
+    <p class="hint">${L.length ? (useLine() ? `上から順に出題します（${L.length}問）。` : '今は使っていません。進行タブの「出題するセクション」で「並べた順」を選ぶと、この順で出ます。') : '空のときは、左の一覧の順に出ます。'}</p>`);
 }
 function qSummary(q) { return (q.img ? ' 写真あり ·' : '') + qSummary0(q); }
 function qSummary0(q) {
@@ -1460,12 +1482,12 @@ function syncForm() {
 }
 typeSel.onchange = syncForm;
 let editingId = null; let lastSet = '';
-function openEditor(id) {
+function openEditor(id, sec) {
   editingId = id; const q = id ? { ...S.qbank[id] } : { type: 'choice', points: 100, limit: 20 };
   const f = $('#qForm'); f.reset();
   $('#qFormTitle').textContent = id ? '問題を編集' : '問題を追加';
-  f.type.value = q.type; f.text.value = q.text || ''; f.qset.value = q.set ?? (id ? '' : lastSet);
-  $('#qsetList').innerHTML = qsetNames().filter(Boolean).map((n) => `<option value="${esc(n)}">`).join('');
+  f.type.value = q.type; f.text.value = q.text || ''; const ss = secNames(); const nw = newSecName(); const sv = secName(id ? q.set : sec ?? lastSet);
+  f.qset.innerHTML = `<option value="">セクションなし</option>${ss.map((n) => `<option value="${esc(n)}">${esc(n)}</option>`).join('')}<option value="${esc(nw)}">＋ 新しく「${esc(nw)}」を作る</option>`; f.qset.value = ss.includes(sv) ? sv : '';
   arr(q.choices).forEach((c, i) => { if (f[`c${i}`]) f[`c${i}`].value = c; });
   if (q.answer != null) f.querySelector(`input[name=answer][value="${q.answer}"]`).checked = true;
   f.accept.value = acceptOf(q).join('／'); f.memo.value = q.memo || '';
@@ -1480,7 +1502,8 @@ $('#qForm').addEventListener('submit', async (ev) => {
   ev.preventDefault();
   const f = ev.target; const type = f.type.value;
   const q = { type, text: f.text.value.trim(), points: +f.points.value || 0, limit: +f.limit.value || 20 };
-  const st = f.qset.value.trim().slice(0, 20); if (st) q.set = st; lastSet = st;
+  const st = secName(f.qset.value); if (st) q.set = st; lastSet = st;
+  if (editingId && S.qbank?.[editingId]?.only && ONLY_TYPES.includes(type)) q.only = S.qbank[editingId].only; // 答える人の指定は残す
   if (!q.text) return toast('問題文を入れてね');
   if (type === 'relay') { const m = f.memo.value.trim().slice(0, 4000); if (m) q.memo = m; } // qbank は司会しか読めない
   if (type === 'choice' || type === 'majority') {
@@ -1511,7 +1534,7 @@ $('#qForm').addEventListener('submit', async (ev) => {
   $('#qSave').disabled = true;
   try {
     if (edImg !== undefined) await db.set(`qimg/${id}`, edImg || null);
-    await db.set(`qbank/${id}`, q);
+    await db.update('', { [`qbank/${id}`]: q, ...(q.set || editingId ? secU(q.set) : {}) });
   } finally { $('#qSave').disabled = false; }
   $('#qDialog').close();
   toast('保存しました');
@@ -1539,11 +1562,22 @@ const nextOrder = () => Math.max(0, ...sortedQ().map((q) => q.order ?? 0)) + 1;
 
 async function moveQ(id, d) {
   const qs = sortedQ(); const i = qs.findIndex((q) => q.id === id); const j = i + d;
-  if (j < 0 || j >= qs.length) return;
+  if (i < 0 || !qs[j] || qs[j].set !== qs[i].set) return; // セクションの中だけで動かす
   [qs[i], qs[j]] = [qs[j], qs[i]];
   const u = {}; qs.forEach((q, k) => { u[`${q.id}/order`] = k + 1; });
   await db.update('qbank', u);
 }
+
+// ids をセクション sec に入れる。at の問題の前（after なら後ろ）、at が無ければ最後
+async function moveToSec(ids, sec, at, after) {
+  ids = ids.filter((x) => S.qbank?.[x]); if (!ids.length || ids.includes(at)) return;
+  const all = sortedQ(); const rest = all.filter((q) => !ids.includes(q.id)); let i = at ? rest.findIndex((q) => q.id === at) : -1;
+  if (i >= 0) i += after ? 1 : 0; else { i = rest.length; while (sec && i > 0 && rest[i - 1].set !== sec) i--; if (sec && !i) i = rest.length; }
+  rest.splice(i, 0, ...ids.map((x) => ({ id: x, set: sec })));
+  const u = secU(sec); rest.forEach((q, k) => { const o = S.qbank[q.id]; if (o.order !== k + 1) u[`qbank/${q.id}/order`] = k + 1; if (secName(o.set) !== q.set) u[`qbank/${q.id}/set`] = q.set || null; });
+  await db.update('', u);
+}
+async function selToSec(sec) { const ids = sortedQ().map((q) => q.id).filter((x) => qsel.has(x)); if (!ids.length) return; await moveToSec(ids, sec); toast(sec ? `${ids.length}問を「${sec}」に入れました` : `${ids.length}問をセクションから外しました`); qsel.clear(); renderQList(); }
 
 const TYPE_ALIASES = { '4択': 'choice', 'よんたく': 'choice', choice: 'choice', '早押し': 'buzzer', buzzer: 'buzzer', '自由記述': 'free', '自由': 'free', '記述': 'free', free: 'free', '多数派': 'majority', majority: 'majority', 'みんはや': 'minhaya', 'みんはや風': 'minhaya', minhaya: 'minhaya', 'ポイント': 'points', 'ポイント付与': 'points', 'ゲーム': 'points', points: 'points', 'リレー': 'relay', '往復リレー': 'relay', '穴埋めリレー': 'relay', '穴埋め': 'relay', 'リレー往復': 'relay', '5ボンバー': 'relay', 'ボンバー': 'relay', relay: 'relay', 'ヒント': 'hint', 'ヒント当て': 'hint', hint: 'hint' };
 function parseTSV(text) {
@@ -1556,6 +1590,7 @@ function parseTSV(text) {
     if (!type) { errs.push(`${li + 1}行目: 形式「${c[0]}」がわからない`); return; }
     const q = { type, text: c[1] || '', limit: +c[7] || (type === 'free' ? 60 : 20), points: Number.isFinite(parseFloat(c[8])) ? parseFloat(c[8]) : 100 }; // 「100点」と書いてあっても読む
     if (!q.text) { errs.push(`${li + 1}行目: 問題文が空`); return; }
+    if (secName(c[9])) q.set = secName(c[9]);
     if (type === 'choice' || type === 'majority') {
       q.choices = c.slice(2, 6).filter(Boolean);
       if (q.choices.length < 2) { errs.push(`${li + 1}行目: 選択肢が足りない`); return; }
@@ -1587,10 +1622,12 @@ async function importQs(list, replace) {
   for (const q of list) {
     const { id, photo, img, ...rest } = q; const k = db.key(); const pic = okPhoto(photo);
     if (pic) pics.push([k, photo]);
-    u[k] = { ...rest, ...(pic ? { img: true } : {}), order: ++o };
+    rest.set = secName(rest.set) || null; u[k] = { ...rest, ...(pic ? { img: true } : {}), order: ++o };
   }
   for (const [k, d] of pics) await db.set(`qimg/${k}`, d);
-  await db.update('qbank', u);
+  // 置き換えのときはセクションの並びも新しい問題に合わせる。足すだけなら、いまの並びの後ろに付く
+  const L = [...new Set([...(replace ? [] : secNames()), ...list.map((q) => secName(q.set))])].filter(Boolean);
+  await db.update('', { ...Object.fromEntries(Object.entries(u).map(([k, v]) => [`qbank/${k}`, v])), 'game/qsecs': L.length ? L : null });
   for (const id of old) await db.remove(`qimg/${id}`);
 }
 // 問題のファイル（JSON）を読む。形が違う行があれば、何も書かずに止める
@@ -1820,17 +1857,25 @@ document.addEventListener('click', async (e) => {
     case 'q-points': return db.update('game/q', { points: +d.p || 100 }).catch(wfail);
     case 'qset-pick': {
       const v = d.all ? null : d.set; const g = G();
-      if (g && ['open', 'closed', 'judging'].includes(g.phase) && !confirm('今の問題がまだ終わってへん。セットを切り替える？')) return;
+      if (g && ['open', 'closed', 'judging'].includes(g.phase) && !confirm('今の問題がまだ終わってへん。セクションを切り替える？')) return;
       return db.update('game', { qset: v, q: null }); // 切り替えたら第1問から
     }
-    case 'qsel-set': {
-      const name = ($('#qselSet')?.value || '').trim().slice(0, 20); if (!qsel.size) return;
-      const u = {}; for (const id of qsel) u[`${id}/set`] = name || null; await db.update('qbank', u); toast(`${qsel.size}問を「${setLabel(name)}」にしました`); qsel.clear(); return renderQList();
+    case 'qsel-set': return selToSec(secName(d.set));
+    case 'qsel-new': return selToSec(newSecName());
+    case 'sec-add': { const n = newSecName(); await db.set('game/qsecs', [...secNames(), n]); toast(`「${n}」を作りました。問題をドラッグして入れてね`, 3500); [...document.querySelectorAll('#qList .qsec')].find((x) => x.dataset.sec === n)?.scrollIntoView({ block: 'center', behavior: 'smooth' }); return; }
+    case 'sec-mv': { const L = secNames(); const i = L.indexOf(d.set); const j = i + +d.d; if (i < 0 || j < 0 || j >= L.length) return; [L[i], L[j]] = [L[j], L[i]]; return db.set('game/qsecs', L); }
+    case 'sec-fold': { if (secFold.has(d.set)) secFold.delete(d.set); else secFold.add(d.set); localStorage.setItem('hostSecFold', JSON.stringify([...secFold])); return renderQList(); }
+    case 'sec-del': {
+      const L = byOrder().filter((q) => q.set === d.set); if (L.length && !confirm(`「${d.set}」をなくしますか？\n中の${L.length}問は消えずに「セクションなし」へ移ります。`)) return;
+      const rest = secNames().filter((n) => n !== d.set); const u = { 'game/qsecs': rest.length ? rest : null, ...(S.game?.qset === d.set ? { 'game/qset': null } : {}) }; for (const q of L) u[`qbank/${q.id}/set`] = null;
+      return db.update('', u);
     }
     case 'qset-rename': {
-      const old = d.set; const name = prompt('セットの名前', old); if (name == null) return; const n = name.trim().slice(0, 20);
-      const u = {}; for (const q of sortedQ()) if ((q.set || '') === old) u[`${q.id}/set`] = n || null;
-      await db.update('qbank', u); if ((S.game?.qset ?? null) === old) await db.set('game/qset', n || null); return;
+      const old = d.set; const v = prompt('セクションの名前（20字まで）', old); if (v == null) return; const n = secName(v); if (!n || n === old) return;
+      if (secNames().includes(n)) return toast(`「${n}」はもうあるで。別の名前にしてね`);
+      const u = { 'game/qsecs': secNames().map((x) => (x === old ? n : x)) }; for (const q of byOrder()) if (q.set === old) u[`qbank/${q.id}/set`] = n;
+      if (S.game?.qset === old) u['game/qset'] = n; if (G()?.set === old) u['game/q/set'] = n;
+      return db.update('', u);
     }
     case 'step': { if ((d.sig && d.sig !== stepSig()) || !tapOK(true)) return; const g = G(); const st = g && nextStep(g, runQs()); return st?.run(); }
     case 'q-redo': return redoQ();
@@ -1905,15 +1950,15 @@ document.addEventListener('click', async (e) => {
     case 'aw-sel': if (awardSel.has(d.pid)) awardSel.delete(d.pid); else awardSel.add(d.pid); return renderAward();
     case 'aw-pts': awardPts = +d.p; return renderAward();
     case 'aw-go': return doAward();
-    case 'q-new': return openEditor(null);
+    case 'q-new': return openEditor(null, d.set);
     case 'q-edit': return openEditor(d.id);
     case 'qsel-all': { const qs = sortedQ(); if (qsel.size === qs.length) qsel.clear(); else qs.forEach((q) => qsel.add(q.id)); return renderQList(); }
     case 'qsel-del': {
       if (!qsel.size || !confirm(`選んだ${qsel.size}問を削除しますか？（元に戻せません）`)) return;
-      const u = {}; for (const id of qsel) { u[`qbank/${id}`] = null; u[`qimg/${id}`] = null; }
+      const u = secU(); for (const id of qsel) { u[`qbank/${id}`] = null; u[`qimg/${id}`] = null; }
       await db.update('', u); toast(`${qsel.size}問 削除しました`); qsel.clear(); return renderQList();
     }
-    case 'q-del': if (confirm('この問題を削除しますか？')) await db.update('', { [`qbank/${d.id}`]: null, [`qimg/${d.id}`]: null }); return;
+    case 'q-del': if (confirm('この問題を削除しますか？')) await db.update('', { ...secU(), [`qbank/${d.id}`]: null, [`qimg/${d.id}`]: null }); return;
     case 'q-up': return moveQ(d.id, -1);
     case 'q-down': return moveQ(d.id, 1);
     case 'q-samples': {
@@ -1965,7 +2010,7 @@ document.addEventListener('click', async (e) => {
     case 'reset-scores': if (confirm('全員の点数を0にしますか？')) await db.remove('scores'); return;
     case 'reset-all':
       if (confirm('点数・回答・ビンゴをすべて消して、ロビーに戻しますか？') && confirm('本当に消しますか？元に戻せません。')) {
-        await db.update('', { game: { mode: 'lobby', driver: db.uid, qline: S.game?.qline ?? null, qset: S.game?.qset ?? null }, answers: null, buzz: null, scores: null, bingo: null, results: null });
+        await db.update('', { game: { mode: 'lobby', driver: db.uid, qline: S.game?.qline ?? null, qset: S.game?.qset ?? null, qsecs: S.game?.qsecs ?? null }, answers: null, buzz: null, scores: null, bingo: null, results: null });
         toast('リセットしました');
       }
       return;
@@ -2027,10 +2072,13 @@ document.addEventListener('change', (e) => {
 let chipDrag = null;
 const DRAGS = [
   // 出題する順番：一覧から入れる・中で並べ替える。スマホでは左の点々だけがつまみ（文字の所は画面のスクロールに使う）
-  { sel: '#qList .dragq, #qLine .dragq', zone: 'data-drop-qline', half: true, skip: (e, c) => e.pointerType !== 'mouse' && !c.classList.contains('qgrip'),
+  //   一覧の中で落とすとセクションの移動・並べ替え（行き先は '@q:問題' か '@s:セクション'）、右の箱に落とすと出題する順番
+  { sel: '#qList .dragq, #qLine .dragq', zone: 'data-drop-qline', half: true, scroll: true, skip: (e, c) => e.pointerType !== 'mouse' && !c.classList.contains('qgrip'),
     many: (c) => (c.closest('#qList') && qsel.has(c.dataset.pid) ? sortedQ().map((q) => q.id).filter((x) => qsel.has(x)) : [c.dataset.pid]),
     label: (c, ids) => String(S.qbank?.[ids[0]]?.text || '').slice(0, 20) + (ids.length > 1 ? ` ほか${ids.length - 1}問` : ''),
-    drop: async (pid, to, d) => { const L = lineInsert(d.k.many(d.c), to || null, d.low); if (L) await setLine(L); }, after: () => { renderQList(); renderQLine(); } },
+    drop: async (pid, to, d) => {
+      if (to[0] === '@') { if (!d.c.closest('#qList')) return; const ids = d.k.many(d.c); const at = to[1] === 'q' ? to.slice(3) : null; await moveToSec(ids, at ? secName(S.qbank?.[at]?.set) : to.slice(3), at, d.low); if (ids.length > 1) qsel.clear(); return; }
+      const L = lineInsert(d.k.many(d.c), to || null, d.low); if (L) await setLine(L); }, after: () => { renderQList(); renderQLine(); } },
   { sel: '#teamPanel .dragc', zone: 'data-drop-team', drop: async (pid, to) => { const cur = S.game?.teams?.members?.[pid]; const v = to === 'none' ? null : +to; if ((cur ?? null) !== v) await db.set(`game/teams/members/${pid}`, v); }, after: () => renderTeams() },
   { sel: '#screenPanel .scr-map .dragc', zone: 'data-drop-scr', drop: async (from, to) => { const L = scrShow(); const a = +from; const b = +to; if (a === b || !L[a] || !L[b]) return; [L[a], L[b]] = [L[b], L[a]]; await db.set('game/screen/show', L); }, after: () => renderRun() },
   { sel: '#deliverPanel .dragc', zone: 'data-drop-dlv', drop: async (pid, to) => { const ps = dsel.has(pid) ? [...dsel] : [pid]; const moving = ps.filter((p) => phoneMode(S.game, p) !== to); if (moving.length) await deliver(to, moving); else ps.forEach((p) => dsel.delete(p)); }, after: () => renderRun() },
@@ -2039,6 +2087,18 @@ document.addEventListener('pointerdown', (e) => {
   if (e.button > 0) return;
   for (const k of DRAGS) { const c = e.target.closest?.(k.sel); if (c && !k.skip?.(e, c)) { chipDrag = { k, pid: c.dataset.pid, c, x: e.clientX, y: e.clientY, on: false, ghost: null, zone: null }; return; } }
 });
+// いま指（マウス）の下にある箱
+function chipZone(d) {
+  const z = document.elementFromPoint(d.px, d.py)?.closest(`[${d.k.zone}]`);
+  if (d.k.half) { d.zone?.classList.remove('low'); d.low = false; if (z) { const b = z.getBoundingClientRect(); d.low = d.py > b.top + b.height / 2; z.classList.toggle('low', d.low); } }
+  if (z !== d.zone) { d.zone?.classList.remove('drop-on'); z?.classList.add('drop-on'); d.zone = z; }
+}
+// 長い一覧：画面の上や下の端まで持っていくと、つかんだまま送る
+function dragScroll(d) {
+  d.raf = 0; if (chipDrag !== d) return;
+  const top = 130; const bot = innerHeight - 70; const v = d.py < top ? d.py - top : d.py > bot ? d.py - bot : 0;
+  if (v) { const y = scrollY; scrollBy(0, Math.max(-14, Math.min(14, v / 4))); if (scrollY !== y) chipZone(d); d.raf = requestAnimationFrame(() => dragScroll(d)); }
+}
 document.addEventListener('pointermove', (e) => {
   const d = chipDrag; if (!d) return;
   if (!d.on) {
@@ -2052,9 +2112,7 @@ document.addEventListener('pointermove', (e) => {
   }
   e.preventDefault();
   d.ghost.style.transform = `translate(${e.clientX - d.ghost.offsetWidth / 2}px, ${e.clientY - d.ghost.offsetHeight / 2}px)`;
-  const z = document.elementFromPoint(e.clientX, e.clientY)?.closest(`[${d.k.zone}]`);
-  if (d.k.half) { d.zone?.classList.remove('low'); d.low = false; if (z) { const b = z.getBoundingClientRect(); d.low = e.clientY > b.top + b.height / 2; z.classList.toggle('low', d.low); } }
-  if (z !== d.zone) { d.zone?.classList.remove('drop-on'); z?.classList.add('drop-on'); d.zone = z; }
+  d.px = e.clientX; d.py = e.clientY; chipZone(d); if (d.k.scroll && !d.raf) d.raf = requestAnimationFrame(() => dragScroll(d));
 }, { passive: false });
 const endChipDrag = async (e) => {
   const d = chipDrag; if (!d) return; chipDrag = null;
@@ -2105,7 +2163,7 @@ function renderHistory() {
     if (a != null) return `<td class="x" ${at} title="${tip}">×${said}</td>`;
     return `<td class="n" ${at}>·</td>`;
   };
-  el.innerHTML = `<div class="hist-wrap"><table class="hist"><thead><tr><th></th>${hist.map((h) => `<th title="${esc(h.title)}">${h.i + 1}<small>${esc(TYPE_SHORT[h.t] || '')}</small><button class="hist-del" data-act="hist-del" data-k="${h.k}" aria-label="この問題の履歴を消す" title="この問題の履歴を消す">×</button></th>`).join('')}<th>計</th></tr></thead>
+  el.innerHTML = `<div class="hist-wrap"><table class="hist"><thead><tr><th></th>${hist.map((h) => `<th title="${esc(`${h.s ? `${h.s} ` : ''}${h.title}`)}">${h.s ? `<small>${esc(h.s.replace(/^セクション(?=.)/, '').slice(0, 4))}</small>` : ''}${h.i + 1}<small>${esc(TYPE_SHORT[h.t] || '')}</small><button class="hist-del" data-act="hist-del" data-k="${h.k}" aria-label="この問題の履歴を消す" title="この問題の履歴を消す">×</button></th>`).join('')}<th>計</th></tr></thead>
     <tbody>${people.map((r) => `<tr><th>${esc(dispName(r))}</th>${hist.map((h) => cell(h, r.pid)).join('')}<td class="tot">${S.scores?.[r.pid] || 0}</td></tr>`).join('')}</tbody>
     <tfoot><tr><th>正解数</th>${hist.map((h) => `<td>${Object.values(h.g || {}).filter((v) => v > 0).length}</td>`).join('')}<td></td></tr></tfoot></table></div>
     <p class="hint">○＝点が入った、×＝答えたけど0点、・＝未回答。下の小さい字はその人の答え。<b>マスをタップすると○×を切り替えて点も直す</b>（最終判定は司会）。番号の横の×でその問題の履歴を消せる。</p>

@@ -1,12 +1,12 @@
 // 参加者画面（スマホ）。answers / buzz に書くだけで、判定は司会画面が行う。
-import { initDB } from './db.js?v=my89kwb8';
-import { $, esc, arr, loginKey, normPass, bingoCard, bingoStatus, bingoLetter, keepAwake } from './common.js?v=my89kwb8';
-import { SHAPES, TYPE_SHORT, connBanner, toast, minhayaShown, startTicker, view, ranking, rosterList, visibleDrawn, choiceHTML, dispName, stateKey, phoneMode, drawTimer, drawEnd, teamScores, teamName, TEAM_COLORS, shrinkImage, qimgLoader , infoHTML, barAttrs, secAttrs, qTimerSource, fuwa, gReady, relaySeq, secUnit, limText , onlyOf , relayNow, isNums } from './ui.js?v=my89kwb8';
+import { initDB } from './db.js?v=my8qpqw4';
+import { $, esc, arr, loginKey, normPass, bingoCard, bingoStatus, bingoLetter, keepAwake } from './common.js?v=my8qpqw4';
+import { SHAPES, TYPE_SHORT, connBanner, toast, minhayaShown, startTicker, view, ranking, rosterList, visibleDrawn, choiceHTML, dispName, stateKey, phoneMode, drawTimer, drawEnd, teamScores, teamName, TEAM_COLORS, shrinkImage, qimgLoader , infoHTML, barAttrs, secAttrs, qTimerSource, fuwa, gReady, relaySeq, secUnit, limText , onlyOf , relayNow, isNums } from './ui.js?v=my8qpqw4';
 qTimerSource(() => S.game?.q);
-import { cardHTML, SUITS, rankLabel } from './baba.js?v=my89kwb8';
-import { check, canPlay, TITLES } from './dfg.js?v=my89kwb8';
-import { GlassKit } from './glass.js?v=my89kwb8';
-import { phoneHTML, startWnTicker } from './wnview.js?v=my89kwb8';
+import { cardHTML, SUITS, rankLabel } from './baba.js?v=my8qpqw4';
+import { check, canPlay, TITLES } from './dfg.js?v=my8qpqw4';
+import { GlassKit } from './glass.js?v=my8qpqw4';
+import { phoneHTML, startWnTicker } from './wnview.js?v=my8qpqw4';
 
 const S = { roster: undefined, claims: undefined, game: undefined, settings: undefined, scores: undefined, bingo: undefined };
 const main = $('#main');
@@ -121,6 +121,7 @@ function drawMe(pid) {
 // ---------- 描画 ----------
 let menu = false; // ニックネーム変更・ログアウトの画面
 function render() {
+  if (S.game?.q?.set) for (const e of document.querySelectorAll('[data-qset]')) if (e.textContent !== S.game.q.set) e.textContent = S.game.q.set; // 出題中にセクションの名前が変わったら、文字だけ替える（入力中の答えを消さない）
   if (Object.values(S).some((v) => v === undefined)) return;
   if (!paidIn && performance.now() - bootAt < 900) return; // 開いてすぐ描き直しにならないよう、会費の表まで揃ってから出す（来なければ待たない）
   $('#brand').textContent = S.settings?.title || '同窓会';
@@ -151,7 +152,7 @@ function render() {
   // 回答者を指定した問題で、自分が入っていないとき：発表までは見るだけ
   if (g.mode === 'quiz' && g.q && g.q.phase !== 'reveal' && onlyOut(g.q, pid)) {
     const q = g.q; const who = Object.keys(q.only).filter((p) => S.roster?.[p]);
-    return show(`only:${q.key}:${q.phase}:${showQ()}:${who.join()}`, () => `<div class="card center"><div class="qhead"><span class="qno">${q.set ? `${esc(q.set)}　` : ''}第${q.index + 1}問</span><span class="tag t-${q.type}">${TYPE_SHORT[q.type]}</span></div>
+    return show(`only:${q.key}:${q.phase}:${showQ()}:${who.join()}`, () => `<div class="card center"><div class="qhead"><span class="qno">${q.set ? `<span data-qset>${esc(q.set)}</span>　` : ''}第${q.index + 1}問</span><span class="tag t-${q.type}">${TYPE_SHORT[q.type]}</span></div>
       <p class="big">この問題は見るだけ</p><p>答える人：${who.length <= 8 ? who.map((p) => esc(nameOf(p))).join('・') : `${who.length}人`}</p>${showQ() && q.text && q.phase !== 'ready' && q.type !== 'minhaya' && !(q.type === 'buzzer' && q.phase === 'open') ? `<p class="qtext">${esc(q.text)}</p>` : ''}<p class="muted">大画面を見て応援してね</p></div>`);
   }
   if (g.mode === 'quiz' && g.q) { resumeSend(pid, g.q); renderQuiz(pid, g.q); return tickMinhaya(db.now()); } // 描き替えた直後に問題文を入れる（空で一瞬ちらつかないように）
@@ -415,7 +416,7 @@ function renderNick(pid) {
 }
 
 function renderQuiz(pid, q) {
-  const head = `<div class="qhead"><span class="qno">${q.set ? `${esc(q.set)}　` : ''}第${q.index + 1}問</span><span class="tag t-${q.type}">${TYPE_SHORT[q.type]}</span></div>`;
+  const head = `<div class="qhead"><span class="qno">${q.set ? `<span data-qset>${esc(q.set)}</span>　` : ''}第${q.index + 1}問</span><span class="tag t-${q.type}">${TYPE_SHORT[q.type]}</span></div>`;
   const qtext = (cls = '') => (showQ() && q.text && q.type !== 'relay' ? /* リレーは大画面だけ */ (q.type === 'buzzer' && q.readStart && q.phase === 'open' ? `<p class="qtext mh ${cls}"><span data-minhaya></span>${q.paused ? '' : '<i class="caret"></i>'}</p>` : `<p class="qtext ${cls}">${esc(q.text)}</p>`) : '');
   const mine = myAns(q.key);
   if (q.phase === 'ready') {

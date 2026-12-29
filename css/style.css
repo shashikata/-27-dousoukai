@@ -1530,6 +1530,27 @@ button.np { cursor: pointer; } button.np:active { background: color-mix(in srgb,
 .hist td i { display: block; font-style: normal; font-size: .82em; font-weight: 400; color: var(--text-2); }
 @media (max-width: 520px) { .mk-row { grid-template-columns: 1fr; gap: 0; } }
 
+/* ---- 問題のセクション（箱にドラッグして入れる） ---- */
+.qsec { position: relative; margin: 0 0 12px; padding: 6px 12px 4px; border-radius: 16px; border: .5px solid var(--sep); background: var(--fill); }
+.qsec.none { background: transparent; }
+.qsec-h { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; min-height: 44px; }
+.qsec-t { display: flex; align-items: center; gap: 8px; flex: 1 1 auto; min-height: 40px; min-width: 0; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.qsec-t b { font-size: 1.05rem; font-weight: 600; overflow-wrap: anywhere; }
+.qsec-t .muted { white-space: nowrap; }
+.qsec-t svg { flex: none; color: var(--text-3); transition: transform .2s; }
+.qsec-t[aria-expanded=false] svg { transform: rotate(-90deg); }
+.qsec-b { display: flex; flex-wrap: wrap; gap: 4px; }
+.qsec-b .btn { margin: 0; white-space: nowrap; }
+.qsec.drop-on { box-shadow: inset 0 0 0 2px var(--accent); }
+.qsec .ql-tip { padding: 22px 8px; }
+#qList .qrow { position: relative; }
+#qList .qrow.drop-on::after { content: ''; position: absolute; left: 0; right: 0; top: -2px; height: 3px; border-radius: 2px; background: var(--accent); }
+#qList .qrow.drop-on.low::after { top: auto; bottom: -2px; }
+.qsel-to { position: sticky; top: 108px; z-index: 6; margin: 0 0 10px; padding: 8px 10px; border-radius: 14px; border: .5px solid var(--sep); background: #1c1b22; align-items: center; }
+.qsel-to b { font-weight: 600; white-space: nowrap; }
+@media (max-width: 700px) { .qsel-to.wrap { flex-wrap: nowrap; overflow-x: auto; } .qsel-to .btn { flex: none; white-space: nowrap; } }
+@media (min-width: 700px) { #qList .qrow { padding: 4px 0; gap: 8px; } #qList .qrow .qt { flex-basis: 110px; } #qList .qbtns .btn { margin: 0; padding-inline: 9px; } #qList .qbtns { gap: 4px; } }
+.qsel-to .btn { margin: 0; }
 /* ---- 出題する順番（問題タブの右） ---- */
 .qb-grid { display: grid; gap: 14px; align-items: start; }
 .qb-grid > .card { margin: 0; min-width: 0; }
