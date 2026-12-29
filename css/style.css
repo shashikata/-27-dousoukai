@@ -1853,3 +1853,31 @@ body.screen:not(.withimg) .bank ~ .s-foot .s-answered { padding-right: 9vw; }
 .s-own span { flex: none; max-width: 55%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; } .s-own s { color: var(--ng); font-weight: 500; opacity: .85; }
 .s-own .ok i { color: var(--ok); } .s-own .ng i { color: var(--ng); } .s-own .none { opacity: .55; }
 @media (min-width: 900px) { #qDialog { width: min(860px, 94vw); } }
+/* リレーの休憩（全員がひととおり答えたあと10秒） */
+body.screen.rlrest #rlwait { top: 0; bottom: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3vh; font-size: 20vh; padding: 0 6vw; }
+body.screen.rlrest #rlwait small { font-size: 5vh; font-weight: 600; max-width: 100%; overflow-wrap: anywhere; line-height: 1.2; } body.screen.rlrest #rlwait b { font-weight: 600; }
+body.screen.rlrest:has(#flash.on) #rlwait { visibility: hidden; }
+body.rlrest .rlw { color: var(--accent); } .restskip { display: none; margin: 0 auto 10px; } body.rlrest .restskip { display: block; }
+.rl-rest { margin: 0 0 10px; padding: 12px; border-radius: 14px; background: rgba(var(--accent-rgb), .16); color: var(--accent); font-weight: 600; text-align: center; } .rl-rest:empty { display: none; }
+/* ---- 文字を切らない・重ねない（js/fit.js と組） ---- */
+body.screen .fs b.two { white-space: normal; overflow-wrap: anywhere; line-height: 1.1; font-size: min(1.5vw, var(--fit)); }
+.rnum b:has(.two) { height: auto; min-height: 1.3em; line-height: 1.1; white-space: normal; overflow-wrap: anywhere; }
+body.screen #stage { padding-bottom: 0; } body.screen #stage::after { content: ''; flex: 0 0 7vh; } /* 下の余白。中身がここに食い込んだら fit.js が気づけるように、padding ではなく箱で取る */
+body.screen:not(.tbar):has(.s-teambar) #stage { padding-top: 8.5vh; }
+body.screen.withimg #stage#stage { padding-top: calc(4vh / .6); } body.screen.withimg:not(.tbar):has(.s-teambar) #stage#stage { padding-top: calc(8.5vh / .6); } body.screen.withimg #stage::after { flex-basis: calc(6vh / .6); }
+.s-rrow.correct .lbl::after { white-space: nowrap; flex: none; } .s-tl h2 small, .sx-tb h2 small { white-space: nowrap; flex: none; padding-left: .5vw; } .s-tl h2, .sx-tb h2 { overflow-wrap: anywhere; line-height: 1.2; }
+.num-cmp-row > span { min-width: 0; overflow-wrap: anywhere; } .sx-tb .num-cmp-row { grid-template-columns: 1.4em minmax(0, 1fr) minmax(0, 1.5fr) 1.3em; gap: .3vw; padding-inline: .2vw; } .sx-tb .num-cmp-nm { white-space: inherit; }
+.sb-seat b { white-space: normal; overflow-wrap: anywhere; line-height: 1.15; max-width: 11vw; } .s-baba.n3 .sb-seat b, .s-baba.n4 .sb-seat b, .s-baba.n5 .sb-seat b, .s-baba.n6 .sb-seat b { max-width: 8vw; } .s-baba.big .sb-seat b { max-width: 6vw; font-size: .9em; }
+.bb-round.crowd .bb-nm { font-size: 9.5px; white-space: normal; overflow: visible; overflow-wrap: anywhere; line-height: 1.1; }
+.who .tname { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; } .who .nm { flex: 0 1 auto; min-width: 0; } .who .pts, .who .tdot { flex: none; } #me { max-height: 40px; }
+.st .nm { padding-right: 2.7rem; }
+.acards.own .acard > b { flex: 1 1 50%; width: auto; min-width: 0; } .acards.own .acard > :not(b):not(i):not(input) { min-width: 0; overflow-wrap: anywhere; max-width: 55%; }
+#qList .qt small { font-size: .74rem; }
+.bb-round:not(.crowd) .bb-nm { max-width: 76px; }
+.s-center { justify-content: safe center; }
+.sb-seat { width: max-content; }
+body.screen .s-fillhead .s-timer { flex: 1 1 22vw; } body.screen .s-fillhead:has(.s-timer) .s-qtext { order: 9; flex: 1 1 100%; font-size: min(2.2vw, 4vh); line-height: 1.25; }
+.fs { container-type: size; } body.screen .fs b.two { font-size: min(1.5vw, 42cqh, var(--fit)); line-height: 1.05; }
+.fp b { font-size: min(2.6vw, calc(11vw / var(--n) + .6vw)); line-height: 1.15; }
+.s-mini:has(.mn-t:nth-of-type(4)) { width: 30vw; }
+@media (max-width: 520px) { body.player #me:has(.tname) { display: grid; grid-template-columns: auto minmax(0, auto) auto; gap: 0 6px; padding-block: 3px; } #me:has(.tname) .nm { grid-area: 1 / 2; max-width: none; line-height: 1.25; text-align: left; } #me:has(.tname) .tname { grid-area: 2 / 2; font-size: .72rem; line-height: 1.25; } #me:has(.tname) .tdot { grid-area: 1 / 1 / 3 / 2; align-self: center; } #me:has(.tname) .pts { grid-area: 1 / 3 / 3 / 4; align-self: center; } body.player .topbar:has(#me:not([hidden])) .endc { white-space: normal; max-width: 5em; line-height: 1.2; flex: none; } }

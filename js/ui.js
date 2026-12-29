@@ -1,5 +1,5 @@
 // 3画面で共通の表示まわり
-import { esc, arr } from './common.js?v=my8wbewv';
+import { esc, arr } from './common.js?v=my8z3e5a';
 
 // その人のスマホに出す画面。司会が「始める」で配信した画面（game/assign/{pid}）。phoneFollow なら司会のモードに合わせる
 export function phoneMode(game, pid) {
@@ -95,7 +95,7 @@ export function fillHTML(q, name, { img = null, answers = null, open = false } =
   const cols = img ? (N <= 6 ? 1 : N <= 14 ? 2 : 3) : (N <= 5 ? Math.max(1, N) : N <= 12 ? Math.ceil(N / 2) : Math.ceil(N / 3));
   // 答えの長さに合わせて字を小さくする（列が多いと名前が1文字しか出なくなるため）。em＝全角何文字ぶんか、vw＝1つの枠で字に使える幅
   const vw = ((img ? 41 : 90) - 1.2 * (cols - 1)) / cols - 4.4;
-  const fit = (s) => `style="--fit:${Math.max(1, vw / em(s)).toFixed(2)}vw"`;
+  const fit = (s) => { const e = em(s); return vw / e < 1.2 ? `class="two" style="--fit:${Math.max(0.9, vw / (e / 2 + 1)).toFixed(2)}vw"` : `style="--fit:${(vw / e).toFixed(2)}vw"`; }; // 長い答えは2行にして、字が小さくなりすぎないように
   const slot = (i) => cut[i] != null ? `<div class="fs cut"><span class="n">${i + 1}</span><b ${fit(bankText(cut[i]))}>${esc(bankText(cut[i]))}</b></div>` : `<div class="fs ${by[i] ? 'hit' : answers ? 'left' : ''}"><span class="n">${i + 1}</span><b ${fit(by[i] ? by[i].a : answers?.[i])}>${by[i] ? esc(by[i].a) : answers ? esc(answers[i] ?? '') : ''}</b></div>`; // だれが答えたかは出さない（下の人の欄に○の数が出る）
   const person = (p) => { const h = steps.filter((x) => x.pid === p).length; const m = miss[p] || 0;
     return `<div class="fp ${p === now ? 'now' : ''}"><b>${esc(name(p))}</b><span class="fo">${h ? `<i>○</i>${h}` : ''}${m ? `<i class="x">×</i>${m}` : ''}${!h && !m ? '&nbsp;' : ''}</span>${p === now ? '<small>回答中</small>' : '<small>&nbsp;</small>'}</div>`; };
@@ -104,7 +104,10 @@ export function fillHTML(q, name, { img = null, answers = null, open = false } =
 }
 // リレーで × のあとの待ち時間。game/q/waitUntil（サーバー時刻）まで大画面をぼかし、司会も ○× を押せない。残りミリ秒を返す
 export const RELAY_WAIT = 3000;
-export const relayWait = (q, now) => (q?.type === 'relay' && q.phase === 'open' && q.waitUntil > now ? Math.min(RELAY_WAIT, q.waitUntil - now) : 0);
+export const relayWait = (q, now) => Math.max(relayRest(q, now), q?.type === 'relay' && q.phase === 'open' && q.waitUntil > now ? Math.min(RELAY_WAIT, q.waitUntil - now) : 0);
+// 全員がひととおり答えたあとの休憩（はしの指示）。game/q/restUntil まで。休憩ぶん deadline と barStart を後ろにずらしてあり、その間は残り時間の表示も止める
+export const RELAY_REST = 10000;
+export const relayRest = (q, now) => (q?.type === 'relay' && q.phase === 'open' && q.restUntil > now ? Math.min(RELAY_REST, q.restUntil - now) : 0);
 // リレーの選択肢（game/q/bank。出題のときに順番をバラバラにして入る）。もう出た答えは線を引いて薄くする
 export const bankText = (a) => String(a ?? '').replace(/^\s*(?:[①-⑳]|\d{1,2}[.．)）])\s*/, '');
 export function bankHTML(q, cls = '') {
@@ -113,10 +116,11 @@ export function bankHTML(q, cls = '') {
   return `<div class="bank ${cls} ${L.length > 10 ? 'many' : ''}" style="--r:${Math.ceil(L.length / (L.length > 10 ? 3 : 2))}">${L.map((a) => `<span class="${used.has(a) ? 'used' : ''}">${esc(a)}</span>`).join('')}</div>`;
 }
 // 番号を選ぶリレーの答えの枠。司会が押した番号だけ答えが開く。answers を渡すと残りの答えも（発表のとき）
+const eFit = (s) => { const e = em(s); return e > 9 ? `class="two" style="--e:${(e / 2 + 1).toFixed(2)}"` : `style="--e:${e}"`; }; // 長い答えは2行
 export function numsHTML(q, { answers = null } = {}) {
   if (!isNums(q)) return '';
   const by = {}; for (const x of arr(q.steps)) if (x.i != null) by[x.i] = x; const N = q.nums; const cut = cutOf(q); const c = N <= 5 ? N : N <= 10 ? 5 : N <= 18 ? 6 : 7;
-  return `<div class="rnum" style="--c:${c}">${Array.from({ length: N }, (_, i) => { if (cut[i] != null) return `<div class="cut"><i>${i + 1}</i><b><span style="--e:${em(bankText(cut[i]))}">${esc(bankText(cut[i]))}</span></b></div>`; const a = by[i] ? bankText(by[i].a) : answers ? bankText(answers[i]) : ''; return `<div class="${by[i] ? 'hit' : answers ? 'left' : ''}"><i>${i + 1}</i><b><span style="--e:${em(a)}">${esc(a)}</span></b></div>`; }).join('')}</div>`;
+  return `<div class="rnum" style="--c:${c}">${Array.from({ length: N }, (_, i) => { if (cut[i] != null) return `<div class="cut"><i>${i + 1}</i><b><span ${eFit(bankText(cut[i]))}>${esc(bankText(cut[i]))}</span></b></div>`; const a = by[i] ? bankText(by[i].a) : answers ? bankText(answers[i]) : ''; return `<div class="${by[i] ? 'hit' : answers ? 'left' : ''}"><i>${i + 1}</i><b><span ${eFit(a)}>${esc(a)}</span></b></div>`; }).join('')}</div>`;
 }
 // 大画面用のマス目。人数ぶんの列に分ける。往復は上の段が行き、下の段が帰り（同じ人が縦に並ぶ）。slots＝選ばれる前の空きも出す
 export function relayHTML(q, name, { t = 0, steps = [], now = false, cls = '', slots = 0 } = {}) {
@@ -134,7 +138,7 @@ export const qTimerSource = (fn) => { qSrc = fn; };
 // 100msごとにカウントダウン類を更新。extra(now) も呼ぶ
 export function startTicker(db, extra) {
   setInterval(() => {
-    const now = db.now(); const q = qSrc();
+    const now = db.now(); const q = qSrc(); const qNow = now + relayRest(q, now); // 休憩中はクイズの残り時間を止めて見せる
     const qp = q && q.tPause != null;
     for (const el of document.querySelectorAll('[data-qt]')) {
       if (qp) el.dataset.pause = q.tPause; else delete el.dataset.pause;
@@ -142,15 +146,16 @@ export function startTicker(db, extra) {
       if (qp) el.dataset.full = q.tFull || 1;
     }
     for (const el of document.querySelectorAll('[data-deadline]')) {
-      const left = el.dataset.pause != null ? +el.dataset.pause : +el.dataset.deadline - now;
+      const left = el.dataset.pause != null ? +el.dataset.pause : +el.dataset.deadline - (el.dataset.qt != null ? qNow : now);
       const sec = Math.max(0, Math.ceil(left / 1000)); const r = el.dataset.ms ? `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}` : String(sec);
       if (el.textContent !== r) el.textContent = r;
     }
     for (const el of document.querySelectorAll('[data-bar-end]')) {
       const s = +el.dataset.barStart; const e = +el.dataset.barEnd;
-      const f = el.dataset.pause != null ? +el.dataset.pause / (+el.dataset.full || 1) : (e - now) / (e - s);
+      const f = el.dataset.pause != null ? +el.dataset.pause / (+el.dataset.full || 1) : (e - (el.dataset.qt != null ? qNow : now)) / (e - s);
       el.style.transform = `scaleX(${Math.max(0, Math.min(1, f))})`;
     }
+    for (const el of document.querySelectorAll('[data-rlrest]')) { const r = relayRest(q, now); const t = r ? `休憩中　あと${Math.ceil(r / 1000)}秒で再開` : ''; if (el.textContent !== t) el.textContent = t; }
     extra?.(now);
   }, 100);
 }

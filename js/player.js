@@ -1,12 +1,14 @@
 // 参加者画面（スマホ）。answers / buzz に書くだけで、判定は司会画面が行う。
-import { initDB } from './db.js?v=my8wbewv';
-import { $, esc, arr, loginKey, normPass, bingoCard, bingoStatus, bingoLetter, keepAwake } from './common.js?v=my8wbewv';
-import { repWord, teamSubs, teamAt, SHAPES, typeName, connBanner, toast, minhayaShown, startTicker, view, ranking, rosterList, visibleDrawn, choiceHTML, dispName, stateKey, phoneMode, drawTimer, drawEnd, teamScores, teamName, TEAM_COLORS, shrinkImage, qimgLoader , infoHTML, barAttrs, secAttrs, qTimerSource, fuwa, gReady, relaySeq, secUnit, limText , onlyOf , relayNow, isNums } from './ui.js?v=my8wbewv';
+import { initDB } from './db.js?v=my8z3e5a';
+import { $, esc, arr, loginKey, normPass, bingoCard, bingoStatus, bingoLetter, keepAwake } from './common.js?v=my8z3e5a';
+import { repWord, teamSubs, teamAt, SHAPES, typeName, connBanner, toast, minhayaShown, startTicker, view, ranking, rosterList, visibleDrawn, choiceHTML, dispName, stateKey, phoneMode, drawTimer, drawEnd, teamScores, teamName, TEAM_COLORS, shrinkImage, qimgLoader , infoHTML, barAttrs, secAttrs, qTimerSource, fuwa, gReady, relaySeq, secUnit, limText , onlyOf , relayNow, isNums } from './ui.js?v=my8z3e5a';
 qTimerSource(() => S.game?.q);
-import { cardHTML, SUITS, rankLabel } from './baba.js?v=my8wbewv';
-import { check, canPlay, TITLES } from './dfg.js?v=my8wbewv';
-import { GlassKit } from './glass.js?v=my8wbewv';
-import { phoneHTML, startWnTicker } from './wnview.js?v=my8wbewv';
+import { cardHTML, SUITS, rankLabel } from './baba.js?v=my8z3e5a';
+import { check, canPlay, TITLES } from './dfg.js?v=my8z3e5a';
+import { GlassKit } from './glass.js?v=my8z3e5a';
+import { startFit } from './fit.js?v=my8z3e5a';
+startFit();
+import { phoneHTML, startWnTicker } from './wnview.js?v=my8z3e5a';
 
 const S = { roster: undefined, claims: undefined, game: undefined, settings: undefined, scores: undefined, bingo: undefined };
 const main = $('#main');
@@ -475,7 +477,7 @@ function renderQuiz(pid, q) {
       if (q.fill) { // 穴埋め：答えが全部出るまで何周でも回る
         const o = arr(q.order); const n = o.length || 1; const nw = relayNow(q); const me = o.indexOf(pid); const dist = me < 0 ? -1 : (me - (t % n) + n) % n; const hit = arr(q.steps).filter((x) => x.pid === pid).length;
         const fb = dist === 0 ? '<div class="yourturn">あなたの番<small>大画面を見て、声で答えてね。正解するまであなたの番</small></div>' : dist === 1 ? `<p class="big">次はあなた</p><p class="muted">${esc(nameOf(nw))} さんが回答中</p>` : `<p class="big">${esc(nameOf(nw))} さんが回答中</p>${dist > 0 ? `<p class="muted">あなたは あと${dist}人</p>` : ''}`;
-        return show(`fl:${q.key}:${t}:${arr(q.steps).length}:${showQ()}`, () => `${head}${qtext()}${timer}<div class="card center">${fb}<p class="muted">${arr(q.steps).length} / ${q.slotN || 0}個 正解${me >= 0 ? `　あなたは ○${hit}${q.miss?.[pid] ? ` ×${q.miss[pid]}` : ''}` : ''}</p></div>`);
+        return show(`fl:${q.key}:${t}:${arr(q.steps).length}:${showQ()}`, () => `${head}${qtext()}${timer}<p class="rl-rest" data-rlrest></p><div class="card center">${fb}<p class="muted">${arr(q.steps).length} / ${q.slotN || 0}個 正解${me >= 0 ? `　あなたは ○${hit}${q.miss?.[pid] ? ` ×${q.miss[pid]}` : ''}` : ''}</p></div>`);
       }
       let body;
       if (t >= order.length) body = '<p class="big">結果発表を待ってね</p>';
@@ -483,7 +485,7 @@ function renderQuiz(pid, q) {
       else if (i === t + 1) body = `<p class="big">次はあなた</p><p class="muted">${esc(nameOf(order[t]))} さんが回答中</p>`;
       else if (i < 0 && past >= 0) body = `<p class="big okc">正解</p><p class="muted">${esc(nameOf(order[t]))} さんが回答中</p>`;
       else body = `<p class="big">${esc(nameOf(order[t]))} さんが回答中</p>${i > t ? `<p class="muted">あなたは${past < t ? 'もう1回、' : ''} ${i + 1}番目</p>` : ''}`;
-      return show(`rl:${q.key}:${t}:${arr(q.steps).map((x) => x.i).join()}:${showQ()}`, () => `${head}${qtext()}${timer}<div class="card center">${body}<p class="muted">${t} / ${order.length}${q.back ? '回' : '人'} 正解</p></div>`);
+      return show(`rl:${q.key}:${t}:${arr(q.steps).map((x) => x.i).join()}:${showQ()}`, () => `${head}${qtext()}${timer}<p class="rl-rest" data-rlrest></p><div class="card center">${body}<p class="muted">${t} / ${order.length}${q.back ? '回' : '人'} 正解</p></div>`);
     }
     case 'hint': {
       const hgs = arr(q.hg); const k = hgs.findIndex((x) => arr(x.m).includes(pid)); const grp = hgs[k];
@@ -631,11 +633,11 @@ function renderBaba(pid) {
   else msg = `${esc(nameOf(t.turn))} さん → ${esc(nameOf(t.from))} さん`;
   const sig = `baba:${b.key}:${tk}:${t.n}:${hand.join()}:${aim}:${BP.sel}:${t.turn}:${lose}:${out}`;
   show(sig, () => {
-    // 大人数のときは、残っている人のうち自分の近く（引く相手側4人・引かれる側4人）だけ席に出す
+    // 大人数のときは、残っている人のうち自分の近く（引く相手側3人・引かれる側3人）だけ席に出す
     let ring = others;
-    if (others.length > 8) {
+    if (others.length > 6) {
       const act = others.filter((p) => !t.out?.[p]);
-      ring = act.length > 8 ? [...act.slice(0, 4), '…', ...act.slice(-4)] : act;
+      ring = act.length > 6 ? [...act.slice(0, 3), '…', ...act.slice(-3)] : act;
     }
     const restN = others.length - ring.filter((p) => p !== '…').length;
     const seatHTML = ring.map((p, k) => {
@@ -771,10 +773,10 @@ function renderDfg(pid) {
   const ex = DP.handObj?.ex && t.exAt && db.now() - t.exAt < 15000 ? DP.handObj.ex : null;
   const sig = `dfg:${g.key}:${tk}:${t.n}:${t.round}:${hand.join()}:${sel.join()}:${t.turn}:${!!ex}`;
   show(sig, () => {
-    const ring = others.length > 8 ? [...others.slice(0, 4), '…', ...others.slice(-4)] : others;
+    const ring = others.length > 6 ? [...others.slice(0, 3), '…', ...others.slice(-3)] : others;
     const seatHTML = ring.map((p, k) => {
       const pos = babaSeatPos(k, ring.length);
-      if (p === '…') return `<div class="bb-seat more" style="left:${pos.x}%;top:${pos.y}%"><span class="bb-av">…</span><span class="bb-ct">ほか${others.length - 8}人</span></div>`;
+      if (p === '…') return `<div class="bb-seat more" style="left:${pos.x}%;top:${pos.y}%"><span class="bb-av">…</span><span class="bb-ct">ほか${others.length - 6}人</span></div>`;
       const c = t.counts?.[p] || 0; const r = t.out?.[p];
       const cls = [t.turn === p ? 'turn' : '', r ? 'out' : '', t.passes?.[p] ? 'passed' : ''].join(' ');
       const tag = r ? `<em class="${r === 1 ? 'ok' : r === seats.length ? 'ng' : ''}">${titles[r - 1]}</em>` : t.turn === p ? '<em class="acc">番</em>' : t.passes?.[p] ? '<em>パス</em>' : '';
