@@ -1,12 +1,12 @@
 // 大画面（プロジェクター用）。読むだけで、何も書き込まない。
-import { initDB } from './db.js?v=my8rp5hd';
-import { $, esc, arr, bingoLetter, keepAwake, normalizeAnswer } from './common.js?v=my8rp5hd';
-import { teamAt, teamOn, cutOf, bankText, gReady, relaySeq, relayHTML, limText, phoneMode, SCR_LAYOUTS, scrLayout, SCR_AREAS, SHAPES, TYPE_SHORT, connBanner, minhayaShown, startTicker, view, ranking, rosterList, visibleDrawn, pageURL, choiceHTML, dispName, stateKey, drawTimer, drawEnd, teamScores, TEAM_COLORS, qimgLoader, fuwa, barAttrs, secAttrs, qTimerSource , onlyOf , relayNow, fillHTML, bankHTML, numsHTML, isNums, relayWait } from './ui.js?v=my8rp5hd';
+import { initDB } from './db.js?v=my8s83jr';
+import { $, esc, arr, bingoLetter, keepAwake, normalizeAnswer } from './common.js?v=my8s83jr';
+import { repWord, teamAt, teamOn, cutOf, bankText, gReady, relaySeq, relayHTML, limText, phoneMode, SCR_LAYOUTS, scrLayout, SCR_AREAS, SHAPES, TYPE_SHORT, connBanner, minhayaShown, startTicker, view, ranking, rosterList, visibleDrawn, pageURL, choiceHTML, dispName, stateKey, drawTimer, drawEnd, teamScores, TEAM_COLORS, qimgLoader, fuwa, barAttrs, secAttrs, qTimerSource , onlyOf , relayNow, fillHTML, bankHTML, numsHTML, isNums, relayWait } from './ui.js?v=my8s83jr';
 qTimerSource(() => S.game?.q);
-import { TITLES } from './dfg.js?v=my8rp5hd';
-import { cardHTML } from './baba.js?v=my8rp5hd';
-import { GlassKit } from './glass.js?v=my8rp5hd';
-import { screenHTML, startWnTicker } from './wnview.js?v=my8rp5hd';
+import { TITLES } from './dfg.js?v=my8s83jr';
+import { cardHTML } from './baba.js?v=my8s83jr';
+import { GlassKit } from './glass.js?v=my8s83jr';
+import { screenHTML, startWnTicker } from './wnview.js?v=my8s83jr';
 
 const S = { roster: undefined, claims: undefined, game: undefined, settings: undefined, scores: undefined, bingo: undefined };
 const stage = $('#stage');
@@ -395,7 +395,7 @@ function renderQuiz(q) {
   if (q.phase === 'ready') {
     const lineup = q.type === 'relay' ? `${relayHTML(q, nameOf, { cls: 'ready', slots: q.runners || 0 })}<p class="s-sub">${q.fill ? `答えは${(q.slotN || 0) - Object.keys(cutOf(q)).length}個　全部出るまで順番に　` : q.back ? `往復で${Math.min(Math.max(arr(q.order).length, q.runners || 0) * 2, isNums(q) ? q.nums - Object.keys(cutOf(q)).length : 999)}回答　` : ''}${isNums(q) ? '番号は自分で選ぶ　' : ''}制限時間 ${limText(q.limit)}</p>${cutHTML(q)}` : '';
     const oq = onlyOf(q); const who = oq ? Object.keys(oq).filter((p) => S.roster?.[p]) : [];
-    return show(`ready:${q.key}:${arr(q.order).join()}:${!!q.back}:${!!q.fill}:${q.slotN}:${q.limit}:${q.runners}:${who.join()}:${!!q.rep}:${q.cutN || 0}:${Object.keys(q.cut || {}).join()}`, () => `<div class="s-center pop ${q.type === 'relay' ? 'relay-ready' : ''}">${q.set ? `<p class="s-sub"><span data-qset>${esc(q.set)}</span></p>` : ''}<p class="s-qbig">第${q.index + 1}問</p><p class="s-sub"><span class="tag t-${q.type}">${TYPE_SHORT[q.type]}</span></p>${lineup}${who.length ? `<p class="s-sub s-only">${q.rep ? '代表者' : '答える人'}　<b>${who.length <= 8 ? who.map((p) => { const t = teamAt(S.game?.teams, p); return `${t != null ? `<span class="tdot" style="--tc:${TEAM_COLORS[t % 6]}"></span>` : ''}${esc(nameOf(p))}`; }).join('・') : `${who.length}人`}</b></p>` : ''}</div>`);
+    return show(`ready:${q.key}:${arr(q.order).join()}:${!!q.back}:${!!q.fill}:${q.slotN}:${q.limit}:${q.runners}:${who.join()}:${q.rep || ''}:${q.cutN || 0}:${Object.keys(q.cut || {}).join()}`, () => `<div class="s-center pop ${q.type === 'relay' ? 'relay-ready' : ''}">${q.set ? `<p class="s-sub"><span data-qset>${esc(q.set)}</span></p>` : ''}<p class="s-qbig">第${q.index + 1}問</p><p class="s-sub"><span class="tag t-${q.type}">${TYPE_SHORT[q.type]}</span></p>${lineup}${who.length ? `<p class="s-sub s-only">${q.rep ? repWord(q.rep) : '答える人'}　<b>${who.length <= 8 ? who.map((p) => { const t = teamAt(S.game?.teams, p); return `${t != null ? `<span class="tdot" style="--tc:${TEAM_COLORS[t % 6]}"></span>` : ''}${esc(nameOf(p))}`; }).join('・') : `${who.length}人`}</b></p>` : ''}</div>`);
   }
   const timer = q.deadline && q.phase === 'open' ? `<div class="s-timer"><b ${secAttrs(q)}></b><div class="bar"><i ${barAttrs(q)}></i></div></div>` : '';
   const sb = {}; if (S.game?.baba?.sep) for (const t of Object.values(S.game.baba.tables || {})) if (t.turn) for (const p of arr(t.seats)) sb[p] = 1;

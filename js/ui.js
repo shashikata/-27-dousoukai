@@ -1,5 +1,5 @@
 // 3画面で共通の表示まわり
-import { esc, arr } from './common.js?v=my8rp5hd';
+import { esc, arr } from './common.js?v=my8s83jr';
 
 // その人のスマホに出す画面。司会が「始める」で配信した画面（game/assign/{pid}）。phoneFollow なら司会のモードに合わせる
 export function phoneMode(game, pid) {
@@ -201,8 +201,15 @@ export const teamName = (teams, i) => arr(teams?.names)[i] || `チーム${'ABCDE
 // チーム戦が前提：切っていなくて（on !== false）、だれかがチームに入っていれば効く
 export const teamOn = (T) => !!T && T.on !== false && Object.keys(T.members || {}).length > 0;
 export const teamAt = (T, pid) => (teamOn(T) ? T.members?.[pid] ?? null : null);
+// 運営チーム（game/teams/staff/{pid}: true）。どのチームにも入らず、ランダム・振り分けでも動かさない
+export const isStaff = (T, pid) => !!T?.staff?.[pid] && T.members?.[pid] == null;
 // 代表者（game/teams/reps/{チーム番号}: pid）。いまもそのチームにいる人だけ
 export const teamReps = (T) => (teamOn(T) ? Array.from({ length: T.n || 2 }, (_, i) => T.reps?.[i] || null).map((p, i) => (p && T.members?.[p] === i ? p : null)) : []);
+// サブリーダー（game/teams/subs/{チーム番号}: pid）
+export const teamSubs = (T) => teamReps({ ...(T || {}), reps: T?.subs });
+// 代表者解答の種類（qbank・game/q の rep）：true=代表者だけ / 'sub'=サブリーダーだけ / 'both'=両方
+export const repPids = (T, k) => [...new Set([...(k === 'sub' ? [] : teamReps(T)), ...(k === 'sub' || k === 'both' ? teamSubs(T) : [])].filter(Boolean))];
+export const repWord = (k) => (k === 'sub' ? 'サブリーダー' : k === 'both' ? '代表者とサブリーダー' : '代表者');
 export function teamScores(teams, scores, force = false) {
   if (!force && !teamOn(teams)) return [];
   const n = teams.n || 2; const list = Array.from({ length: n }, (_, i) => ({ i, name: teamName(teams, i), color: TEAM_COLORS[i % 6], score: 0, members: [] }));
