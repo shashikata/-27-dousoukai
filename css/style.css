@@ -1816,3 +1816,15 @@ body.screen.songs .s-mini.br, body.screen.songs .s-mini.tr { right: 21vw; }
 body.screen.tbar:not(.songs) #stage { transform-origin: 50% 100%; transform: scale(.92); }
 .bank.many { grid-template-columns: repeat(3, minmax(0, 1fr)); } body.screen .bank.many { gap: 1vh .9vw; } body.screen .bank.many span { font-size: 2vw; padding: .9vh .5vw; } body.screen.withimg .rnum ~ .bank.many span { font-size: 2vw; padding: .8vh .5vw; }
 .fk-l { margin-top: 10px; color: var(--text-2); } .fk-l .tag { margin-right: 8px; } .s-fakes { text-align: center; font-size: 1.8vw; color: var(--text-2); margin: 1.4vh 0 0; }
+/* リレーの選択肢：番号の枠や名前とまぎれないように、「選択肢」の札つきの枠で囲む */
+body.screen .bank, body.screen:not(.withimg) .rnum ~ .bank, body.screen.withimg .rnum ~ .bank { position: relative; margin: 2.2vh 0 2vh; padding: 2.4vh 1vw 1.4vh; border: 2px solid var(--accent); border-radius: 1.3vw; }
+body.screen .bank::before { content: '選択肢'; position: absolute; top: 0; left: 1.4vw; transform: translateY(-50%); padding: .2vh .9vw; border-radius: 99px; background: var(--accent); color: var(--on-accent); font-size: 1.5vw; font-weight: 600; line-height: 1.4; } body.screen.withimg .bank::before { font-size: 2vw; }
+body.screen:not(.withimg) .rnum ~ .bank { gap: .8vh .8vw; padding: 2.2vh .8vw 1.1vh; margin: 2vh 0 1.4vh; } body.screen:not(.withimg) .rnum ~ .bank span { padding: .7vh .5vw; }
+/* 写真なし：選択肢は横5列、問題文と名前も詰めて、2行の問題文でも下のタイマーまで収める */
+body.screen:not(.withimg) .bank { grid-template-columns: repeat(5, minmax(0, 1fr)); grid-template-rows: none; grid-auto-flow: row; margin: 2vh 0 1.4vh; } body.screen:not(.withimg) .bank span { font-size: 1.9vw; padding: .9vh .5vw; }
+body.screen:not(.withimg) .s-qtext:has(~ .bank) { font-size: 2.6vw; line-height: 1.3; margin-block: 0 1.4vh; }
+body.screen:not(.withimg) .bank ~ .s-relay { gap: .6vh .8vw; margin: 0 0 1vh; } body.screen:not(.withimg) .bank ~ .s-relay > div { padding: 1vh .5vw; } body.screen:not(.withimg) .bank ~ .s-foot { margin-top: 0; }
+body.screen:not(.withimg) .s-qtext:has(~ .bank) { font-size: 2.3vw; margin-block: 0 1.1vh; } body.screen:not(.withimg) .rnum:has(~ .bank) { gap: .7vh .8vw; margin: 0; } body.screen:not(.withimg) .rnum:has(~ .bank) > div { padding-block: .7vh; }
+body.screen:not(.withimg) .bank ~ .s-relay > div { padding: .8vh .5vw; } body.screen:not(.withimg) .bank ~ .s-relay .rl-dir { font-size: 1.1vw; line-height: 1.1; } body.screen:not(.withimg) .bank ~ .s-relay.nums > div { padding: .7vh .5vw; }
+body.screen:not(.withimg) .bank ~ .s-relay:not(.nums) > div { display: grid; grid-template-columns: auto minmax(0, auto); justify-content: center; align-items: center; gap: .2vh .6vw; } body.screen:not(.withimg) .bank ~ .s-relay:not(.nums) .n { width: 2.3vw; height: 2.3vw; font-size: 1.3vw; } body.screen:not(.withimg) .bank ~ .s-relay:not(.nums) small { grid-column: 1 / -1; min-height: 1.3em; line-height: 1.3; } body.screen:not(.withimg) .bank ~ .s-relay:not(.nums) b { font-size: min(2.2vw, calc(11vw / var(--n))); }
+body.screen:not(.withimg) .bank ~ .s-foot .s-answered { padding-right: 9vw; }
