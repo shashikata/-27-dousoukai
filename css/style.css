@@ -1814,3 +1814,5 @@ body.screen.songs .s-mini.br, body.screen.songs .s-mini.tr { right: 21vw; }
 .rep.sub { background: none; color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
 .team-out { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; } .team-out .team { min-height: 84px; } .team-out .row { flex-wrap: wrap; }
 body.screen.tbar:not(.songs) #stage { transform-origin: 50% 100%; transform: scale(.92); }
+.bank.many { grid-template-columns: repeat(3, minmax(0, 1fr)); } body.screen .bank.many { gap: 1vh .9vw; } body.screen .bank.many span { font-size: 2vw; padding: .9vh .5vw; } body.screen.withimg .rnum ~ .bank.many span { font-size: 2vw; padding: .8vh .5vw; }
+.fk-l { margin-top: 10px; color: var(--text-2); } .fk-l .tag { margin-right: 8px; } .s-fakes { text-align: center; font-size: 1.8vw; color: var(--text-2); margin: 1.4vh 0 0; }

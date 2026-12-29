@@ -18,7 +18,7 @@ setTimeout(() => {
 </script>
 <!-- 開いたとき、動きの JS が読まれる前に中身を見せない（g-ready で外す。付け忘れても2.6秒で出る） -->
 <style>@media (prefers-reduced-motion:no-preference){@supports (clip-path:circle(1px at 0 0)){html:not(.g-ready) :is(#main,#tabBody){animation:g-pre 2.6s step-end both}}}@keyframes g-pre{from{opacity:0}to{opacity:1}}</style>
-<link rel="stylesheet" href="css/style.css?v=my8se74i">
+<link rel="stylesheet" href="css/style.css?v=my8sjuc9">
 </head>
 <body class="host">
 <header class="topbar">
@@ -220,6 +220,7 @@ setTimeout(() => {
       <div class="choiceEdit" id="choiceEdit"></div>
     </div>
     <label class="field" data-for="buzzer free minhaya relay hint">正解（「／」区切り。リレーは答えの候補を全部（発表のとき大画面に出る）。頭に ①②③ と番号を付けると、答える人が番号を選んで答える形になる。ヒント当てはお題を1つ。例: 富士山／ふじさん）<input name="accept" autocomplete="off"></label>
+    <label class="field" data-for="relay">フェイクの選択肢（正解じゃない選択肢。「／」区切り。入れると「選択肢を出す」が自動でオンになって、正解に混ざって並ぶ。1周・往復のとき）<input name="fakes" autocomplete="off" placeholder="例: りんご／みかん／もも"></label>
     <label class="field" data-for="relay">運営メモ（解答例など。司会だけに見える）<textarea name="memo" rows="4" maxlength="4000" placeholder="例: りんご、みかん、もも…（「トマト」は×にする）"></textarea></label>
     <div class="row wrap">
       <label class="field small" data-for="choice majority free relay hint">制限時間(秒)<input name="limit" type="number" min="5" max="1800"></label>
@@ -240,7 +241,7 @@ setTimeout(() => {
   </form>
 </dialog>
 
-<script type="module" src="js/host.js?v=my8se74i"></script>
+<script type="module" src="js/host.js?v=my8sjuc9"></script>
 <div id="scrModal" class="scr-modal" hidden><div class="scr-bar"><b id="scrTitle">大画面</b><button class="btn sm" type="button" id="scrFs">全画面</button><button class="btn sm" type="button" id="scrClose">閉じる</button></div><div class="scr-fit"><iframe id="scrFrame" title="大画面"></iframe></div></div>
 </body>
 </html>

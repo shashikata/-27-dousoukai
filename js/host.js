@@ -1,13 +1,13 @@
 // 司会画面。判定・集計・得点計算はすべてここで行う。
-import { initDB } from './db.js?v=my8se74i';
-import { parse, check, has8, sortHand, TITLES } from './dfg.js?v=my8se74i';
-import { GlassKit } from './glass.js?v=my8se74i';
-import { SAMPLE_QS } from './samples.js?v=my8se74i';
-import { initMemo } from './memo.js?v=my8se74i';
-import { initWN } from './wnhost.js?v=my8se74i';
-import { cardHTML, deck, deckCount, shuffle, dropPairs, splitTables, seatOrder, nextActive, isJoker, rankOf } from './baba.js?v=my8se74i';
-import { $, esc, arr, QTYPES, loginKey, normPass, idOf, passOf, pad2, normalizeAnswer, isCorrectText, speedScore, bingoCard, bingoStatus, bingoLetter, keepAwake } from './common.js?v=my8se74i';
-import { teamOn, teamAt, isStaff, teamReps, teamSubs, repPids, repWord, cutOf, gReady, relaySeq, isNums, numsOf, relayWait, RELAY_WAIT, secUnit, limText, SCR_LAYOUTS, scrLayout, SCR_AREAS, SHAPES, TYPE_SHORT, connBanner, toast, minhayaShown, startTicker, pageURL, withParams, rosterList, ranking, choiceHTML, dispName as pubDispName, stateKey, phoneMode, SCREEN_NAMES, drawTimer, drawEnd, teamScores, teamName, TEAM_COLORS, shrinkImage, qimgLoader , infoHTML, barAttrs, secAttrs, qTimerSource , ONLY_TYPES, onlyOf , relayNow, bankText } from './ui.js?v=my8se74i';
+import { initDB } from './db.js?v=my8sjuc9';
+import { parse, check, has8, sortHand, TITLES } from './dfg.js?v=my8sjuc9';
+import { GlassKit } from './glass.js?v=my8sjuc9';
+import { SAMPLE_QS } from './samples.js?v=my8sjuc9';
+import { initMemo } from './memo.js?v=my8sjuc9';
+import { initWN } from './wnhost.js?v=my8sjuc9';
+import { cardHTML, deck, deckCount, shuffle, dropPairs, splitTables, seatOrder, nextActive, isJoker, rankOf } from './baba.js?v=my8sjuc9';
+import { $, esc, arr, QTYPES, loginKey, normPass, idOf, passOf, pad2, normalizeAnswer, isCorrectText, speedScore, bingoCard, bingoStatus, bingoLetter, keepAwake } from './common.js?v=my8sjuc9';
+import { teamOn, teamAt, isStaff, teamReps, teamSubs, repPids, repWord, cutOf, gReady, relaySeq, isNums, numsOf, relayWait, RELAY_WAIT, secUnit, limText, SCR_LAYOUTS, scrLayout, SCR_AREAS, SHAPES, TYPE_SHORT, connBanner, toast, minhayaShown, startTicker, pageURL, withParams, rosterList, ranking, choiceHTML, dispName as pubDispName, stateKey, phoneMode, SCREEN_NAMES, drawTimer, drawEnd, teamScores, teamName, TEAM_COLORS, shrinkImage, qimgLoader , infoHTML, barAttrs, secAttrs, qTimerSource , ONLY_TYPES, onlyOf , relayNow, bankText } from './ui.js?v=my8sjuc9';
 qTimerSource(() => S.game?.q);
 
 const S = { admins: undefined, settings: null, roster: null, claims: null, qbank: null, game: null, scores: null, bingo: null, invites: null, secrets: null, results: null, answers: {}, buzz: {} };
@@ -206,7 +206,7 @@ function quizAnswerCard(g) {
   if (g.type === 'choice' || g.type === 'majority') body = `<ul class="qa-list">${arr(q.choices).map((t, i) => `<li class="${g.type === 'choice' && i === q.answer ? 'hit' : ''}"><i>${SHAPES[i].mark}</i><b>${esc(t)}</b>${g.type === 'choice' && i === q.answer ? '<em>正解</em>' : ''}</li>`).join('')}</ul>${g.type === 'majority' ? '<p class="muted">一番多く選ばれた答えが正解（発表のとき決まる）</p>' : q.answer == null ? '<p class="warn">正解が未設定です。右の一覧の「編集」で設定できます</p>' : ''}`;
   else if (g.type === 'points') body = '<p class="muted">決まった解答はありません。司会が点をあげる人を選びます。</p>';
   else if (!acc.length) body = '<p class="warn">正解が未設定です。右の一覧の「編集」で設定できます</p>';
-  else if (g.type === 'relay') { const st = arr(g.phase === 'reveal' ? g.result?.steps : g.steps); const did = new Set(st.map((x) => x.i).filter((i) => i != null)); const num = g.fill || isNums(g); const ct = cutNow(g, q); body = `<ul class="qa-list two">${acc.map((a, i) => `<li class="${ct[i] != null ? 'cut' : did.has(i) ? 'hit' : ''}"><i>${num ? i + 1 : '・'}</i><b>${esc(num ? bankText(a) : a)}</b></li>`).join('')}</ul>`; }
+  else if (g.type === 'relay') { const st = arr(g.phase === 'reveal' ? g.result?.steps : g.steps); const did = new Set(st.map((x) => x.i).filter((i) => i != null)); const num = g.fill || isNums(g); const ct = cutNow(g, q); body = `<ul class="qa-list two">${acc.map((a, i) => `<li class="${ct[i] != null ? 'cut' : did.has(i) ? 'hit' : ''}"><i>${num ? i + 1 : '・'}</i><b>${esc(num ? bankText(a) : a)}</b></li>`).join('')}</ul>`; const fk = g.fill || !q.opts ? [] : fakesOf(q); if (fk.length) body += `<p class="fk-l"><span class="tag">フェイク</span>${fk.map(esc).join(' ／ ')}</p>`; }
   else body = `<p class="qa-big">${esc(acc[0])}</p>${acc.length > 1 ? `<p class="muted">これも正解：${acc.slice(1).map(esc).join(' ／ ')}</p>` : ''}`;
   return `<div class="row between"><h2>${g.type === 'hint' ? 'お題' : '解答'}</h2><span class="muted">司会だけに見えています</span></div>${body}`;
 }
@@ -1204,7 +1204,7 @@ const openQ = busyWrap(async () => {
     if (!arr(g.order).length) { toast('答える人を選んでね'); return; }
     if (g.fill && !acceptOf(q).length) { toast('穴埋めは、問題の「正解」に答えを順番に入れてね（1個目が①）'); return; }
     const ct = cutNow(g, q); if (leftN(g, q) < 1 && acceptOf(q).length) { toast('答えを全部消してるで。1つは残してね'); return; }
-    Object.assign(u, { 'q/cut': Object.keys(ct).length ? Object.fromEntries(Object.entries(ct).map(([i, t]) => [`k${i}`, t])) : null, 'q/total0': acceptOf(q).length || null, 'q/deadline': now + (g.limit || 30) * 1000, 'q/turn': 0, 'q/steps': null, 'q/miss': null, 'q/flash': null, 'q/waitUntil': null, 'q/slotN': g.fill ? acceptOf(q).length : null, 'q/nums': numsOf(q.accept) || null, 'q/bank': q.opts && !g.fill && acceptOf(q).length ? shuffled([...new Set(acceptOf(q).filter((_, i) => ct[i] == null).map(bankText))]) : null });
+    Object.assign(u, { 'q/cut': Object.keys(ct).length ? Object.fromEntries(Object.entries(ct).map(([i, t]) => [`k${i}`, t])) : null, 'q/total0': acceptOf(q).length || null, 'q/deadline': now + (g.limit || 30) * 1000, 'q/turn': 0, 'q/steps': null, 'q/miss': null, 'q/flash': null, 'q/waitUntil': null, 'q/slotN': g.fill ? acceptOf(q).length : null, 'q/nums': numsOf(q.accept) || null, 'q/bank': q.opts && !g.fill && acceptOf(q).length ? shuffled([...new Set(acceptOf(q).filter((_, i) => ct[i] == null).map(bankText)), ...fakesOf(q)]) : null });
   }
   if (g.rep) { const o = repOnly(g.rep); if (!o) { toast(`チームの${repWord(g.rep)}を決めてね`); return; } u['q/only'] = o; }
   if (g.type === 'hint') {
@@ -1277,7 +1277,7 @@ async function doReveal(extra = {}) {
     }
     case 'relay': {
       const steps = arr(g.steps); const order = arr(g.order);
-      result.cleared = !!extra.cleared; result.answers = acceptOf(q); result.steps = steps; result.total = g.fill ? leftN(g, q) : relaySeq(g).length; if (g.fill) result.miss = g.miss || null;
+      result.cleared = !!extra.cleared; result.answers = acceptOf(q); result.steps = steps; { const b = arr(g.bank); const fk = fakesOf(q).filter((x) => b.includes(x)); if (fk.length) result.fakes = fk; } result.total = g.fill ? leftN(g, q) : relaySeq(g).length; if (g.fill) result.miss = g.miss || null;
       for (const x of steps) gains[x.pid] = (gains[x.pid] || 0) + pts;
       if (result.cleared) for (const pid of order) gains[pid] = (gains[pid] || 0) + pts; // 全員クリアのボーナス（往復でも1人1回）
       break;
@@ -1599,7 +1599,7 @@ function openEditor(id, sec) {
   f.accept.value = acceptOf(q).join('／'); f.memo.value = q.memo || '';
   edImg = undefined; drawEdImg(null); $('#qImgPick').hidden = true;
   if (id && q.img) db.get(`qimg/${id}`).then((d) => { if (editingId === id && edImg === undefined) drawEdImg(d); });
-  f.limit.value = q.limit ?? (q.type === 'relay' ? 30 : q.type === 'hint' ? 60 : 20); f.runners.value = q.runners ?? 5; f.back.checked = !!q.back; f.fill.checked = !!q.fill; f.opts.checked = !!q.opts; f.rep.value = q.rep === true ? 'rep' : q.rep || ''; f.points.value = q.points ?? 100; f.penalty.value = q.penalty ?? 0; f.cps.value = q.cps ?? 6;
+  f.limit.value = q.limit ?? (q.type === 'relay' ? 30 : q.type === 'hint' ? 60 : 20); f.runners.value = q.runners ?? 5; f.back.checked = !!q.back; f.fill.checked = !!q.fill; f.opts.checked = !!q.opts; f.fakes.value = arr(q.fakes).join('／'); f.rep.value = q.rep === true ? 'rep' : q.rep || ''; f.points.value = q.points ?? 100; f.penalty.value = q.penalty ?? 0; f.cps.value = q.cps ?? 6;
   syncForm();
   $('#qDialog').showModal();
 }
@@ -1627,7 +1627,7 @@ $('#qForm').addEventListener('submit', async (ev) => {
   }
   if (type === 'hint') { q.accept = splitAccept(f.accept.value).slice(0, 1); if (!q.accept.length) return toast('お題（正解）を入れてね'); }
   if (ONLY_TYPES.includes(type) && f.rep.value) { q.rep = f.rep.value === 'rep' ? true : f.rep.value; delete q.only; }
-  if (type === 'relay') { q.accept = splitAccept(f.accept.value); q.runners = Math.max(1, +f.runners.value || 5); q.limit = +f.limit.value || 30; if (f.fill.checked) q.fill = true; else if (f.back.checked) q.back = true; if (f.opts.checked) q.opts = true; }
+  if (type === 'relay') { q.accept = splitAccept(f.accept.value); q.runners = Math.max(1, +f.runners.value || 5); q.limit = +f.limit.value || 30; if (f.fill.checked) q.fill = true; else if (f.back.checked) q.back = true; if (f.opts.checked) q.opts = true; const fk = fakesOf({ ...q, fakes: splitAccept(f.fakes.value) }); if (fk.length) { q.fakes = fk; if (!q.fill) q.opts = true; } }
   if (['buzzer', 'free', 'minhaya'].includes(type)) {
     q.accept = splitAccept(f.accept.value);
     if (type === 'minhaya' && !q.accept.length) return toast('みんはやは正解を入れてね（自動判定に使う）');
@@ -1664,6 +1664,8 @@ $('#qImgPick').addEventListener('click', async (e) => {
   const d = await db.get(`photos/${id}`); if (!d) return toast('読み込めませんでした');
   edImg = d; drawEdImg(d); $('#qImgPick').hidden = true;
 });
+// リレーのフェイクの選択肢（qbank/{qid}/fakes）。正解と同じものと、重なったものは除く
+function fakesOf(q) { const ng = new Set(acceptOf(q).map((a) => normalizeAnswer(bankText(a)) || bankText(a))); return arr(q?.fakes).map((x) => bankText(x).trim()).filter((x) => { const k = normalizeAnswer(x) || x; if (!x || ng.has(k)) return false; ng.add(k); return true; }); }
 const splitAccept = (s) => String(s || '').split(/[／\/|｜\n]/).map((x) => x.trim()).filter(Boolean);
 const nextOrder = () => Math.max(0, ...sortedQ().map((q) => q.order ?? 0)) + 1;
 

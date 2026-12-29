@@ -1,5 +1,5 @@
 // 3画面で共通の表示まわり
-import { esc, arr } from './common.js?v=my8se74i';
+import { esc, arr } from './common.js?v=my8sjuc9';
 
 // その人のスマホに出す画面。司会が「始める」で配信した画面（game/assign/{pid}）。phoneFollow なら司会のモードに合わせる
 export function phoneMode(game, pid) {
@@ -110,7 +110,7 @@ export const bankText = (a) => String(a ?? '').replace(/^\s*(?:[①-⑳]|\d{1,2}
 export function bankHTML(q, cls = '') {
   const L = arr(q.bank); if (!L.length || q.fill) return '';
   const used = new Set(arr(q.steps).map((x) => bankText(x.a)));
-  return `<div class="bank ${cls}" style="--r:${Math.ceil(L.length / 2)}">${L.map((a) => `<span class="${used.has(a) ? 'used' : ''}">${esc(a)}</span>`).join('')}</div>`;
+  return `<div class="bank ${cls} ${L.length > 10 ? 'many' : ''}" style="--r:${Math.ceil(L.length / (L.length > 10 ? 3 : 2))}">${L.map((a) => `<span class="${used.has(a) ? 'used' : ''}">${esc(a)}</span>`).join('')}</div>`;
 }
 // 番号を選ぶリレーの答えの枠。司会が押した番号だけ答えが開く。answers を渡すと残りの答えも（発表のとき）
 export function numsHTML(q, { answers = null } = {}) {
