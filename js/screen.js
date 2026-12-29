@@ -1,12 +1,12 @@
 // 大画面（プロジェクター用）。読むだけで、何も書き込まない。
-import { initDB } from './db.js?v=my8s83jr';
-import { $, esc, arr, bingoLetter, keepAwake, normalizeAnswer } from './common.js?v=my8s83jr';
-import { repWord, teamAt, teamOn, cutOf, bankText, gReady, relaySeq, relayHTML, limText, phoneMode, SCR_LAYOUTS, scrLayout, SCR_AREAS, SHAPES, TYPE_SHORT, connBanner, minhayaShown, startTicker, view, ranking, rosterList, visibleDrawn, pageURL, choiceHTML, dispName, stateKey, drawTimer, drawEnd, teamScores, TEAM_COLORS, qimgLoader, fuwa, barAttrs, secAttrs, qTimerSource , onlyOf , relayNow, fillHTML, bankHTML, numsHTML, isNums, relayWait } from './ui.js?v=my8s83jr';
+import { initDB } from './db.js?v=my8se74i';
+import { $, esc, arr, bingoLetter, keepAwake, normalizeAnswer } from './common.js?v=my8se74i';
+import { repWord, teamAt, teamOn, cutOf, bankText, gReady, relaySeq, relayHTML, limText, phoneMode, SCR_LAYOUTS, scrLayout, SCR_AREAS, SHAPES, TYPE_SHORT, connBanner, minhayaShown, startTicker, view, ranking, rosterList, visibleDrawn, pageURL, choiceHTML, dispName, stateKey, drawTimer, drawEnd, teamScores, TEAM_COLORS, qimgLoader, fuwa, barAttrs, secAttrs, qTimerSource , onlyOf , relayNow, fillHTML, bankHTML, numsHTML, isNums, relayWait } from './ui.js?v=my8se74i';
 qTimerSource(() => S.game?.q);
-import { TITLES } from './dfg.js?v=my8s83jr';
-import { cardHTML } from './baba.js?v=my8s83jr';
-import { GlassKit } from './glass.js?v=my8s83jr';
-import { screenHTML, startWnTicker } from './wnview.js?v=my8s83jr';
+import { TITLES } from './dfg.js?v=my8se74i';
+import { cardHTML } from './baba.js?v=my8se74i';
+import { GlassKit } from './glass.js?v=my8se74i';
+import { screenHTML, startWnTicker } from './wnview.js?v=my8se74i';
 
 const S = { roster: undefined, claims: undefined, game: undefined, settings: undefined, scores: undefined, bingo: undefined };
 const stage = $('#stage');
@@ -97,7 +97,7 @@ function render() {
   stage.dataset.state = ps.length === 1 && ps[0] === (g.mode || 'lobby') ? stateKey(g) : `show:${ps.join('+')}`;
   if (!CHILD) { drawMini(g, ps); drawSongs(g); }
   if (ps.length > 1) {
-    curPanel = null; drawQimg({}); $('#teamBar').hidden = true;
+    curPanel = null; drawQimg({}); drawTeamBar(g, ps);
     const f = QS.get('fake');
     show(`multi:${ps.join('+')}`, () => `<div class="s-multi n${ps.length}">${ps.map((p, i) => `<div class="s-cell c${i}" style="grid-area:${SCR_AREAS[i]}"><iframe title="${p}" src="screen.html?panel=${p}${f ? `&fake=${encodeURIComponent(f)}` : ''}"></iframe></div>`).join('')}</div>`);
     const mx = stage.querySelector('.s-multi'); const lay = scrLayout(ps.length, g.screen?.layout?.[ps.length], g.screen?.ratio?.[ps.length]);
@@ -105,7 +105,7 @@ function render() {
     return;
   }
   const p = ps[0]; curPanel = p;
-  drawQimg(p === 'quiz' ? g : {}); drawTeamBar(g, p);
+  drawQimg(p === 'quiz' ? g : {}); drawTeamBar(g, ps);
   if (p === 'quiz') return g.q ? renderQuiz(g.q) : show('quiz-idle', '<div class="s-center"><p class="s-big">クイズ</p><p class="s-sub">まもなく始まります</p></div>');
   if (p === 'vote') return renderVote(g.vote || {});
   if (p === 'bingo') return renderBingo();
@@ -350,12 +350,15 @@ function renderPhotos(ph) {
     ${ph.n ? `<div class="ph-no">${ph.i + 1} / ${ph.n}</div>` : ''}</div>`);
 }
 
-// チーム戦のとき：上にチームの点数（クイズ・ビンゴ中）
-function drawTeamBar(g, p) {
+// チーム戦のとき：上にチームの点数。司会が選ぶ（game/screen/teamBar：'on'=いつも / 'off'=出さない / 無し=クイズ・ビンゴ・投票だけ）
+// 「いつも」で分割のときは一番外に1本だけ。順位発表は点数がそのまま出る画面なので出さない
+function drawTeamBar(g, ps) {
+  const how = g.screen?.teamBar; const p = ps.length === 1 ? ps[0] : ''; const usual = ['quiz', 'bingo', 'vote'].includes(p);
   const el = $('#teamBar'); const ts = teamScores(g.teams, S.scores);
-  const on = ts.length && ['quiz', 'bingo', 'vote'].includes(p);
+  const on = ts.length && how !== 'off' && (how === 'on' ? !CHILD && !ps.includes('ranking') : usual);
+  document.body.classList.toggle('tbar', !!on && !usual && p !== 'photos'); // もともと出さない画面は、中身を少し縮めて場所を空ける
   if (!on) { if (!el.hidden) el.hidden = true; return; }
-  const gn = {}; if (p === 'quiz' && g.q?.phase === 'reveal') for (const [pid, v] of Object.entries(g.q.result?.gains || {})) { const t = g.teams.members?.[pid]; if (t != null) gn[t] = (gn[t] || 0) + v; } // この問題で入った点
+  const gn = {}; if (ps.includes('quiz') && g.q?.phase === 'reveal') for (const [pid, v] of Object.entries(g.q.result?.gains || {})) { const t = g.teams.members?.[pid]; if (t != null) gn[t] = (gn[t] || 0) + v; } // この問題で入った点
   const html = [...ts].sort((a, b) => a.i - b.i).map((t) => `<span class="tb" style="--tc:${t.color}"><span class="tdot"></span>${esc(t.name)}<b>${t.score}</b>${gn[t.i] ? `<em>${gn[t.i] > 0 ? '+' : ''}${gn[t.i]}</em>` : ''}</span>`).join('');
   if (el.dataset.h !== html) { el.dataset.h = html; el.innerHTML = html; }
   el.hidden = false;

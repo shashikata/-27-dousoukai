@@ -1,13 +1,13 @@
 // 司会画面。判定・集計・得点計算はすべてここで行う。
-import { initDB } from './db.js?v=my8s83jr';
-import { parse, check, has8, sortHand, TITLES } from './dfg.js?v=my8s83jr';
-import { GlassKit } from './glass.js?v=my8s83jr';
-import { SAMPLE_QS } from './samples.js?v=my8s83jr';
-import { initMemo } from './memo.js?v=my8s83jr';
-import { initWN } from './wnhost.js?v=my8s83jr';
-import { cardHTML, deck, deckCount, shuffle, dropPairs, splitTables, seatOrder, nextActive, isJoker, rankOf } from './baba.js?v=my8s83jr';
-import { $, esc, arr, QTYPES, loginKey, normPass, idOf, passOf, pad2, normalizeAnswer, isCorrectText, speedScore, bingoCard, bingoStatus, bingoLetter, keepAwake } from './common.js?v=my8s83jr';
-import { teamOn, teamAt, isStaff, teamReps, teamSubs, repPids, repWord, cutOf, gReady, relaySeq, isNums, numsOf, relayWait, RELAY_WAIT, secUnit, limText, SCR_LAYOUTS, scrLayout, SCR_AREAS, SHAPES, TYPE_SHORT, connBanner, toast, minhayaShown, startTicker, pageURL, withParams, rosterList, ranking, choiceHTML, dispName as pubDispName, stateKey, phoneMode, SCREEN_NAMES, drawTimer, drawEnd, teamScores, teamName, TEAM_COLORS, shrinkImage, qimgLoader , infoHTML, barAttrs, secAttrs, qTimerSource , ONLY_TYPES, onlyOf , relayNow, bankText } from './ui.js?v=my8s83jr';
+import { initDB } from './db.js?v=my8se74i';
+import { parse, check, has8, sortHand, TITLES } from './dfg.js?v=my8se74i';
+import { GlassKit } from './glass.js?v=my8se74i';
+import { SAMPLE_QS } from './samples.js?v=my8se74i';
+import { initMemo } from './memo.js?v=my8se74i';
+import { initWN } from './wnhost.js?v=my8se74i';
+import { cardHTML, deck, deckCount, shuffle, dropPairs, splitTables, seatOrder, nextActive, isJoker, rankOf } from './baba.js?v=my8se74i';
+import { $, esc, arr, QTYPES, loginKey, normPass, idOf, passOf, pad2, normalizeAnswer, isCorrectText, speedScore, bingoCard, bingoStatus, bingoLetter, keepAwake } from './common.js?v=my8se74i';
+import { teamOn, teamAt, isStaff, teamReps, teamSubs, repPids, repWord, cutOf, gReady, relaySeq, isNums, numsOf, relayWait, RELAY_WAIT, secUnit, limText, SCR_LAYOUTS, scrLayout, SCR_AREAS, SHAPES, TYPE_SHORT, connBanner, toast, minhayaShown, startTicker, pageURL, withParams, rosterList, ranking, choiceHTML, dispName as pubDispName, stateKey, phoneMode, SCREEN_NAMES, drawTimer, drawEnd, teamScores, teamName, TEAM_COLORS, shrinkImage, qimgLoader , infoHTML, barAttrs, secAttrs, qTimerSource , ONLY_TYPES, onlyOf , relayNow, bankText } from './ui.js?v=my8se74i';
 qTimerSource(() => S.game?.q);
 
 const S = { admins: undefined, settings: null, roster: null, claims: null, qbank: null, game: null, scores: null, bingo: null, invites: null, secrets: null, results: null, answers: {}, buzz: {} };
@@ -1923,6 +1923,7 @@ document.addEventListener('click', async (e) => {
     case 'gain-toggle': return toggleGain(d.pid);
     case 'team-n': { const u = { n: +d.n }; for (const [p, t] of Object.entries(S.game?.teams?.members || {})) if (t >= +d.n) u[`members/${p}`] = null; return db.update('game/teams', u); } // 無くなったチームの人は「チームなし」に戻す
     case 'team-fill': return teamFill();
+    case 'team-bar': return db.set('game/screen/teamBar', d.v || null);
     case 'team-rand': return teamRandom();
     case 'team-cycle': { const T = S.game?.teams || {}; const n = T.n || 2; const cur = T.members?.[d.pid]; if (isStaff(T, d.pid)) { toast('運営チームの人は、ドラッグでチームへ動かしてね'); return; } return db.set(`game/teams/members/${d.pid}`, cur == null ? 0 : cur + 1 >= n ? null : cur + 1); }
     case 'vote-preset': { const t = $('#voteTitle'); if (t) t.value = d.t; return; }
@@ -2167,6 +2168,8 @@ document.addEventListener('keydown', (e) => {
   else if (e.key === 'ArrowLeft' && !e.repeat && S.game?.mode === 'quiz' && g && qPrev(g) >= 0 && tapOK(true)) prepareQ(qPrev(g));
 });
 
+// 大画面の上に出すチームの点数（チーム戦と大画面のパネルで共通）
+const teamBarPick = () => { const v = S.game?.screen?.teamBar || ''; return `<p class="hint">大画面の上に出すチームの点数</p><div class="row wrap gap">${[['on', 'いつも出す'], ['', 'クイズ・ビンゴ・投票だけ'], ['off', '出さない']].map(([k, t]) => `<button class="btn sm ${v === k ? 'on' : ''}" data-act="team-bar" data-v="${k}">${t}</button>`).join('')}</div>`; };
 // ---------- チーム戦 ----------
 function renderTeams() {
   const el = $('#teamPanel'); if (!el || chipDrag) return;
@@ -2185,7 +2188,7 @@ function renderTeams() {
       <div class="chips">${t.members.map(chip).join('') || '<span class="muted">ここに名前をドラッグ</span>'}</div></div>`).join('')}
       <div class="team-out"><div class="team none" data-drop-team="none"><div class="row"><span class="muted">チームなし</span></div><div class="chips">${none.map((r) => chip(r.pid)).join('') || '<span class="muted">（全員どこかのチーム）</span>'}</div></div>
       <div class="team none" data-drop-team="staff"><div class="row"><b>運営チーム</b><span class="muted">チーム分けに入らない</span></div><div class="chips">${staff.map((r) => chip(r.pid)).join('') || '<span class="muted">ここに名前をドラッグ</span>'}</div></div></div></div>
-    <p class="hint">名前をドラッグしてチームに入れる（タップすると次のチームへ移る）。</p>`;
+    <p class="hint">名前をドラッグしてチームに入れる（タップすると次のチームへ移る）。</p>${teamBarPick()}`;
 }
 document.addEventListener('change', (e) => {
   if (e.target.id === 'teamOn') db.update('game/teams', { on: e.target.checked, n: S.game?.teams?.n || 2 });
@@ -2400,6 +2403,7 @@ function screenPanel() {
     ${scrLayoutTools(L.length, sc, follow)}<div class="scr-map" style="${scrLayout(L.length, sc.layout?.[L.length], sc.ratio?.[L.length]).style}">${L.map((k, i) => `<span class="c${i} ${L.length > 1 && !follow ? 'dragc' : ''}" data-pid="${i}" data-drop-scr="${i}" ${L.length > 1 ? `style="grid-area:${SCR_AREAS[i]}"` : ''}>${PANEL_NAMES[k]}</span>`).join('')}</div>
     ${L.includes('mirror') ? '<p class="hint">iPhone画面：iPhoneの「画面ミラーリング」で大画面のPC（AirPlay の受信アプリ）に映して、大画面のPCで「映す窓を選ぶ」→ 受信アプリの窓を選ぶ。受信アプリの窓は最小化せんといてな。</p>' : ''}
     <label class="chk"><input type="checkbox" id="scrFollow" ${follow ? 'checked' : ''}> 司会のモードに合わせて自動で切り替える</label>
+    ${teamOn(S.game?.teams) ? teamBarPick() : ''}
     <p class="muted">大画面に出していない別進行のババ抜き・大富豪の小さい表示</p><div class="seg">${ps.map(([k, l]) => `<button class="btn sm ${pos === k ? 'on' : ''}" data-act="scr-pos" data-p="${k}">${l}</button>`).join('')}</div>
     <p class="hint">分け方と大きさは上で自由に変えられる。図の中の名前をドラッグすると場所を入れ替えられる。モードを切り替えても大画面はそのまま（スマホだけ切り替わる）。</p>`;
 }

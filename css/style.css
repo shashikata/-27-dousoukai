@@ -1813,3 +1813,4 @@ body.screen.songs .s-mini.br, body.screen.songs .s-mini.tr { right: 21vw; }
 .sx.teams { padding: 0; } .sx.teams .sx-tg { padding-bottom: 2.5vh; } .sx.teams .sx-prompt { margin: .6vh 0 1.2vh; } .sx-tb { --fs: min(1.6vw, calc(46vh / (var(--m) + 1) * .57)); }
 .rep.sub { background: none; color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
 .team-out { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; } .team-out .team { min-height: 84px; } .team-out .row { flex-wrap: wrap; }
+body.screen.tbar:not(.songs) #stage { transform-origin: 50% 100%; transform: scale(.92); }
