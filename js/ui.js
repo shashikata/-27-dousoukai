@@ -1,5 +1,5 @@
 // 3画面で共通の表示まわり
-import { esc, arr } from './common.js?v=my9sb4x7';
+import { esc, arr } from './common.js?v=my9skbpx';
 
 // その人のスマホに出す画面。司会が「始める」で配信した画面（game/assign/{pid}）。phoneFollow なら司会のモードに合わせる
 export function phoneMode(game, pid) {
@@ -100,10 +100,18 @@ export const cutOf = (q) => Object.fromEntries(Object.entries(q?.cut || {}).map(
 // 番号を選ぶリレー（1周・往復で、答えに ①②③… と順に番号が振ってあるもの。nums＝答えの数）。決まっているのは答える人の順番だけで、どの番号に答えるかは本人が選ぶ
 export const isNums = (q) => !!q?.nums && !q.fill;
 export const numsOf = (accept) => { const L = arr(accept); return L.length > 1 && L.every((a, i) => { const m = /^\s*(?:([①-⑳])|(\d{1,2})[.．)）])\s*\S/.exec(String(a ?? '')); return m && (m[1] ? m[1].charCodeAt(0) - 0x245f : +m[2]) === i + 1; }) ? L.length : 0; };
-// いま答える人。穴埋め（fill）は答えが全部出るまで何周でも回る（turn は ○× の通し回数）
-export const relayNow = (q) => { const o = arr(q?.order); const t = q?.turn || 0; return q?.fill ? (o.length ? o[t % o.length] : null) : relaySeq(q)[t] ?? null; };
+// リレーの答える人のチーム（チーム戦のときだけ）。[{ i: チーム番号, n: 人数 }]
+export const relayTeams = (q, T) => { const c = new Map(); if (q?.type === 'relay' && teamOn(T)) for (const p of arr(q.order)) { const t = teamAt(T, p); if (t != null) c.set(t, (c.get(t) || 0) + 1); } return [...c].map(([i, n]) => ({ i, n })); };
+export const relayTeamHTML = (q, T) => relayTeams(q, T).map((x) => `<span class="rteam" style="--tc:${TEAM_COLORS[x.i % 6]}">${esc(teamName(T, x.i))}</span>`).join('');
+export const relayTeamSig = (q, T) => relayTeams(q, T).map((x) => `${x.i}${teamName(T, x.i)}${x.n}`).join();
+// 人のマスの上の線をチームの色にする
+const tcOf = (T, p) => { const t = p == null ? null : teamAt(T, p); return t == null ? null : `--tc:${TEAM_COLORS[t % 6]}`; };
+// 端まで行ったら折り返す並びの t 番目（5人なら 1→5→5→1→1→5…）
+export const foldAt = (o, t) => { const n = o.length; if (!n) return null; const k = t % (2 * n); return o[k < n ? k : 2 * n - 1 - k]; };
+// いま答える人。穴埋め（fill）は答えが全部出るまで、端で折り返しながら回る（turn は○の通し回数）
+export const relayNow = (q) => { const o = arr(q?.order); const t = q?.turn || 0; return q?.fill ? foldAt(o, t) : relaySeq(q)[t] ?? null; };
 // 穴埋めリレーの表示（大画面と司会のプレビューで共通）。上＝写真と番号つきの答えの枠、下＝座っている順の人。answers を渡すと残りの答えも開ける
-export function fillHTML(q, name, { img = null, answers = null, open = false } = {}) {
+export function fillHTML(q, name, { img = null, answers = null, open = false, T = null } = {}) {
   const N = q.slotN || arr(answers).length || 0; const steps = arr(q.steps); const by = {}; for (const x of steps) if (x.i != null) by[x.i] = x; const cut = cutOf(q);
   const o = arr(q.order); const now = open ? relayNow(q) : null; const miss = q.miss || {};
   const cols = img ? (N <= 6 ? 1 : N <= 14 ? 2 : 3) : (N <= 5 ? Math.max(1, N) : N <= 12 ? Math.ceil(N / 2) : Math.ceil(N / 3));
@@ -112,12 +120,12 @@ export function fillHTML(q, name, { img = null, answers = null, open = false } =
   const fit = (s) => { const e = em(s); return vw / e < 1.2 ? `class="two" style="--fit:${Math.max(0.9, vw / (e / 2 + 1)).toFixed(2)}vw"` : `style="--fit:${(vw / e).toFixed(2)}vw"`; }; // 長い答えは2行にして、字が小さくなりすぎないように
   const slot = (i) => cut[i] != null ? `<div class="fs cut"><span class="n">${i + 1}</span><b ${fit(bankText(cut[i]))}>${senHTML(bankText(cut[i]))}</b></div>` : `<div class="fs ${by[i] ? 'hit' : answers ? 'left' : ''}"><span class="n">${i + 1}</span><b ${fit(by[i] ? by[i].a : answers?.[i])}>${by[i] ? senHTML(by[i].a) : answers ? senHTML(answers[i]) : ''}</b></div>`; // だれが答えたかは出さない（下の人の欄に○の数が出る）
   const person = (p) => { const h = steps.filter((x) => x.pid === p).length; const m = miss[p] || 0;
-    return `<div class="fp ${p === now ? 'now' : ''}"><b>${esc(name(p))}</b><span class="fo">${h ? `<i>○</i>${h}` : ''}${m ? `<i class="x">×</i>${m}` : ''}${!h && !m ? '&nbsp;' : ''}</span>${p === now ? '<small>回答中</small>' : '<small>&nbsp;</small>'}</div>`; };
+    return `<div class="fp ${p === now ? 'now' : ''} ${tcOf(T, p) ? 'tmd' : ''}" style="${tcOf(T, p) || ''}"><b>${esc(name(p))}</b><span class="fo">${h ? `<i>○</i>${h}` : ''}${m ? `<i class="x">×</i>${m}` : ''}${!h && !m ? '&nbsp;' : ''}</span>${p === now ? '<small>回答中</small>' : '<small>&nbsp;</small>'}</div>`; };
   return `<div class="s-fill ${img ? 'has-img' : ''}">${img ? `<img class="f-img" src="${img}" alt="">` : ''}<div class="f-slots" style="--c:${cols};--r:${Math.ceil(N / cols)}">${Array.from({ length: N }, (_, i) => slot(i)).join('')}</div></div>
     <div class="f-people" style="--n:${o.length || 1}">${o.map(person).join('')}</div>`;
 }
 // リレーで × のあとの待ち時間。game/q/waitUntil（サーバー時刻）まで大画面をぼかし、司会も ○× を押せない。残りミリ秒を返す
-export const RELAY_WAIT = 3000;
+export const RELAY_WAIT = 5000;
 export const relayWait = (q, now) => Math.max(relayRest(q, now), q?.type === 'relay' && q.phase === 'open' && q.waitUntil > now ? Math.min(RELAY_WAIT, q.waitUntil - now) : 0);
 // 全員がひととおり答えたあとの休憩（はしの指示）。game/q/restUntil まで。休憩ぶん deadline と barStart を後ろにずらしてあり、その間は残り時間の表示も止める
 export const RELAY_REST = 10000;
@@ -139,12 +147,12 @@ export function numsHTML(q, { answers = null } = {}) {
   return `<div class="rnum" style="--c:${c}">${Array.from({ length: N }, (_, i) => { if (cut[i] != null) return `<div class="cut"><i>${i + 1}</i><b><span ${eFit(bankText(cut[i]))}>${senHTML(bankText(cut[i]))}</span></b></div>`; const a = by[i] ? bankText(by[i].a) : answers ? bankText(answers[i]) : ''; return `<div class="${by[i] ? 'hit' : answers ? 'left' : ''}"><i>${i + 1}</i><b><span ${eFit(a)}>${senHTML(a)}</span></b></div>`; }).join('')}</div>`;
 }
 // 大画面用のマス目。人数ぶんの列に分ける。往復は上の段が行き、下の段が帰り（同じ人が縦に並ぶ）。slots＝選ばれる前の空きも出す
-export function relayHTML(q, name, { t = 0, steps = [], now = false, cls = '', slots = 0 } = {}) {
+export function relayHTML(q, name, { t = 0, steps = [], now = false, cls = '', slots = 0, T = null } = {}) {
   const o = arr(q.order); const n = Math.max(o.length, slots); const all = Array.from({ length: n }, (_, i) => o[i] || null);
   const seq = q.back ? [...all, ...[...all].reverse()] : all;
   const st = (i) => (i < t ? 'done' : now && i === t ? 'now' : '');
   const total = isNums(q) ? q.nums - Object.keys(cutOf(q)).length : seq.length; const said = (i) => (isNums(q) ? '' : steps[i]?.a || '正解'); // 番号を選ぶ形は、答えは番号の枠に出る
-  const cell = (p, i) => i >= total ? '' : `<div class="${st(i)} ${p ? '' : 'blank'}" style="grid-area:${i < n ? `${q.back ? 2 : 1}/${i + 1}` : `4/${2 * n - i}`}"><span class="n">${i < t ? '○' : isNums(q) && cls !== 'ready' ? '' : i + 1}</span><b>${p ? esc(name(p)) : '？'}</b><small style="--e:${i < t ? em(said(i)) : 3}">${i < t ? senHTML(said(i)) : now && i === t ? '回答中' : ''}</small></div>`;
+  const cell = (p, i) => i >= total ? '' : `<div class="${st(i)} ${p ? '' : 'blank'} ${tcOf(T, p) ? 'tmd' : ''}" style="${tcOf(T, p) || '--x:0'};grid-area:${i < n ? `${q.back ? 2 : 1}/${i + 1}` : `4/${2 * n - i}`}"><span class="n">${i < t ? '○' : isNums(q) && cls !== 'ready' ? '' : i + 1}</span><b>${p ? esc(name(p)) : '？'}</b><small style="--e:${i < t ? em(said(i)) : 3}">${i < t ? senHTML(said(i)) : now && i === t ? '回答中' : ''}</small></div>`;
   const dir = q.back ? '<p class="rl-dir" style="grid-row:1">行き →</p><p class="rl-dir back" style="grid-row:3">← 帰り</p>' : '';
   return `<div class="s-relay cols ${q.back ? 'back' : ''} ${isNums(q) && cls !== 'ready' ? 'nums' : ''} ${cls}" style="--n:${n}">${dir}${seq.map(cell).join('')}</div>`;
 }

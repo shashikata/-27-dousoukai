@@ -18,7 +18,7 @@ setTimeout(() => {
 </script>
 <!-- 開いたとき、動きの JS が読まれる前に中身を見せない（g-ready で外す。付け忘れても2.6秒で出る） -->
 <style>@media (prefers-reduced-motion:no-preference){@supports (clip-path:circle(1px at 0 0)){html:not(.g-ready) :is(#main,#tabBody){animation:g-pre 2.6s step-end both}}}@keyframes g-pre{from{opacity:0}to{opacity:1}}</style>
-<link rel="stylesheet" href="css/style.css?v=my9sb4x7">
+<link rel="stylesheet" href="css/style.css?v=my9skbpx">
 </head>
 <body class="host">
 <header class="topbar">
@@ -104,7 +104,7 @@ setTimeout(() => {
     <summary>スプレッドシートから一括登録（TSV）</summary>
     <p class="hint">スプレッドシートで下の列順に作って、範囲をコピーしてそのまま貼り付け。1行目が「形式」なら見出しとして飛ばす。<br>
     <code>形式 / 問題文 / 選択肢1 / 選択肢2 / 選択肢3 / 選択肢4 / 正解 / 制限秒 / 配点 / セクション（なくてもOK）</code><br>
-    形式は「4択・早押し・自由記述・多数派・みんはや・リレー・往復リレー・穴埋めリレー・ヒント当て・ポイント」。正解は4択なら番号(1〜4)か選択肢の文字、ほかは「／」区切りで複数OK（例: <code>富士山／ふじさん</code>）。</p>
+    形式は「4択・早押し・自由記述・多数派・みんはや・リレー・往復リレー・穴埋めリレー・ヒント当て・ポイント」。正解は4択なら番号(1〜4)か選択肢の文字、ほかは「／」区切りで複数OK（例: <code>富士山／ふじさん</code>）。リレーは往復・1分20秒（1周だけなら「1周リレー」）。</p>
     <textarea id="tsvIn" rows="6" placeholder="ここに貼り付け"></textarea>
     <label class="chk"><input type="checkbox" id="tsvReplace"> 今の問題を全部消して置き換える</label>
     <button class="btn" data-act="tsv-import">取り込む</button>
@@ -260,7 +260,7 @@ setTimeout(() => {
       <label class="field" data-for="minhaya">表示速度(文字/秒)<input name="cps" type="number" min="1" max="30" inputmode="numeric"></label>
       <label class="field" data-for="choice majority free own buzzer minhaya">答える人<select name="rep"><option value="">全員</option><option value="rep">代表者だけ</option><option value="sub">サブだけ</option><option value="both">代表者とサブ</option></select></label>
       <label class="field" data-for="relay">答える人数<input name="runners" type="number" min="1" max="30" inputmode="numeric"></label>
-      <label class="field" data-for="relay">回り方<select name="way"><option value="">1周</option><option value="back">往復（1→5→5→1）</option><option value="fill">穴埋め（全部出るまで回る）</option></select></label>
+      <label class="field" data-for="relay">回り方<select name="way"><option value="back">往復（1→5→5→1）</option><option value="fill">穴埋め（折り返して全部出るまで）</option><option value="">1周だけ</option></select></label>
     </div>
     <label class="ac-num" data-for="relay"><input name="opts" type="checkbox"><span>選択肢を出す（正解をバラバラの順で大画面に並べる。1周・往復のとき）</span></label>
     <label class="field" data-for="relay">運営メモ（解答例など。司会だけに見える）<textarea name="memo" rows="4" maxlength="4000" placeholder="例: りんご、みかん、もも…（「トマト」は×にする）"></textarea></label>
@@ -271,7 +271,7 @@ setTimeout(() => {
   </form>
 </dialog>
 
-<script type="module" src="js/host.js?v=my9sb4x7"></script>
+<script type="module" src="js/host.js?v=my9skbpx"></script>
 <div id="scrModal" class="scr-modal" hidden><div class="scr-bar"><b id="scrTitle">大画面</b><button class="btn sm" type="button" id="scrFs">全画面</button><button class="btn sm" type="button" id="scrClose">閉じる</button></div><div class="scr-fit"><iframe id="scrFrame" title="大画面"></iframe></div></div>
 </body>
 </html>

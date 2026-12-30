@@ -1972,3 +1972,9 @@ body.screen .tkc section { padding: 1.4vh 1.2vw; border-radius: 1vw; border-top-
 .s-who p { display: flex; flex-wrap: wrap; gap: .3em 1em; margin: 1vh 0 0; line-height: 1.35; } .s-who em { font-style: normal; font-weight: 600; } .s-who .ng em, .s-who em.no { color: var(--text-2); font-weight: 500; }
 .s-who em small { margin-left: .3em; color: var(--ok); font-weight: 500; font-variant-numeric: tabular-nums; }
 .jrow .t small { display: block; margin-top: 2px; font-weight: 400; font-size: .8em; color: var(--text-2); word-break: normal; }
+.rl-std { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; padding: 10px 14px; margin-bottom: 10px; border-radius: 12px; background: var(--fill); font-size: .88rem; color: var(--text-2); }
+/* リレーの答える人のチーム */
+.rteam { display: inline-flex; align-items: center; gap: .4em; padding: .2em .8em; border-radius: 999px; font-weight: 600; font-size: .85rem; background: color-mix(in srgb, var(--tc) 22%, transparent); color: var(--text); white-space: nowrap; }
+.rteam::before { content: ''; width: .6em; height: .6em; border-radius: 50%; background: var(--tc); }
+body.screen .rteam { font-size: 1.7vw; } .s-rteams { display: flex; justify-content: center; align-items: center; flex-wrap: wrap; gap: 1vw; margin: 1vh 0; font-size: 2vw; color: var(--text-2); } body.screen .s-rteams .rteam { font-size: 2.8vw; }
+.s-relay.cols > .tmd, .fp.tmd { border-top: .5vh solid var(--tc); }

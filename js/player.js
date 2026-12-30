@@ -1,14 +1,14 @@
 // 参加者画面（スマホ）。answers / buzz に書くだけで、判定は司会画面が行う。
-import { initDB } from './db.js?v=my9sb4x7';
-import { $, esc, arr, loginKey, normPass, bingoCard, bingoStatus, bingoLetter, keepAwake } from './common.js?v=my9sb4x7';
-import { tkRule, tkCards, shownText, fillHints, dummyRow, senHTML, trackOnline, repWord, isBench, teamSubs, teamAt, SHAPES, typeName, connBanner, toast, minhayaShown, startTicker, view, ranking, rosterList, visibleDrawn, choiceHTML, dispName, stateKey, phoneMode, drawTimer, drawEnd, teamScores, teamName, TEAM_COLORS, shrinkImage, qimgLoader , infoHTML, barAttrs, secAttrs, qTimerSource, fuwa, gReady, relaySeq, secUnit, limText , onlyOf , relayNow, isNums } from './ui.js?v=my9sb4x7';
+import { initDB } from './db.js?v=my9skbpx';
+import { $, esc, arr, loginKey, normPass, bingoCard, bingoStatus, bingoLetter, keepAwake } from './common.js?v=my9skbpx';
+import { relayTeamHTML, relayTeamSig, foldAt, tkRule, tkCards, shownText, fillHints, dummyRow, senHTML, trackOnline, repWord, isBench, teamSubs, teamAt, SHAPES, typeName, connBanner, toast, minhayaShown, startTicker, view, ranking, rosterList, visibleDrawn, choiceHTML, dispName, stateKey, phoneMode, drawTimer, drawEnd, teamScores, teamName, TEAM_COLORS, shrinkImage, qimgLoader , infoHTML, barAttrs, secAttrs, qTimerSource, fuwa, gReady, relaySeq, secUnit, limText , onlyOf , relayNow, isNums } from './ui.js?v=my9skbpx';
 qTimerSource(() => S.game?.q);
-import { cardHTML, SUITS, rankLabel } from './baba.js?v=my9sb4x7';
-import { check, canPlay, TITLES } from './dfg.js?v=my9sb4x7';
-import { GlassKit } from './glass.js?v=my9sb4x7';
-import { startFit } from './fit.js?v=my9sb4x7';
+import { cardHTML, SUITS, rankLabel } from './baba.js?v=my9skbpx';
+import { check, canPlay, TITLES } from './dfg.js?v=my9skbpx';
+import { GlassKit } from './glass.js?v=my9skbpx';
+import { startFit } from './fit.js?v=my9skbpx';
 startFit();
-import { phoneHTML, startWnTicker } from './wnview.js?v=my9sb4x7';
+import { phoneHTML, startWnTicker } from './wnview.js?v=my9skbpx';
 
 const S = { roster: undefined, claims: undefined, game: undefined, settings: undefined, scores: undefined, bingo: undefined };
 const main = $('#main');
@@ -420,13 +420,13 @@ function renderNick(pid) {
 }
 
 function renderQuiz(pid, q) {
-  const head = `<div class="qhead"><span class="qno">${q.set ? `<span data-qset>${esc(q.set)}</span>　` : ''}第${q.index + 1}問</span><span class="tag t-${q.type}">${typeName(q)}</span></div>`;
+  const head = `<div class="qhead"><span class="qno">${q.set ? `<span data-qset>${esc(q.set)}</span>　` : ''}第${q.index + 1}問</span><span class="tag t-${q.type}">${typeName(q)}</span>${relayTeamHTML(q, S.game?.teams)}</div>`; const rts = relayTeamSig(q, S.game?.teams);
   const qtext = (cls = '') => (showQ() && q.text && q.type !== 'relay' ? /* リレーは大画面だけ */ (q.type === 'buzzer' && q.readStart && q.phase === 'open' ? `<p class="qtext mh ${cls}"><span data-minhaya></span>${q.paused ? '' : '<i class="caret"></i>'}</p>` : `<p class="qtext ${cls}">${esc(shownText(q))}</p>`) + '<div data-hints></div>' : '');
   const mine = myAns(aKey(q));
   if (q.phase === 'ready') {
     const ri = q.type === 'relay' ? arr(q.order).indexOf(pid) : -1;
     const hg = q.type === 'hint' && q.guessers?.[pid] != null;
-    return show(`ready:${q.key}:${ri}:${hg}:${!!onlyOf(q)}:${q.rep || ''}${teamSubs(S.game?.teams).includes(pid)}:${ri >= 0 ? `${relaySeq(q).length}:${q.limit}:${!!q.fill}:${q.slotN}` : ''}:${!!q.aloud}`, () => `<div class="card center">${head}<p class="huge">第${q.index + 1}問</p>${q.aloud ? '<p class="big">いま問題を読み上げています</p><p class="muted">読み終わると、答える欄が出ます</p>' : `<p>${esc(typeName(q))}　まもなく出題</p>`}${q.tk ? `<p class="big">${tkRule(q)}</p>` : ''}${onlyOf(q) ? `<p class="big">${q.rep ? `チームの${teamSubs(S.game?.teams).includes(pid) ? 'サブリーダー' : '代表'}として答える問題です` : 'あなたが答える問題です'}</p>` : ''}${ri >= 0 ? `<p class="big">あなたは ${relayNth(q, pid)}</p><p class="muted">${q.fill ? `答えは${q.slotN || 0}個。全部出るまで順番に　` : q.back ? `往復で${relaySeq(q).length}回答　` : ''}制限時間 ${limText(q.limit)}</p>` : ''}${hg ? '<p class="big">あなたが当てる人！</p>' : ''}</div>`);
+    return show(`ready:${q.key}:${rts}:${ri}:${hg}:${!!onlyOf(q)}:${q.rep || ''}${teamSubs(S.game?.teams).includes(pid)}:${ri >= 0 ? `${relaySeq(q).length}:${q.limit}:${!!q.fill}:${q.slotN}` : ''}:${!!q.aloud}`, () => `<div class="card center">${head}<p class="huge">第${q.index + 1}問</p>${q.aloud ? '<p class="big">いま問題を読み上げています</p><p class="muted">読み終わると、答える欄が出ます</p>' : `<p>${esc(typeName(q))}　まもなく出題</p>`}${q.tk ? `<p class="big">${tkRule(q)}</p>` : ''}${onlyOf(q) ? `<p class="big">${q.rep ? `チームの${teamSubs(S.game?.teams).includes(pid) ? 'サブリーダー' : '代表'}として答える問題です` : 'あなたが答える問題です'}</p>` : ''}${ri >= 0 ? `<p class="big">あなたは ${relayNth(q, pid)}</p><p class="muted">${q.fill ? `答えは${q.slotN || 0}個。全部出るまで順番に　` : q.back ? `往復で${relaySeq(q).length}回答　` : ''}制限時間 ${limText(q.limit)}</p>` : ''}${hg ? '<p class="big">あなたが当てる人！</p>' : ''}</div>`);
   }
   if (q.phase === 'reveal') return renderReveal(pid, q, head, mine);
   if (q.phase === 'closed' || q.phase === 'judging') {
@@ -482,9 +482,9 @@ function renderQuiz(pid, q) {
     case 'relay': {
       const order = relaySeq(q); const t = q.turn || 0; const i = order.indexOf(pid, t); const past = order.indexOf(pid); // i＝次に自分が答える番（往復なら2回ある）
       if (q.fill) { // 穴埋め：答えが全部出るまで何周でも回る
-        const o = arr(q.order); const n = o.length || 1; const nw = relayNow(q); const me = o.indexOf(pid); const dist = me < 0 ? -1 : (me - (t % n) + n) % n; const hit = arr(q.steps).filter((x) => x.pid === pid).length;
-        const fb = dist === 0 ? '<div class="yourturn">あなたの番<small>大画面を見て、声で答えてね。正解するまであなたの番</small></div>' : dist === 1 ? `<p class="big">次はあなた</p><p class="muted">${esc(nameOf(nw))} さんが回答中</p>` : `<p class="big">${esc(nameOf(nw))} さんが回答中</p>${dist > 0 ? `<p class="muted">あなたは あと${dist}人</p>` : ''}`;
-        return show(`fl:${q.key}:${t}:${arr(q.steps).length}:${showQ()}`, () => `${head}${qtext()}${timer}<p class="rl-rest" data-rlrest></p><div class="card center">${fb}<p class="muted">${arr(q.steps).length} / ${q.slotN || 0}個 正解${me >= 0 ? `　あなたは ○${hit}${q.miss?.[pid] ? ` ×${q.miss[pid]}` : ''}` : ''}</p></div>`);
+        const o = arr(q.order); const n = o.length || 1; const nw = relayNow(q); const me = o.indexOf(pid); const dist = me < 0 ? -1 : Array.from({ length: 2 * n }, (_, k) => foldAt(o, t + k)).indexOf(pid); const hit = arr(q.steps).filter((x) => x.pid === pid).length;
+        const fb = dist === 0 ? `<div class="yourturn">${t && foldAt(o, t - 1) === pid ? 'もう1回あなたの番' : 'あなたの番'}<small>大画面を見て、声で答えてね。正解するまであなたの番</small></div>` : dist === 1 ? `<p class="big">次はあなた</p><p class="muted">${esc(nameOf(nw))} さんが回答中</p>` : `<p class="big">${esc(nameOf(nw))} さんが回答中</p>${dist > 0 ? `<p class="muted">あなたは あと${dist}人</p>` : ''}`;
+        return show(`fl:${q.key}:${rts}:${t}:${arr(q.steps).length}:${showQ()}`, () => `${head}${qtext()}${timer}<p class="rl-rest" data-rlrest></p><div class="card center">${fb}<p class="muted">${arr(q.steps).length} / ${q.slotN || 0}個 正解${me >= 0 ? `　あなたは ○${hit}${q.miss?.[pid] ? ` ×${q.miss[pid]}` : ''}` : ''}</p></div>`);
       }
       let body;
       if (t >= order.length) body = '<p class="big">結果発表を待ってね</p>';
@@ -492,7 +492,7 @@ function renderQuiz(pid, q) {
       else if (i === t + 1) body = `<p class="big">次はあなた</p><p class="muted">${esc(nameOf(order[t]))} さんが回答中</p>`;
       else if (i < 0 && past >= 0) body = `<p class="big okc">正解</p><p class="muted">${esc(nameOf(order[t]))} さんが回答中</p>`;
       else body = `<p class="big">${esc(nameOf(order[t]))} さんが回答中</p>${i > t ? `<p class="muted">あなたは${past < t ? 'もう1回、' : ''} ${i + 1}番目</p>` : ''}`;
-      return show(`rl:${q.key}:${t}:${arr(q.steps).map((x) => x.i).join()}:${showQ()}`, () => `${head}${qtext()}${timer}<p class="rl-rest" data-rlrest></p><div class="card center">${body}<p class="muted">${t} / ${order.length}${q.back ? '回' : '人'} 正解</p></div>`);
+      return show(`rl:${q.key}:${rts}:${t}:${arr(q.steps).map((x) => x.i).join()}:${showQ()}`, () => `${head}${qtext()}${timer}<p class="rl-rest" data-rlrest></p><div class="card center">${body}<p class="muted">${t} / ${order.length}${q.back ? '回' : '人'} 正解</p></div>`);
     }
     case 'hint': {
       const hgs = arr(q.hg); const k = hgs.findIndex((x) => arr(x.m).includes(pid)); const grp = hgs[k];
