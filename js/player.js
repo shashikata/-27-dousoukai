@@ -1,14 +1,14 @@
 // 参加者画面（スマホ）。answers / buzz に書くだけで、判定は司会画面が行う。
-import { initDB } from './db.js?v=my9pyljs';
-import { $, esc, arr, loginKey, normPass, bingoCard, bingoStatus, bingoLetter, keepAwake } from './common.js?v=my9pyljs';
-import { tkRule, tkCards, shownText, fillHints, dummyRow, senHTML, trackOnline, repWord, isBench, teamSubs, teamAt, SHAPES, typeName, connBanner, toast, minhayaShown, startTicker, view, ranking, rosterList, visibleDrawn, choiceHTML, dispName, stateKey, phoneMode, drawTimer, drawEnd, teamScores, teamName, TEAM_COLORS, shrinkImage, qimgLoader , infoHTML, barAttrs, secAttrs, qTimerSource, fuwa, gReady, relaySeq, secUnit, limText , onlyOf , relayNow, isNums } from './ui.js?v=my9pyljs';
+import { initDB } from './db.js?v=my9sb4x7';
+import { $, esc, arr, loginKey, normPass, bingoCard, bingoStatus, bingoLetter, keepAwake } from './common.js?v=my9sb4x7';
+import { tkRule, tkCards, shownText, fillHints, dummyRow, senHTML, trackOnline, repWord, isBench, teamSubs, teamAt, SHAPES, typeName, connBanner, toast, minhayaShown, startTicker, view, ranking, rosterList, visibleDrawn, choiceHTML, dispName, stateKey, phoneMode, drawTimer, drawEnd, teamScores, teamName, TEAM_COLORS, shrinkImage, qimgLoader , infoHTML, barAttrs, secAttrs, qTimerSource, fuwa, gReady, relaySeq, secUnit, limText , onlyOf , relayNow, isNums } from './ui.js?v=my9sb4x7';
 qTimerSource(() => S.game?.q);
-import { cardHTML, SUITS, rankLabel } from './baba.js?v=my9pyljs';
-import { check, canPlay, TITLES } from './dfg.js?v=my9pyljs';
-import { GlassKit } from './glass.js?v=my9pyljs';
-import { startFit } from './fit.js?v=my9pyljs';
+import { cardHTML, SUITS, rankLabel } from './baba.js?v=my9sb4x7';
+import { check, canPlay, TITLES } from './dfg.js?v=my9sb4x7';
+import { GlassKit } from './glass.js?v=my9sb4x7';
+import { startFit } from './fit.js?v=my9sb4x7';
 startFit();
-import { phoneHTML, startWnTicker } from './wnview.js?v=my9pyljs';
+import { phoneHTML, startWnTicker } from './wnview.js?v=my9sb4x7';
 
 const S = { roster: undefined, claims: undefined, game: undefined, settings: undefined, scores: undefined, bingo: undefined };
 const main = $('#main');

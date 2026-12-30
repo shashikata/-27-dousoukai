@@ -1,15 +1,15 @@
 // 司会画面。判定・集計・得点計算はすべてここで行う。
-import { initDB } from './db.js?v=my9pyljs';
-import { parse, check, has8, sortHand, TITLES } from './dfg.js?v=my9pyljs';
-import { GlassKit } from './glass.js?v=my9pyljs';
-import { startFit, holdHeight, fitNow } from './fit.js?v=my9pyljs';
+import { initDB } from './db.js?v=my9sb4x7';
+import { parse, check, has8, sortHand, TITLES } from './dfg.js?v=my9sb4x7';
+import { GlassKit } from './glass.js?v=my9sb4x7';
+import { startFit, holdHeight, fitNow } from './fit.js?v=my9sb4x7';
 startFit();
-import { SAMPLE_QS } from './samples.js?v=my9pyljs';
-import { initMemo } from './memo.js?v=my9pyljs';
-import { initWN } from './wnhost.js?v=my9pyljs';
-import { cardHTML, deck, deckCount, shuffle, dropPairs, splitTables, seatOrder, nextActive, isJoker, rankOf } from './baba.js?v=my9pyljs';
-import { $, esc, arr, QTYPES, loginKey, normPass, idOf, passOf, pad2, normalizeAnswer, isCorrectText, isOwnRight, speedScore, bingoCard, bingoStatus, bingoLetter, keepAwake } from './common.js?v=my9pyljs';
-import { TK_RULE, tkRule, HINT_TYPES, DUMMIES, isDummy, dummyRow, senHTML, trackOnline, openState, teamOn, teamAt, isStaff, isBench, teamReps, teamSubs, repPids, repWord, cutOf, gReady, relaySeq, isNums, numsOf, relayWait, relayRest, RELAY_WAIT, RELAY_REST, secUnit, limText, SCR_LAYOUTS, scrLayout, SCR_AREAS, SHAPES, TYPE_SHORT, typeName, connBanner, toast, minhayaShown, startTicker, pageURL, withParams, rosterList, ranking, choiceHTML, dispName as pubDispName, stateKey, phoneMode, SCREEN_NAMES, drawTimer, drawEnd, teamScores, teamName, TEAM_COLORS, shrinkImage, qimgLoader , infoHTML, barAttrs, secAttrs, qTimerSource , ONLY_TYPES, onlyOf , relayNow, bankText } from './ui.js?v=my9pyljs';
+import { SAMPLE_QS } from './samples.js?v=my9sb4x7';
+import { initMemo } from './memo.js?v=my9sb4x7';
+import { initWN } from './wnhost.js?v=my9sb4x7';
+import { cardHTML, deck, deckCount, shuffle, dropPairs, splitTables, seatOrder, nextActive, isJoker, rankOf } from './baba.js?v=my9sb4x7';
+import { $, esc, arr, QTYPES, loginKey, normPass, idOf, passOf, pad2, normalizeAnswer, isCorrectText, isOwnRight, speedScore, bingoCard, bingoStatus, bingoLetter, keepAwake } from './common.js?v=my9sb4x7';
+import { TK_RULE, tkRule, HINT_TYPES, DUMMIES, isDummy, dummyRow, senHTML, trackOnline, openState, teamOn, teamAt, isStaff, isBench, teamReps, teamSubs, repPids, repWord, cutOf, gReady, relaySeq, isNums, numsOf, relayWait, relayRest, RELAY_WAIT, RELAY_REST, secUnit, limText, SCR_LAYOUTS, scrLayout, SCR_AREAS, SHAPES, TYPE_SHORT, typeName, connBanner, toast, minhayaShown, startTicker, pageURL, withParams, rosterList, ranking, choiceHTML, dispName as pubDispName, stateKey, phoneMode, SCREEN_NAMES, drawTimer, drawEnd, teamScores, teamName, TEAM_COLORS, shrinkImage, qimgLoader , infoHTML, barAttrs, secAttrs, qTimerSource , ONLY_TYPES, onlyOf , relayNow, bankText } from './ui.js?v=my9sb4x7';
 qTimerSource(() => S.game?.q);
 
 const S = { admins: undefined, settings: null, roster: null, claims: null, qbank: null, game: null, scores: null, bingo: null, invites: null, secrets: null, results: null, answers: {}, buzz: {} };
@@ -625,7 +625,7 @@ function renderStatus() {
   const sorted = m === 'ranking' ? [...inn].sort((a, b) => (S.scores?.[b.pid] || 0) - (S.scores?.[a.pid] || 0)) : inn;
   const revealTap = m === 'quiz' && g?.phase === 'reveal';
   if (loaded.online && inn.length) { const n = inn.filter((r) => pz(r) === 'on').length; sum += `　画面を開いてる <b>${n}</b>`; }
-  const card = (r, c0) => { const c = revealTap && !r.noQuiz ? { ...c0, act: 'gain-toggle' } : c0; return `<div class="st ${c.cls || ''} ${pz(r) ? `pz-${pz(r)}` : ''} ${mk[r.pid] ? `v-${mk[r.pid]}` : ''}" data-pid="${r.pid}" ${c.act ? `data-act="${c.act}" data-def="${G()?.points ?? 100}" role="button"` : ''}>
+  const card = (r, c0) => { const c = revealTap && !r.noQuiz ? { ...c0, act: 'gain-toggle' } : m === 'quiz' && g?.phase === 'judging' && g.tk !== 'same' && S.answers[r.pid] ? { ...c0, act: 'judge-pid' } : c0; return `<div class="st ${c.cls || ''} ${pz(r) ? `pz-${pz(r)}` : ''} ${mk[r.pid] ? `v-${mk[r.pid]}` : ''}" data-pid="${r.pid}" ${c.act ? `data-act="${c.act}" data-def="${G()?.points ?? 100}" role="button"` : ''}>
       ${ox[mk[r.pid]] || ''}<span class="nm">${teamAt(S.game?.teams, r.pid) != null ? `<span class="tdot" style="--tc:${TEAM_COLORS[S.game.teams.members[r.pid] % 6]}"></span>` : ''}${esc(pubDispName(r))}</span>${r.nick && r.nick !== r.name ? `<span class="rn">${esc(r.name)}</span>` : ''}<span class="v">${c.raw ? c.v : esc(c.v)}</span>${PZ_WORD[pz(r)] ? `<span class="st-pz">${PZ_WORD[pz(r)]}</span>` : ''}${S.claims?.[r.pid] && !S.game?.phoneFollow && phoneMode(S.game, r.pid) !== m ? `<span class="st-where">スマホ: ${SCREEN_NAMES[phoneMode(S.game, r.pid)]}</span>` : ''}<span class="sc">${S.scores?.[r.pid] || 0}</span>${m === 'lobby' ? `<span class="st-btns"><button class="st-nick" data-act="nick-edit" data-pid="${r.pid}" title="ニックネームを変える">名前</button>${S.claims?.[r.pid] ? `<button class="st-out" data-act="unclaim" data-pid="${r.pid}" title="ログアウトさせる" aria-label="ログアウトさせる">ログアウト</button>` : ''}</span>` : ''}</div>`; };
   if (!el.querySelector('.st-grid')) el.innerHTML = '<div class="st-top"></div><div class="st-grid"></div><div class="st-foot"></div>';
   setHTML(el.querySelector('.st-top'), `<div class="st-head"><h2>${title}</h2><span class="st-sum">${sum}</span></div>${marksBar(mk)}`);
@@ -1402,12 +1402,13 @@ function judgingPanel() {
   const list = freeGroups(); if (G()?.tk) return tkPanel(G(), list);
   if (G()?.own) return `<p class="hint">1人ずつの正解と照らし合わせて、○×は付けてあります。違っていたらタップで切り替え。</p>
     <div class="judge">${list.map((gr) => `<button class="jrow ${gr.ok ? 'ok' : 'ng'}" data-act="judge" data-k="${esc(gr.k)}"><span class="mk">${gr.ok ? '○' : '×'}</span><span class="t">${esc(nameOf(gr.pids[0]))}：${esc(gr.t)}</span><span class="n">正解 ${esc(gr.right ?? '未登録')}</span></button>`).join('') || '<p class="muted">回答なし</p>'}</div>`;
-  return `<p class="hint">同じ答え（表記ゆれは吸収済み）ごとにまとめています。タップで ○/× を切り替え。</p>
-    <div class="judge">${list.map((gr) => `<button class="jrow ${gr.ok ? 'ok' : 'ng'}" data-act="judge" data-k="${esc(gr.k)}"><span class="mk">${gr.ok ? '○' : '×'}</span><span class="t">${esc(gr.t)}</span><span class="n">${gr.pids.length}人</span></button>`).join('') || '<p class="muted">回答なし</p>'}</div>`;
+  return `<p class="hint">同じ答え（表記ゆれは吸収済み）ごとにまとめています。タップで ○/× を切り替え。</p>${judgeRows(list)}`;
 }
+// 答えごとの○×と、そう答えた人の名前。判定中も発表のあとも、タップで切り替え
+const judgeRows = (list) => `<div class="judge">${list.map((gr) => `<button class="jrow ${gr.ok ? 'ok' : 'ng'}" data-act="judge" data-k="${esc(gr.k)}"><span class="mk">${gr.ok ? '○' : '×'}</span><span class="t">${esc(gr.t)}<small>${gr.pids.map((p) => esc(nameOf(p))).join('、')}</small></span><span class="n">${gr.pids.length}人</span></button>`).join('') || '<p class="muted">回答なし</p>'}</div>`;
 function revealSummary(g) {
   const r = g.result || {}; const gains = Object.entries(r.gains || {}).sort((a, b) => b[1] - a[1]);
-  return `<div class="reveal-sum"><p class="hint">正誤を直すときは、右の一覧（スマホでは下）で名前をタップ。○⇔×が入れ替わって点も直る。</p>${r.note ? `<p>${esc(r.note)}</p>` : ''}
+  return `<div class="reveal-sum"><p class="hint">正誤を直すときは、右の一覧（スマホでは下）で名前をタップ。○⇔×が入れ替わって点も直る。</p>${r.note ? `<p>${esc(r.note)}</p>` : ''}${g.type === 'free' && !g.tk && !g.own ? `<p class="hint">答えごとにまとめて直すなら、ここをタップ。</p>${judgeRows(freeGroups().map((gr) => ({ ...gr, ok: gr.pids.some((p) => r.gains?.[p] > 0) })))}` : ''}
     ${teamGains(r.gains).length ? `<p class="tgain">${teamGains(r.gains).map(([t, v]) => `<span><span class="tdot" style="--tc:${TEAM_COLORS[t % 6]}"></span>${esc(teamName(S.game.teams, +t))} <b>${v > 0 ? '+' : ''}${v}</b></span>`).join('')}</p>` : ''}
     <p>得点した人 ${gains.filter(([, v]) => v > 0).length}人</p>
     <div class="chips">${gains.map(([pid, v]) => `<span class="chip ${v > 0 ? 'on' : 'neg'}">${esc(nameOf(pid))} ${v > 0 ? '+' : ''}${v}</span>`).join('')}</div></div>`;
@@ -1611,6 +1612,7 @@ async function doReveal(extra = {}) {
     }
   }
   result.gains = gains;
+  if (['choice', 'majority', 'free', 'buzzer', 'minhaya'].includes(ty) && !g.tk && !g.own) result.who = Object.fromEntries([...new Set([...Object.keys(S.answers).filter((p) => quizPids().includes(p)), ...Object.keys(g.miss || {}), ...Object.keys(g.fj || {}), ...Object.keys(g.locked || {})])].map((p) => [p, true])); // 答えた人（大画面に、正解した人・不正解の人の名前を出すため）
   const u = { 'game/q/phase': 'reveal', 'game/q/acceptAnswers': false, 'game/q/acceptBuzz': false, 'game/q/answerer': null, 'game/q/paused': true, 'game/q/result': result, 'game/driver': db.uid };
   if (g.first) Object.assign(u, { 'game/q/winUntil': null, 'game/q/fb': null }); if (fwEnd) Object.assign(u, { 'game/q/type': 'free', 'game/q/fw': true, 'game/q/only': Object.fromEntries(arr(g.queue).map((p) => [p, true])), 'game/q/deadline': null });
   if (result.winners) u['game/q/flash'] = { t: 'ok', at: db.now(), pid: result.winners[0] };
@@ -1651,9 +1653,31 @@ const toggleHist = busyWrap(async (k, pid) => {
   if (G()?.key === k) u[`game/q/result/gains/${pid}`] = next || null;
   await db.update('', u);
 });
+// 発表のあとに○×を直す（4択・多数派・自由記述・人ごと）。最初からその○×だったときと同じ点になるように、全員の点を計算し直して1回で書く
+async function regrade(g, okp) {
+  const q = curQ(); const pts = g.points ?? 100; const old = g.result?.gains || {}; const has = okp.filter((p) => S.answers[p]);
+  const gains = has.length ? (g.fw ? firstGains(g, has, pts) : g.type === 'choice' ? speedGains(g, has, pts) : orderGains(has, pts)) : {};
+  for (const p of okp) if (!S.answers[p]) gains[p] = old[p] > 0 ? old[p] : pts;
+  if (g.fw && +q?.penalty) for (const p of arr(g.queue)) if (!okp.includes(p) && S.answers[p]) gains[p] = -q.penalty;
+  const n = Object.keys(gains).length ? gains : null; const u = { 'game/q/result/gains': n };
+  if (g.type === 'free' && g.result?.groups) u['game/q/result/groups'] = freeGroups().map((gr) => ({ t: gr.t, n: gr.pids.length, ok: gr.pids.some((p) => okp.includes(p)) }));
+  if (!g.test) { u[`results/${g.key}/g`] = n; for (const p of new Set([...Object.keys(old), ...Object.keys(gains)])) { const d = (gains[p] || 0) - (old[p] || 0); if (d) u[`scores/${p}`] = (S.scores?.[p] || 0) + d; } }
+  await db.update('', u);
+}
+const canRegrade = (g) => ['choice', 'majority', 'free'].includes(g?.type) && !g.tk;
+const okNow = (g) => Object.entries(g.result?.gains || {}).filter(([, v]) => v > 0).map(([p]) => p);
+const judgeFlip = busyWrap(async (k) => {
+  const g = G(); const gr = freeGroups().find((x) => x.k === k); if (!gr) return;
+  if (g?.phase === 'judging' || (g?.phase === 'open' && goalN(g))) { await db.set(`results/${g.key}/j/${jKey(k)}`, !gr.ok); return; }
+  if (g?.phase !== 'reveal' || !canRegrade(g) || !quizReady()) return;
+  const ok = okNow(g); const on = !gr.pids.some((p) => ok.includes(p));
+  await regrade(g, on ? [...ok, ...gr.pids] : ok.filter((p) => !gr.pids.includes(p)));
+  toast(`「${gr.t}」を${on ? '○' : '×'}にしました（点数も直しました）`);
+});
 // 結果発表のあと、名前をタップして正解扱い（配点を渡す）/取り消し
 const toggleGain = busyWrap(async (pid) => {
   const g = G(); if (!g || g.phase !== 'reveal') return;
+  if (canRegrade(g)) { if (!quizReady()) return; const ok = okNow(g); const on = !ok.includes(pid); await regrade(g, on ? [...ok, pid] : ok.filter((p) => p !== pid)); toast(`${nameOf(pid)} さんを${on ? '○' : '×'}にしました（点数も直しました）`); return; }
   const cur = g.result?.gains?.[pid] || 0; const pts = g.points ?? 100;
   const next = cur > 0 ? 0 : pts; const diff = next - cur;
   const u = { [`game/q/result/gains/${pid}`]: next || null, ...(g.test ? {} : { [`scores/${pid}`]: (S.scores?.[pid] || 0) + diff, [`results/${g.key}/g/${pid}`]: next || null }) };
@@ -2477,7 +2501,8 @@ document.addEventListener('click', async (e) => {
     case 'bz-resume': return tapOK() ? firstGo() : undefined;
     case 'hint-next': return held() ? undefined : nextHint(+d.n);
     case 'buzz-judge': return tapOK() ? buzzJudge(d.ok === '1', d.pid) : undefined;
-    case 'judge': { const g = G(); const gr = freeGroups().find((x) => x.k === d.k); if ((g?.phase === 'judging' || (g?.phase === 'open' && goalN(g))) && gr) await db.set(`results/${g.key}/j/${jKey(d.k)}`, !gr.ok); return; }
+    case 'judge': return judgeFlip(d.k);
+    case 'judge-pid': { const gr = freeGroups().find((x) => x.pids.includes(d.pid)); if (gr) await judgeFlip(gr.k); return; }
     case 'pt-toggle': { const g = G(); if (g?.phase !== 'open' || g.type !== 'points') return; return db.set(`game/q/award/${d.pid}`, awardOf()[d.pid] != null ? null : +d.def || 100).catch(wfail); }
     case 'relay-pick': { const o = arr(G()?.order); const i = o.indexOf(d.pid); const N = G()?.runners || 5; if (i >= 0) o.splice(i, 1); else if (o.length >= N) return toast(`${N}人選んであるで。増やすなら「人数」を変えてね`); else o.push(d.pid); return relaySetOrder(o); }
     case 'relay-rand': { const T = S.game?.teams; const c = (d.t != null ? rosterList(S.roster).filter((r) => !r.noQuiz && T?.members?.[r.pid] === +d.t && S.claims?.[r.pid]).map((r) => r.pid) : quizPids().filter((p) => !(teamOn(T) && isStaff(T, p)))).sort(() => Math.random() - 0.5); return relaySetOrder(c.slice(0, +d.n || 5)); }

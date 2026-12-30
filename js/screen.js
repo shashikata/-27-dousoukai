@@ -1,14 +1,14 @@
 // 大画面（プロジェクター用）。読むだけで、何も書き込まない。
-import { initDB } from './db.js?v=my9pyljs';
-import { $, esc, arr, bingoLetter, keepAwake, normalizeAnswer } from './common.js?v=my9pyljs';
-import { teamName, tkRule, boardHTML, tkCards, shownText, fillHints, DUMMIES, dummyRow, senHTML, repWord, teamReps, isBench, teamAt, teamOn, cutOf, bankText, gReady, relayNow as nowOf, relayRest, relaySeq, relayHTML, limText, phoneMode, SCR_LAYOUTS, scrLayout, SCR_AREAS, SHAPES, typeName, connBanner, minhayaShown, startTicker, view, ranking, rosterList, visibleDrawn, pageURL, choiceHTML, dispName, stateKey, drawTimer, drawEnd, teamScores, TEAM_COLORS, qimgLoader, fuwa, barAttrs, secAttrs, qTimerSource , onlyOf , relayNow, fillHTML, bankHTML, numsHTML, isNums, relayWait } from './ui.js?v=my9pyljs';
+import { initDB } from './db.js?v=my9sb4x7';
+import { $, esc, arr, bingoLetter, keepAwake, normalizeAnswer } from './common.js?v=my9sb4x7';
+import { teamName, tkRule, boardHTML, tkCards, shownText, fillHints, DUMMIES, dummyRow, senHTML, repWord, teamReps, isBench, teamAt, teamOn, cutOf, bankText, gReady, relayNow as nowOf, relayRest, relaySeq, relayHTML, limText, phoneMode, SCR_LAYOUTS, scrLayout, SCR_AREAS, SHAPES, typeName, connBanner, minhayaShown, startTicker, view, ranking, rosterList, visibleDrawn, pageURL, choiceHTML, dispName, stateKey, drawTimer, drawEnd, teamScores, TEAM_COLORS, qimgLoader, fuwa, barAttrs, secAttrs, qTimerSource , onlyOf , relayNow, fillHTML, bankHTML, numsHTML, isNums, relayWait } from './ui.js?v=my9sb4x7';
 qTimerSource(() => S.game?.q);
-import { TITLES } from './dfg.js?v=my9pyljs';
-import { cardHTML } from './baba.js?v=my9pyljs';
-import { GlassKit } from './glass.js?v=my9pyljs';
-import { startFit } from './fit.js?v=my9pyljs';
+import { TITLES } from './dfg.js?v=my9sb4x7';
+import { cardHTML } from './baba.js?v=my9sb4x7';
+import { GlassKit } from './glass.js?v=my9sb4x7';
+import { startFit } from './fit.js?v=my9sb4x7';
 startFit();
-import { screenHTML, startWnTicker } from './wnview.js?v=my9pyljs';
+import { screenHTML, startWnTicker } from './wnview.js?v=my9sb4x7';
 
 const S = { roster: undefined, claims: undefined, game: undefined, settings: undefined, scores: undefined, bingo: undefined };
 const stage = $('#stage');
@@ -460,9 +460,16 @@ function renderQuiz(q) {
   return show(`unk:${q.key}`, head);
 }
 
+// 発表のとき、正解した人・不正解の人の名前（○×を直すと入れ替わる）
+function whoHTML(q) {
+  const r = q.result || {}; const ok = Object.entries(r.gains || {}).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]); const ng = Object.keys(r.who || {}).filter((p) => !(r.gains?.[p] > 0));
+  const mj = q.type === 'majority'; const n = ok.length + ng.length; const sz = n <= 8 ? 2 : n <= 16 ? 1.7 : 1.45;
+  const col = (c, w, L) => `<div class="${c}"><b>${w} ${L.length}人</b><p>${L.join('') || '<em class="no">なし</em>'}</p></div>`;
+  return `<div class="s-who" style="--fs:${sz}vw">${col('ok', mj ? '○ 多数派' : '○ 正解', ok.map(([p, v]) => `<em>${esc(nameOf(p))}${ok.length <= 10 ? `<small>+${v}</small>` : ''}</em>`))}${col('ng', mj ? '× 少数派' : '× 不正解', ng.map((p) => `<em>${esc(nameOf(p))}</em>`))}</div>`;
+}
 function renderReveal(q, head) {
   const r = q.result || {};
-  show(`rv:${q.key}:${JSON.stringify(q.result?.gains || {})}:${q.result?.winner || ''}`, () => {
+  show(`rv:${q.key}:${q.type}:${JSON.stringify(q.result?.gains || {})}:${Object.keys(q.result?.who || {}).length}:${q.result?.winner || ''}`, () => {
     const gains = Object.entries(r.gains || {}).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]);
     const ch = arr(q.choices); const c = arr(r.counts); const max = Math.max(1, ...c);
     let body = '';
@@ -470,8 +477,7 @@ function renderReveal(q, head) {
       const correct = q.type === 'choice' ? [r.correct] : arr(r.correct);
       body = `<p class="s-qtext sm">${esc(q.text)}</p><div class="s-result">${ch.map((t, i) => `<div class="s-rrow ${SHAPES[i]?.cls || ''} ${correct.includes(i) ? 'correct' : 'dim'}">
         <div class="lbl">${choiceHTML(i, t)}</div><div class="s-rbar"><i style="--w:${(c[i] || 0) / max}"></i></div><b>${c[i] || 0}人</b></div>`).join('')}</div>`;
-      if (q.type === 'choice' && gains.length) body += `<div class="s-fast"><span>早かった人</span>${gains.slice(0, 5).map(([p, v], i) => `<em>${i + 1}. ${esc(nameOf(p))} <small>${v}点</small></em>`).join('')}</div>`;
-      if (q.type === 'majority') body += `<p class="s-sub">多数派を選んだ ${gains.length}人に ${q.points}点！</p>`;
+      body += whoHTML(q);
     } else if (q.own) { // 人ごとの正解。○の人と、×の人は正解を並べる
       const L = [...rosterList(S.roster), ...(q.test ? DUMMIES : [])].filter((x) => r.own?.[x.pid] || r.said?.[x.pid]); const n = L.length; const cols = n <= 8 ? 2 : n <= 15 ? 3 : n <= 24 ? 4 : 5;
       body = `<p class="s-qtext sm">${esc(q.text)}</p><div class="s-own" style="--c:${cols};--r:${Math.max(3, Math.ceil(n / cols))};--fs:${n <= 8 ? 2.6 : n <= 15 ? 2.2 : 1.7}vw">${L.map((x) => { const hit = r.gains?.[x.pid] > 0; const said = r.said?.[x.pid]; return `<div class="${hit ? 'ok' : said ? 'ng' : 'none'}"><i>${hit ? '○' : said ? '×' : '−'}</i><b>${esc(nameOf(x.pid))}</b><span>${!hit && said ? `<s>${esc(said)}</s> ` : ''}${esc(r.own?.[x.pid] ?? said ?? '')}</span></div>`; }).join('')}</div>
@@ -480,11 +486,9 @@ function renderReveal(q, head) {
       body = `<p class="s-qtext sm">${esc(q.text)}</p>${q.tk === 'moji' ? `<p class="s-answer">${esc(r.answerText || '')}</p>` : ''}${tkCards(q, nameOf)}${arr(r.more).length ? `<p class="s-sub">ほかの正解：${arr(r.more).map(esc).join('、')}${r.moreN > arr(r.more).length ? ' など' : ''}</p>` : ''}`;
     } else if (q.type === 'free') {
       body = `<p class="s-qtext sm">${esc(q.text)}</p><p class="s-answer">${senHTML(r.answerText)}</p>
-        <div class="s-groups">${arr(r.groups).map((gr) => `<span class="${gr.ok ? 'ok' : 'ng'}">${gr.ok ? '○' : '×'} ${esc(gr.t)} <small>${gr.n}</small></span>`).join('')}</div>
-        <p class="s-sub">正解 ${gains.length}人</p>`;
+        <div class="s-groups">${arr(r.groups).map((gr) => `<span class="${gr.ok ? 'ok' : 'ng'}">${gr.ok ? '○' : '×'} ${esc(gr.t)} <small>${gr.n}</small></span>`).join('')}</div>${whoHTML(q)}`;
     } else if (q.type === 'buzzer' || q.type === 'minhaya') {
-      body = `<p class="s-qtext sm">${esc(q.text)}</p><p class="s-answer">${senHTML(r.answerText)}</p>
-        ${arr(r.winners).length > 1 ? `<div class="s-fast"><span>正解した人</span>${arr(r.winners).map((p, i) => `<em>${i + 1}. ${esc(nameOf(p))} <small>${r.gains?.[p] ?? ''}点</small></em>`).join('')}</div>` : r.winner ? `<p class="s-winner">${esc(nameOf(r.winner))} さん 正解 <small>+${r.gains?.[r.winner] ?? ''}点</small></p>` : '<p class="s-sub">正解者なし</p>'}`;
+      body = `<p class="s-qtext sm">${esc(q.text)}</p><p class="s-answer">${senHTML(r.answerText)}</p>${whoHTML(q)}`;
     } else if (q.type === 'hint') {
       const hg = arr(q.hg);
       body = `<p class="s-qtext sm">${esc(q.text)}</p><p class="s-answer">${senHTML(r.answerText)}</p>

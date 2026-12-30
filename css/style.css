@@ -1964,3 +1964,11 @@ body.screen .tkc section { padding: 1.4vh 1.2vw; border-radius: 1vw; border-top-
 .s-board ul { list-style: none; margin: 0; padding: 0; display: grid; gap: .5vh; } .s-board.one ul { grid-template-columns: repeat(var(--c), minmax(0, 1fr)); gap: .7vh 1vw; }
 .s-board li { display: flex; align-items: center; gap: .5vw; min-width: 0; padding: .5vh .6vw; border-radius: .5vw; font-size: var(--fs); background: var(--fill); } .s-board li small { flex: 0 1 42%; min-width: 0; font-size: .8em; color: var(--text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .s-board li b { flex: 1 1 50%; min-width: 0; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .s-board li i { flex: none; font-style: normal; font-size: .8em; }
 .s-board li.ok { background: color-mix(in srgb, var(--ok) 20%, transparent); } .s-board li.ok i { color: var(--ok); } .s-board li.ng i { color: var(--ng); } .s-board li.none { opacity: .5; }
+
+/* 発表：正解した人・不正解の人の名前 */
+.s-who { display: grid; grid-template-columns: 1fr 1fr; gap: 1.4vw; margin-top: 3.4vh; font-size: var(--fs, 1.7vw); }
+.s-who > div { min-width: 0; padding: 1.6vh 1.3vw; border-radius: 1vw; background: var(--fill); border-top: .3vh solid var(--ok); }
+.s-who > .ng { border-top-color: var(--ng); } .s-who b { font-weight: 600; color: var(--ok); font-size: 1.7vw; } .s-who .ng b { color: var(--ng); }
+.s-who p { display: flex; flex-wrap: wrap; gap: .3em 1em; margin: 1vh 0 0; line-height: 1.35; } .s-who em { font-style: normal; font-weight: 600; } .s-who .ng em, .s-who em.no { color: var(--text-2); font-weight: 500; }
+.s-who em small { margin-left: .3em; color: var(--ok); font-weight: 500; font-variant-numeric: tabular-nums; }
+.jrow .t small { display: block; margin-top: 2px; font-weight: 400; font-size: .8em; color: var(--text-2); word-break: normal; }
