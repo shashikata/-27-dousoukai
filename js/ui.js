@@ -1,5 +1,5 @@
 // 3画面で共通の表示まわり
-import { esc, arr } from './common.js?v=my9nmrxl';
+import { esc, arr } from './common.js?v=my9opv5v';
 
 // その人のスマホに出す画面。司会が「始める」で配信した画面（game/assign/{pid}）。phoneFollow なら司会のモードに合わせる
 export function phoneMode(game, pid) {
@@ -386,8 +386,8 @@ export function infoHTML(info, roster, paid, { edit = '', me = null, compact = f
 export const DUMMIES = Array.from({ length: 7 }, (_, i) => ({ pid: `_t${i + 1}`, name: `テスト${i + 1}` }));
 export const isDummy = (p) => /^_t[1-7]$/.test(p || '');
 export const dummyRow = (p) => (isDummy(p) ? DUMMIES[+p.slice(2) - 1] : undefined);
-export const typeName = (q) => `${q?.first ? `早押し 先着${q.first}人` : TYPE_SHORT[q?.own ? 'own' : q?.type] || ''}${q?.test ? '（テスト）' : ''}`;
-// 先着N人の早押しで記入に移ったあと（game/q/fw）は、発表までは押された所までの問題文だけを出す
+export const typeName = (q) => `${q?.first ? `早押し 正解${q.first}人まで` : q?.goal && q.type === 'free' ? `ヒント 正解${q.goal}人まで` : TYPE_SHORT[q?.own ? 'own' : q?.type] || ''}${q?.test ? '（テスト）' : ''}`;
+// 早押しで記入に移ったあと（game/q/fw）は、発表までは押された所までの問題文だけを出す
 export const shownText = (q) => { const t = q?.text || ''; return q?.fw && q.readStart && q.phase !== 'reveal' ? `${t.slice(0, q.readOffset || 0)}${(q.readOffset || 0) < t.length ? '…' : ''}` : t; };
 // 上から順に開くヒント（game/q/hints＝開いた分だけ、hn＝全部でいくつ）。[data-hints] の中身だけを描き替えるので、入力中の文字は消えない
 export const HINT_TYPES = ['choice', 'majority', 'free', 'own', 'buzzer'];

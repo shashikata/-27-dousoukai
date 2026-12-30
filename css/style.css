@@ -1941,3 +1941,6 @@ body.screen .s-choices:is(.s-hints ~ *) { flex: none; } body.screen .s-hints.sm 
 .s-qtext.s-heard { flex-direction: column; justify-content: center; align-items: flex-start; }
 .s-qtext.s-heard small { display: block; margin-top: .6em; font-size: .5em; font-weight: 500; color: var(--text-2); }
 .actbox .stepbtn + .btn { margin-top: 10px; }
+.s-queue div.hit { box-shadow: inset 0 0 0 1px #30d158; } .s-queue div.hit span { color: #30d158; }
+.s-queue.mini { flex: 0 0 auto; gap: .6vw; margin-top: 1.4vh; } .s-queue.mini div { font-size: 1.55vw; padding: .35em .9em; } .s-queue.mini .s-first { font-size: 1.7vw; }
+body.screen .s-hints:not(.sm) { flex: 1 0 auto; }

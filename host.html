@@ -18,7 +18,7 @@ setTimeout(() => {
 </script>
 <!-- 開いたとき、動きの JS が読まれる前に中身を見せない（g-ready で外す。付け忘れても2.6秒で出る） -->
 <style>@media (prefers-reduced-motion:no-preference){@supports (clip-path:circle(1px at 0 0)){html:not(.g-ready) :is(#main,#tabBody){animation:g-pre 2.6s step-end both}}}@keyframes g-pre{from{opacity:0}to{opacity:1}}</style>
-<link rel="stylesheet" href="css/style.css?v=my9nmrxl">
+<link rel="stylesheet" href="css/style.css?v=my9opv5v">
 </head>
 <body class="host">
 <header class="topbar">
@@ -247,9 +247,10 @@ setTimeout(() => {
       <button class="btn sm" type="button" data-acadd="acHints">＋ ヒントを追加</button>
     </div>
     <div class="qf-opts">
-      <label class="field" data-for="buzzer">解答権<select name="first"><option value="">押した順に1人ずつ</option><option value="3">先着3人だけ</option><option value="5">先着5人だけ</option><option value="10">先着10人だけ</option></select></label>
-      <label class="field" data-for="buzzer">先着の答え方<select name="fway"><option value="write">スマホに書く</option><option value="voice">口で順番に</option></select></label>
-      <label class="field" data-for="buzzer">先着が書く時間(秒)<input name="limitB" type="number" min="5" max="1800" inputmode="numeric"></label>
+      <label class="field" data-for="buzzer">正解する人数<select name="first"><option value="">1人で終わり</option><option value="3">3人が正解するまで</option><option value="5">5人が正解するまで</option><option value="10">10人が正解するまで</option></select></label>
+      <label class="field" data-for="buzzer">何人かのときの答え方<select name="fway"><option value="write">スマホに書く</option><option value="voice">口で順番に</option></select></label>
+      <label class="field" data-for="buzzer">書く時間(秒)<input name="limitB" type="number" min="5" max="1800" inputmode="numeric"></label>
+      <label class="field" data-for="free">ヒントがあるとき<select name="goal"><option value="">時間で締め切る</option><option value="3">3人が正解するまで</option><option value="5">5人が正解するまで</option><option value="10">10人が正解するまで</option></select></label>
       <label class="field" data-for="choice majority free own relay hint">制限時間(秒)<input name="limit" type="number" min="5" max="1800" inputmode="numeric"></label>
       <label class="field">配点<input name="points" type="number" min="0" max="10000" inputmode="numeric"></label>
       <label class="field" data-for="buzzer minhaya">誤答の減点<input name="penalty" type="number" min="0" max="10000" inputmode="numeric"></label>
@@ -267,7 +268,7 @@ setTimeout(() => {
   </form>
 </dialog>
 
-<script type="module" src="js/host.js?v=my9nmrxl"></script>
+<script type="module" src="js/host.js?v=my9opv5v"></script>
 <div id="scrModal" class="scr-modal" hidden><div class="scr-bar"><b id="scrTitle">大画面</b><button class="btn sm" type="button" id="scrFs">全画面</button><button class="btn sm" type="button" id="scrClose">閉じる</button></div><div class="scr-fit"><iframe id="scrFrame" title="大画面"></iframe></div></div>
 </body>
 </html>
