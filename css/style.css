@@ -1912,3 +1912,23 @@ body.screen .s-fillhead .s-timer { flex: 1 1 22vw; } body.screen .s-fillhead:has
 /* 答えのうしろの「先生」は小さく */
 small.sfx { display: inline; flex: none; font-size: max(.55em, 10px); font-weight: inherit; color: inherit; opacity: .75; margin-left: .15em; }
 body.screen .s-qimg { transition: filter .35s; } /* 答えの文字が消えるまで写真もぼかしたまま戻す */
+/* テスト進行（答える人がいなくても回す） */
+.qtest { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 10px; margin: 8px 0; font-size: .85rem; color: var(--text-2); }
+.qtest > span { flex: 1 1 12em; } .qtest .btn { margin: 0; flex: none; }
+.qtest.on { padding: 8px 12px; border-radius: 12px; color: var(--text); background: color-mix(in srgb, var(--accent) 16%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 60%, transparent); }
+.qtest-acts { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin: 0 0 10px; }
+
+/* 上から順に開くヒント */
+.hlist { list-style: none; margin: 10px 0; padding: 0; display: grid; gap: 6px; }
+.hlist li { display: flex; gap: 10px; align-items: baseline; padding: 9px 12px; border-radius: 12px; background: var(--fill); color: var(--text-3); }
+.hlist li b { flex: none; font-weight: 600; font-size: .82rem; color: var(--text-3); }
+.hlist li span { overflow-wrap: anywhere; min-width: 0; }
+.hlist li.on { color: var(--text); } .hlist li.on b { color: var(--accent); }
+.hlist li.new { animation: rise .4s ease-out; box-shadow: inset 0 0 0 1px var(--accent); }
+.hhost { display: grid; gap: 4px; } .hhost > span { display: flex; gap: 8px; align-items: baseline; color: var(--text-2); font-weight: 500; } .hhost > span.on { color: var(--text); } .hhost b { color: var(--accent); } .hhost small { margin-left: auto; flex: none; color: var(--text-3); } .hhost .on small { color: var(--accent); }
+.acards.wide { grid-template-columns: 1fr; }
+body.screen .s-hints { flex: 1; min-height: 0; } body.screen .s-hints.sm { flex: none; }
+body.screen .hlist { margin: 0 0 2.4vh; gap: 1.3vh; } body.screen .hlist li { gap: 1.8vw; padding: 1.7vh 1.8vw; border-radius: 1.1vw; font-size: 2.5vw; font-weight: 600; line-height: 1.35; }
+body.screen .hlist li b { font-size: 1.7vw; } body.screen .hlist.n5 li, body.screen .hlist.n6 li { font-size: 2vw; padding-block: 1.1vh; }
+body.screen .s-choices:is(.s-hints ~ *) { flex: none; } body.screen .s-hints.sm .hlist li { font-size: 1.7vw; padding-block: 1vh; } body.screen .s-hints.sm .hlist li b { font-size: 1.3vw; }
+.s-first { flex: 0 0 100%; margin: 0; font-size: 2vw; font-weight: 600; color: var(--text-2); } .s-first b { color: var(--accent); font-size: 1.5em; }

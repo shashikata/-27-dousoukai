@@ -1,5 +1,5 @@
 // 3画面で共通の表示まわり
-import { esc, arr } from './common.js?v=my9hvzq4';
+import { esc, arr } from './common.js?v=my9lwux0';
 
 // その人のスマホに出す画面。司会が「始める」で配信した画面（game/assign/{pid}）。phoneFollow なら司会のモードに合わせる
 export function phoneMode(game, pid) {
@@ -382,7 +382,22 @@ export function infoHTML(info, roster, paid, { edit = '', me = null, compact = f
 
 // 問題ごとの回答者の指定（game/q/only/{pid}: true。無ければ全員）。効くのは全員が答える形式だけ
 // 人ごとに正解が違う問題は、問題では type:'own'、出すと game/q は type:'free'＋own:true（答え方は自由記述と同じ。正解は発表まで game に書かない）
-export const typeName = (q) => TYPE_SHORT[q?.own ? 'own' : q?.type] || '';
+// テスト進行（game/qtest）の架空の回答者。名簿には入れない。game/q/test が付いた問題だけに出てくる
+export const DUMMIES = Array.from({ length: 7 }, (_, i) => ({ pid: `_t${i + 1}`, name: `テスト${i + 1}` }));
+export const isDummy = (p) => /^_t[1-7]$/.test(p || '');
+export const dummyRow = (p) => (isDummy(p) ? DUMMIES[+p.slice(2) - 1] : undefined);
+export const typeName = (q) => `${q?.first ? `早押し 先着${q.first}人` : TYPE_SHORT[q?.own ? 'own' : q?.type] || ''}${q?.test ? '（テスト）' : ''}`;
+// 先着N人の早押しで記入に移ったあと（game/q/fw）は、発表までは押された所までの問題文だけを出す
+export const shownText = (q) => { const t = q?.text || ''; return q?.fw && q.readStart && q.phase !== 'reveal' ? `${t.slice(0, q.readOffset || 0)}${(q.readOffset || 0) < t.length ? '…' : ''}` : t; };
+// 上から順に開くヒント（game/q/hints＝開いた分だけ、hn＝全部でいくつ）。[data-hints] の中身だけを描き替えるので、入力中の文字は消えない
+export const HINT_TYPES = ['choice', 'majority', 'free', 'own', 'buzzer'];
+export function fillHints(q) {
+  const L = arr(q?.hints); const n = Math.max(q?.hn || 0, L.length);
+  for (const el of document.querySelectorAll('[data-hints]')) {
+    const k = `${q?.key}:${n}:${L.join('|')}`; if (el.dataset.h === k) continue; const same = el.dataset.n === String(L.length - 1); el.dataset.h = k; el.dataset.n = L.length;
+    el.innerHTML = n ? `<ol class="hlist n${Math.min(n, 6)}">${Array.from({ length: n }, (_, i) => `<li class="${i < L.length ? 'on' : ''} ${same && i === L.length - 1 ? 'new' : ''}"><b>ヒント${i + 1}</b><span>${i < L.length ? esc(L[i]) : '？'}</span></li>`).join('')}</ol>` : '';
+  }
+}
 export const ONLY_TYPES = ['choice', 'majority', 'free', 'own', 'buzzer', 'minhaya'];
 export const onlyOf = (q) => (q?.only && ONLY_TYPES.includes(q.type) && Object.keys(q.only).length ? q.only : null);
 
