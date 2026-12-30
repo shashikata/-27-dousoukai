@@ -1,7 +1,7 @@
 // ワード人狼・数字ならべの表示（スマホ・大画面・司会で共通の部品）。27旅行のアプリの画面に合わせている
-import { esc } from './common.js?v=my9moogf';
-import { TEAM_COLORS } from './ui.js?v=my9moogf';
-import { unitG, unitOf, unitName, wnTeams, subG, gArr, numRounds, numMax, gPhaseText, gPrompt, gPhaseShort, G_EN, G_LABEL } from './wn.js?v=my9moogf';
+import { esc } from './common.js?v=my9nmrxl';
+import { TEAM_COLORS } from './ui.js?v=my9nmrxl';
+import { unitG, unitOf, unitName, wnTeams, subG, gArr, numRounds, numMax, gPhaseText, gPrompt, gPhaseShort, G_EN, G_LABEL } from './wn.js?v=my9nmrxl';
 
 // 残り時間（data-wn-ends をティッカーが書き換える）。止めている間は「停止中」
 export function timeHTML(g, now) {

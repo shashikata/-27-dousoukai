@@ -1937,3 +1937,7 @@ body.screen .s-choices:is(.s-hints ~ *) { flex: none; } body.screen .s-hints.sm 
 .aloud { text-align: left; margin: 0 0 12px; padding: 14px 16px; border-radius: 12px; background: rgba(0, 0, 0, .35); border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent); }
 .aloud small { color: var(--accent); font-size: .82rem; } .aloud p { margin: 8px 0 0; font-size: clamp(1.35rem, 2vw, 1.8rem); font-weight: 600; line-height: 1.6; white-space: pre-wrap; }
 .s-qbig.s-aloud { font-size: 6vw; }
+.aloud.stop { margin: 12px 0 0; border-color: var(--ng, #ff453a); } .aloud.stop small { color: var(--ng, #ff453a); font-size: 1rem; font-weight: 600; } .aloud.stop p { opacity: .45; }
+.s-qtext.s-heard { flex-direction: column; justify-content: center; align-items: flex-start; }
+.s-qtext.s-heard small { display: block; margin-top: .6em; font-size: .5em; font-weight: 500; color: var(--text-2); }
+.actbox .stepbtn + .btn { margin-top: 10px; }

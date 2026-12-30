@@ -1,14 +1,14 @@
 // 大画面（プロジェクター用）。読むだけで、何も書き込まない。
-import { initDB } from './db.js?v=my9moogf';
-import { $, esc, arr, bingoLetter, keepAwake, normalizeAnswer } from './common.js?v=my9moogf';
-import { shownText, fillHints, DUMMIES, dummyRow, senHTML, repWord, teamReps, isBench, teamAt, teamOn, cutOf, bankText, gReady, relayNow as nowOf, relayRest, relaySeq, relayHTML, limText, phoneMode, SCR_LAYOUTS, scrLayout, SCR_AREAS, SHAPES, typeName, connBanner, minhayaShown, startTicker, view, ranking, rosterList, visibleDrawn, pageURL, choiceHTML, dispName, stateKey, drawTimer, drawEnd, teamScores, TEAM_COLORS, qimgLoader, fuwa, barAttrs, secAttrs, qTimerSource , onlyOf , relayNow, fillHTML, bankHTML, numsHTML, isNums, relayWait } from './ui.js?v=my9moogf';
+import { initDB } from './db.js?v=my9nmrxl';
+import { $, esc, arr, bingoLetter, keepAwake, normalizeAnswer } from './common.js?v=my9nmrxl';
+import { shownText, fillHints, DUMMIES, dummyRow, senHTML, repWord, teamReps, isBench, teamAt, teamOn, cutOf, bankText, gReady, relayNow as nowOf, relayRest, relaySeq, relayHTML, limText, phoneMode, SCR_LAYOUTS, scrLayout, SCR_AREAS, SHAPES, typeName, connBanner, minhayaShown, startTicker, view, ranking, rosterList, visibleDrawn, pageURL, choiceHTML, dispName, stateKey, drawTimer, drawEnd, teamScores, TEAM_COLORS, qimgLoader, fuwa, barAttrs, secAttrs, qTimerSource , onlyOf , relayNow, fillHTML, bankHTML, numsHTML, isNums, relayWait } from './ui.js?v=my9nmrxl';
 qTimerSource(() => S.game?.q);
-import { TITLES } from './dfg.js?v=my9moogf';
-import { cardHTML } from './baba.js?v=my9moogf';
-import { GlassKit } from './glass.js?v=my9moogf';
-import { startFit } from './fit.js?v=my9moogf';
+import { TITLES } from './dfg.js?v=my9nmrxl';
+import { cardHTML } from './baba.js?v=my9nmrxl';
+import { GlassKit } from './glass.js?v=my9nmrxl';
+import { startFit } from './fit.js?v=my9nmrxl';
 startFit();
-import { screenHTML, startWnTicker } from './wnview.js?v=my9moogf';
+import { screenHTML, startWnTicker } from './wnview.js?v=my9nmrxl';
 
 const S = { roster: undefined, claims: undefined, game: undefined, settings: undefined, scores: undefined, bingo: undefined };
 const stage = $('#stage');
@@ -418,13 +418,13 @@ function renderQuiz(q) {
         <div class="s-foot">${timer}<div class="s-answered">回答 <b>${q.answeredCount || 0}</b> / ${nClaim}</div>${status}</div>`);
     }
     case 'free':
-      return show(`open:${q.key}:${q.phase}:${q.answeredCount}:${nClaim}`, () => `${head}<p class="s-qtext ${xl}">${esc(shownText(q))}</p>${hb}${q.fw ? `<div class="s-queue">${arr(q.queue).map((p, i) => `<div><span>${i + 1}</span>${esc(nameOf(p))}</div>`).join('')}</div>` : ''}
+      return show(`open:${q.key}:${q.phase}:${q.answeredCount}:${nClaim}`, () => `${head}${q.fw && q.aloud ? '<p class="s-qtext xl s-heard">読み上げた所までで答えてください</p>' : `<p class="s-qtext ${xl}">${esc(shownText(q))}</p>`}${hb}${q.fw ? `<div class="s-queue">${arr(q.queue).map((p, i) => `<div><span>${i + 1}</span>${esc(nameOf(p))}</div>`).join('')}</div>` : ''}
         <div class="s-foot">${timer}<div class="s-answered">回答 <b>${q.answeredCount || 0}</b> / ${q.fw ? arr(q.queue).length : nClaim}</div>${status}</div>`);
     case 'buzzer': {
       const queue = arr(q.queue);
       const rd = !!q.readStart;
-      return show(`bz:${q.key}:${queue.join()}:${q.answerer}:${JSON.stringify(q.locked || {})}:${rd}:${!!q.paused}:${q.first ? !!q.acceptBuzz : ''}`, () => `${head}${rd ? `<p class="s-qtext xl mh"><span data-minhaya></span>${q.paused ? '' : '<i class="caret"></i>'}</p>` : `<p class="s-qtext ${xl}">${esc(q.text)}</p>`}${hb}
-        <div class="s-queue">${q.first && !(q.acceptBuzz === false && queue.length < q.first) ? `<p class="s-first">解答権 <b>${queue.length}</b> / ${q.first}人</p>` : ''}${queue.length ? queue.map((p, i) => `<div class="${p === q.answerer ? 'now' : ''} ${q.locked?.[p] ? 'out' : ''}"><span>${i + 1}</span>${esc(nameOf(p))}${q.locked?.[p] ? ' ×' : ''}</div>`).join('') : (q.first ? '' : '<p class="s-sub">早押し受付中！</p>')}</div>`);
+      return show(`bz:${q.key}:${queue.join()}:${q.answerer}:${JSON.stringify(q.locked || {})}:${rd}:${!!q.paused}:${q.first ? `${!!q.acceptBuzz}${q.winUntil || ''}${!!q.fb}` : ''}:${!!q.aloud}`, () => `${head}${q.aloud ? `<p class="s-qtext xl s-heard">${q.answerer ? `${esc(nameOf(q.answerer))} さんが回答中` : q.winUntil ? '読み上げストップ' : q.fb ? '判定中…' : '問題を読み上げています<small>わかったら、途中でも押してOK</small>'}</p>` : rd ? `<p class="s-qtext xl mh"><span data-minhaya></span>${q.paused ? '' : '<i class="caret"></i>'}</p>` : `<p class="s-qtext ${xl}">${esc(q.text)}</p>`}${hb}
+        <div class="s-queue">${q.first && !(q.acceptBuzz === false && queue.length < q.first) ? `<p class="s-first">解答権 <b>${queue.length}</b> / ${q.first}人${q.winUntil ? `　あと <b data-deadline="${q.winUntil}">3</b> 秒 押せます` : ''}</p>` : ''}${queue.length ? queue.map((p, i) => `<div class="${p === q.answerer ? 'now' : ''} ${q.locked?.[p] ? 'out' : ''}"><span>${i + 1}</span>${esc(nameOf(p))}${q.locked?.[p] ? ' ×' : ''}</div>`).join('') : (q.first ? '' : '<p class="s-sub">早押し受付中！</p>')}</div>`);
     }
     case 'minhaya': {
       const locked = Object.keys(q.locked || {});
@@ -478,7 +478,7 @@ function renderReveal(q, head) {
         <p class="s-sub">正解 ${gains.length}人</p>`;
     } else if (q.type === 'buzzer' || q.type === 'minhaya') {
       body = `<p class="s-qtext sm">${esc(q.text)}</p><p class="s-answer">${senHTML(r.answerText)}</p>
-        ${r.winner ? `<p class="s-winner">${esc(nameOf(r.winner))} さん 正解 <small>+${r.gains?.[r.winner] ?? ''}点</small></p>` : '<p class="s-sub">正解者なし</p>'}`;
+        ${arr(r.winners).length > 1 ? `<div class="s-fast"><span>正解した人</span>${arr(r.winners).map((p, i) => `<em>${i + 1}. ${esc(nameOf(p))} <small>${r.gains?.[p] ?? ''}点</small></em>`).join('')}</div>` : r.winner ? `<p class="s-winner">${esc(nameOf(r.winner))} さん 正解 <small>+${r.gains?.[r.winner] ?? ''}点</small></p>` : '<p class="s-sub">正解者なし</p>'}`;
     } else if (q.type === 'hint') {
       const hg = arr(q.hg);
       body = `<p class="s-qtext sm">${esc(q.text)}</p><p class="s-answer">${senHTML(r.answerText)}</p>
