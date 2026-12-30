@@ -1,14 +1,14 @@
 // 参加者画面（スマホ）。answers / buzz に書くだけで、判定は司会画面が行う。
-import { initDB } from './db.js?v=my9lwux0';
-import { $, esc, arr, loginKey, normPass, bingoCard, bingoStatus, bingoLetter, keepAwake } from './common.js?v=my9lwux0';
-import { shownText, fillHints, dummyRow, senHTML, trackOnline, repWord, isBench, teamSubs, teamAt, SHAPES, typeName, connBanner, toast, minhayaShown, startTicker, view, ranking, rosterList, visibleDrawn, choiceHTML, dispName, stateKey, phoneMode, drawTimer, drawEnd, teamScores, teamName, TEAM_COLORS, shrinkImage, qimgLoader , infoHTML, barAttrs, secAttrs, qTimerSource, fuwa, gReady, relaySeq, secUnit, limText , onlyOf , relayNow, isNums } from './ui.js?v=my9lwux0';
+import { initDB } from './db.js?v=my9moogf';
+import { $, esc, arr, loginKey, normPass, bingoCard, bingoStatus, bingoLetter, keepAwake } from './common.js?v=my9moogf';
+import { shownText, fillHints, dummyRow, senHTML, trackOnline, repWord, isBench, teamSubs, teamAt, SHAPES, typeName, connBanner, toast, minhayaShown, startTicker, view, ranking, rosterList, visibleDrawn, choiceHTML, dispName, stateKey, phoneMode, drawTimer, drawEnd, teamScores, teamName, TEAM_COLORS, shrinkImage, qimgLoader , infoHTML, barAttrs, secAttrs, qTimerSource, fuwa, gReady, relaySeq, secUnit, limText , onlyOf , relayNow, isNums } from './ui.js?v=my9moogf';
 qTimerSource(() => S.game?.q);
-import { cardHTML, SUITS, rankLabel } from './baba.js?v=my9lwux0';
-import { check, canPlay, TITLES } from './dfg.js?v=my9lwux0';
-import { GlassKit } from './glass.js?v=my9lwux0';
-import { startFit } from './fit.js?v=my9lwux0';
+import { cardHTML, SUITS, rankLabel } from './baba.js?v=my9moogf';
+import { check, canPlay, TITLES } from './dfg.js?v=my9moogf';
+import { GlassKit } from './glass.js?v=my9moogf';
+import { startFit } from './fit.js?v=my9moogf';
 startFit();
-import { phoneHTML, startWnTicker } from './wnview.js?v=my9lwux0';
+import { phoneHTML, startWnTicker } from './wnview.js?v=my9moogf';
 
 const S = { roster: undefined, claims: undefined, game: undefined, settings: undefined, scores: undefined, bingo: undefined };
 const main = $('#main');
@@ -424,7 +424,7 @@ function renderQuiz(pid, q) {
   if (q.phase === 'ready') {
     const ri = q.type === 'relay' ? arr(q.order).indexOf(pid) : -1;
     const hg = q.type === 'hint' && q.guessers?.[pid] != null;
-    return show(`ready:${q.key}:${ri}:${hg}:${!!onlyOf(q)}:${q.rep || ''}${teamSubs(S.game?.teams).includes(pid)}:${ri >= 0 ? `${relaySeq(q).length}:${q.limit}:${!!q.fill}:${q.slotN}` : ''}`, () => `<div class="card center">${head}<p class="huge">第${q.index + 1}問</p><p>${esc(typeName(q))}　まもなく出題</p>${onlyOf(q) ? `<p class="big">${q.rep ? `チームの${teamSubs(S.game?.teams).includes(pid) ? 'サブリーダー' : '代表'}として答える問題です` : 'あなたが答える問題です'}</p>` : ''}${ri >= 0 ? `<p class="big">あなたは ${relayNth(q, pid)}</p><p class="muted">${q.fill ? `答えは${q.slotN || 0}個。全部出るまで順番に　` : q.back ? `往復で${relaySeq(q).length}回答　` : ''}制限時間 ${limText(q.limit)}</p>` : ''}${hg ? '<p class="big">あなたが当てる人！</p>' : ''}</div>`);
+    return show(`ready:${q.key}:${ri}:${hg}:${!!onlyOf(q)}:${q.rep || ''}${teamSubs(S.game?.teams).includes(pid)}:${ri >= 0 ? `${relaySeq(q).length}:${q.limit}:${!!q.fill}:${q.slotN}` : ''}:${!!q.aloud}`, () => `<div class="card center">${head}<p class="huge">第${q.index + 1}問</p>${q.aloud ? '<p class="big">いま問題を読み上げています</p><p class="muted">読み終わると、答える欄が出ます</p>' : `<p>${esc(typeName(q))}　まもなく出題</p>`}${onlyOf(q) ? `<p class="big">${q.rep ? `チームの${teamSubs(S.game?.teams).includes(pid) ? 'サブリーダー' : '代表'}として答える問題です` : 'あなたが答える問題です'}</p>` : ''}${ri >= 0 ? `<p class="big">あなたは ${relayNth(q, pid)}</p><p class="muted">${q.fill ? `答えは${q.slotN || 0}個。全部出るまで順番に　` : q.back ? `往復で${relaySeq(q).length}回答　` : ''}制限時間 ${limText(q.limit)}</p>` : ''}${hg ? '<p class="big">あなたが当てる人！</p>' : ''}</div>`);
   }
   if (q.phase === 'reveal') return renderReveal(pid, q, head, mine);
   if (q.phase === 'closed' || q.phase === 'judging') {

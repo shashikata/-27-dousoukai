@@ -1932,3 +1932,8 @@ body.screen .hlist { margin: 0 0 2.4vh; gap: 1.3vh; } body.screen .hlist li { ga
 body.screen .hlist li b { font-size: 1.7vw; } body.screen .hlist.n5 li, body.screen .hlist.n6 li { font-size: 2vw; padding-block: 1.1vh; }
 body.screen .s-choices:is(.s-hints ~ *) { flex: none; } body.screen .s-hints.sm .hlist li { font-size: 1.7vw; padding-block: 1vh; } body.screen .s-hints.sm .hlist li b { font-size: 1.3vw; }
 .s-first { flex: 0 0 100%; margin: 0; font-size: 2vw; font-weight: 600; color: var(--text-2); } .s-first b { color: var(--accent); font-size: 1.5em; }
+
+/* 記述の読み上げ */
+.aloud { text-align: left; margin: 0 0 12px; padding: 14px 16px; border-radius: 12px; background: rgba(0, 0, 0, .35); border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent); }
+.aloud small { color: var(--accent); font-size: .82rem; } .aloud p { margin: 8px 0 0; font-size: clamp(1.35rem, 2vw, 1.8rem); font-weight: 600; line-height: 1.6; white-space: pre-wrap; }
+.s-qbig.s-aloud { font-size: 6vw; }

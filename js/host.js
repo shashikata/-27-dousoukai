@@ -1,15 +1,15 @@
 // 司会画面。判定・集計・得点計算はすべてここで行う。
-import { initDB } from './db.js?v=my9lwux0';
-import { parse, check, has8, sortHand, TITLES } from './dfg.js?v=my9lwux0';
-import { GlassKit } from './glass.js?v=my9lwux0';
-import { startFit, holdHeight, fitNow } from './fit.js?v=my9lwux0';
+import { initDB } from './db.js?v=my9moogf';
+import { parse, check, has8, sortHand, TITLES } from './dfg.js?v=my9moogf';
+import { GlassKit } from './glass.js?v=my9moogf';
+import { startFit, holdHeight, fitNow } from './fit.js?v=my9moogf';
 startFit();
-import { SAMPLE_QS } from './samples.js?v=my9lwux0';
-import { initMemo } from './memo.js?v=my9lwux0';
-import { initWN } from './wnhost.js?v=my9lwux0';
-import { cardHTML, deck, deckCount, shuffle, dropPairs, splitTables, seatOrder, nextActive, isJoker, rankOf } from './baba.js?v=my9lwux0';
-import { $, esc, arr, QTYPES, loginKey, normPass, idOf, passOf, pad2, normalizeAnswer, isCorrectText, isOwnRight, speedScore, bingoCard, bingoStatus, bingoLetter, keepAwake } from './common.js?v=my9lwux0';
-import { HINT_TYPES, DUMMIES, isDummy, dummyRow, senHTML, trackOnline, openState, teamOn, teamAt, isStaff, isBench, teamReps, teamSubs, repPids, repWord, cutOf, gReady, relaySeq, isNums, numsOf, relayWait, relayRest, RELAY_WAIT, RELAY_REST, secUnit, limText, SCR_LAYOUTS, scrLayout, SCR_AREAS, SHAPES, TYPE_SHORT, typeName, connBanner, toast, minhayaShown, startTicker, pageURL, withParams, rosterList, ranking, choiceHTML, dispName as pubDispName, stateKey, phoneMode, SCREEN_NAMES, drawTimer, drawEnd, teamScores, teamName, TEAM_COLORS, shrinkImage, qimgLoader , infoHTML, barAttrs, secAttrs, qTimerSource , ONLY_TYPES, onlyOf , relayNow, bankText } from './ui.js?v=my9lwux0';
+import { SAMPLE_QS } from './samples.js?v=my9moogf';
+import { initMemo } from './memo.js?v=my9moogf';
+import { initWN } from './wnhost.js?v=my9moogf';
+import { cardHTML, deck, deckCount, shuffle, dropPairs, splitTables, seatOrder, nextActive, isJoker, rankOf } from './baba.js?v=my9moogf';
+import { $, esc, arr, QTYPES, loginKey, normPass, idOf, passOf, pad2, normalizeAnswer, isCorrectText, isOwnRight, speedScore, bingoCard, bingoStatus, bingoLetter, keepAwake } from './common.js?v=my9moogf';
+import { HINT_TYPES, DUMMIES, isDummy, dummyRow, senHTML, trackOnline, openState, teamOn, teamAt, isStaff, isBench, teamReps, teamSubs, repPids, repWord, cutOf, gReady, relaySeq, isNums, numsOf, relayWait, relayRest, RELAY_WAIT, RELAY_REST, secUnit, limText, SCR_LAYOUTS, scrLayout, SCR_AREAS, SHAPES, TYPE_SHORT, typeName, connBanner, toast, minhayaShown, startTicker, pageURL, withParams, rosterList, ranking, choiceHTML, dispName as pubDispName, stateKey, phoneMode, SCREEN_NAMES, drawTimer, drawEnd, teamScores, teamName, TEAM_COLORS, shrinkImage, qimgLoader , infoHTML, barAttrs, secAttrs, qTimerSource , ONLY_TYPES, onlyOf , relayNow, bankText } from './ui.js?v=my9moogf';
 qTimerSource(() => S.game?.q);
 
 const S = { admins: undefined, settings: null, roster: null, claims: null, qbank: null, game: null, scores: null, bingo: null, invites: null, secrets: null, results: null, answers: {}, buzz: {} };
@@ -360,7 +360,7 @@ function holdOps(ms, say) {
   holdT = setTimeout(() => document.body.classList.remove('held'), ms + 30);
   if (say) toast('ほかの司会端末で場面が進みました', 1600);
 }
-const stepSig = () => { const g = G(); return `${g?.key}:${g?.phase}${g?.type === 'buzzer' ? `:${arr(g.hints).length}:${g.answerer || ''}` : ''}`; };
+const stepSig = () => { const g = G(); return `${g?.key}:${g?.phase}${g?.aloud && g.phase === 'ready' ? ':aloud' : ''}${g?.type === 'buzzer' ? `:${arr(g.hints).length}:${g.answerer || ''}` : ''}`; };
 function tapOK(once) {
   if (held() || Date.now() - sceneAt < 450) return false;
   if (once) { const k = stepSig(); if (stepUsed === k && Date.now() - tapOK.at < 2500) return false; stepUsed = k; tapOK.at = Date.now(); }
@@ -408,7 +408,7 @@ const setMode = busyWrap(async (mode) => {
 
 function renderRun() {
   if (!started) return;
-  { const g = G(); const k = `${g?.key}:${g?.phase}:${g?.answerer || ''}`; if (k !== sceneKey) { const was = sceneKey; sceneKey = k; sceneAt = Date.now();
+  { const g = G(); const k = `${g?.key}:${g?.phase}:${g?.answerer || ''}:${g?.aloud ? 1 : ''}`; if (k !== sceneKey) { const was = sceneKey; sceneKey = k; sceneAt = Date.now();
     // 自分が押して進めたのでなければ（ほかの司会端末・自動の締め切り）、見えていた画面への押し間違いを防ぐ
     if (was && Date.now() - myOpAt > 1500) { const ph = (x) => x.split(':').slice(0, 2).join(':'); const big = ph(was) !== ph(k); const other = S.game?.driver !== db.uid; if (big || other) holdOps(big ? 1200 : 700, big && other); } } }
   if (pressing) { runDirty = true; return; }
@@ -776,7 +776,7 @@ function quizPanel() {
     case 'ready':
       if (g.type === 'relay') body = relayPicker(g, q);
       else if (g.type === 'hint') body = hintPicker(g);
-      else if (ONLY_TYPES.includes(g.type)) body = (g.type === 'buzzer' ? firstPick(g) : '') + onlyPicker(g);
+      else if (ONLY_TYPES.includes(g.type) && !g.aloud) body = (g.type === 'buzzer' ? firstPick(g) : '') + onlyPicker(g);
       break;
     case 'open':
       if (['choice', 'majority', 'free'].includes(g.type)) {
@@ -853,7 +853,7 @@ function qStats(g, q) {
 // 段階の帯：いまどこにいるか
 function stepsBar(g) {
   const mid = { choice: [['open', '回答中'], ['closed', '締め切り']], majority: [['open', '回答中'], ['closed', '締め切り']], free: [...(g.fw ? [['x', '早押し']] : []), ['open', g.fw ? '記入中' : '回答中'], ['judging', '○×判定']], points: [['open', '点をあげる人を選ぶ']], buzzer: g.first && g.fway !== 'voice' ? [['open', '早押し中'], ['x', '記入']] : [['open', '早押し中']], minhaya: [['open', '早押し中']] }[g.type] || [['open', '挑戦中']];
-  const L = [['ready', '準備'], ...mid, ['reveal', '正解発表']]; const at = L.findIndex(([k]) => k === g.phase);
+  const L = [['ready', '準備'], ...(g.type === 'free' && !g.fw ? [['aloud', '読み上げ']] : []), ...mid, ['reveal', '正解発表']]; const now = g.phase === 'ready' && g.aloud ? 'aloud' : g.phase; const at = L.findIndex(([k]) => k === now);
   return `<ol class="qsteps">${L.map(([, n], i) => `<li class="${i === at ? 'on' : i < at ? 'did' : ''}" ${i === at ? 'aria-current="step"' : ''}>${n}</li>`).join('')}</ol>`;
 }
 // その画面がスマホ・大画面に出ていないときだけ、出すボタンを見せる（phone=false: 遊ぶ人だけのスマホに出るゲーム）
@@ -879,6 +879,7 @@ function actBox(g, q, qs) {
     if (step) msg = { buzzer: g.hn ? '押すと問題と1つ目のヒントが出て、早押しが始まります' : '押すと問題文が1文字ずつ出て、早押しが始まります', minhaya: '押すと問題文が1文字ずつ出ます。判定は自動です', points: '押すとお題が出ます。終わったら点をあげる人を選びます', relay: `押すとタイマー（${limText(g.limit)}）が始まります`, hint: `押すと当てる人以外のスマホにお題が出て、タイマー（${limText(g.limit)}）が始まります` }[g.type] || `押すと問題が出て、タイマー（${limText(g.limit)}）が始まります`;
     if (g.type === 'choice' && q.answer == null) sub = '<p class="warn">この問題は正解が未設定です（問題タブで設定できます）</p>';
     if (g.own) { const om = ownMap(q); const no = quizPids().filter((p) => !om[p]); if (no.length) sub = `<p class="warn">正解が入っていない人が${no.length}人います：${no.slice(0, 8).map((p) => esc(nameOf(p))).join('・')}${no.length > 8 ? ' ほか' : ''}（問題の「編集」で入れる）</p>`; }
+    if (step && g.type === 'free') { msg = g.aloud ? `${aloudBox(g, q)}押すと大画面に問題${g.hn ? 'と1つ目のヒント' : ''}が出て、${limText(+g.limit || 20)}のタイマーが動きます` : '押すと下に読み上げる文が大きく出ます。大画面にはまだ問題を出しません'; sub += g.aloud ? '<button class="btn sm ghost" data-act="q-aloud" data-on="0">準備に戻る</button>' : '<button class="btn sm ghost" data-act="q-noread">読み上げずにすぐ出す</button>'; }
     const aw = onlyAway(g); if (aw.length) sub += `<p class="warn">答える人のうち ${aw.map((p) => esc(nameOf(p))).join('・')} のスマホがクイズの画面になっていません${n ? '' : '（このままだと誰も答えられません）'}</p>`;
     else if (onlyOf(g)) sub += `<p class="muted">この問題に答えるのは ${n}人（${quizPids().map((p) => esc(nameOf(p))).join('・')}）</p>`;
   } else if (g.phase === 'open') {
@@ -907,6 +908,11 @@ function actBox(g, q, qs) {
   return `<div class="actbox ${g.phase}"><p class="act-msg">${msg}</p>${g.type === 'relay' && g.phase === 'open' ? '<p class="rlw" data-rlwait></p><button class="btn sm restskip" data-act="rest-skip">すぐ再開する</button>' : ''}${testActs(g)}${btn}${sub}</div>`;
 }
 
+// 記述は、司会が読み上げてから大画面に出す。game/q/aloud の間は phase が ready のままなので、問題文はまだ game に書かない
+const setAloud = busyWrap(async (on) => { const g = G(); if (g?.phase !== 'ready' || g.type !== 'free' || !!g.aloud === on) return; await db.update('game', { 'q/aloud': on || null, driver: db.uid }); });
+function aloudBox(g, q) {
+  return `<div class="aloud"><small>読み上げてください（大画面とスマホにはまだ出ていません）</small><p>${esc(q.text || '')}</p></div>`;
+}
 const hintLeft = (g, q) => g.hn && arr(g.hints).length < hintsOf(q).length;
 // いまの段階で「次へ」を押したら何をするか
 function nextStep(g, qs) {
@@ -914,7 +920,7 @@ function nextStep(g, qs) {
   const ns = nextSec();
   const toNext = last && ns != null ? { label: `次のセクションへ（${esc(setLabel(ns))}）`, run: () => goSec(ns) } : last ? { label: 'ランキングを出す', run: () => setMode('ranking') } : { label: `次の問題へ（${noText(qs, pos + 1)}）`, run: () => prepareQ(pos + 1) };
   switch (g.phase) {
-    case 'ready': return (g.type === 'relay' && !arr(g.order).length) || (g.rep && !onlyOf(g) && !g.test) || (g.type === 'hint' && !Object.keys(g.guessers || {}).length) ? null : { label: g.test ? 'テストで出題する' : '出題する', run: openQ };
+    case 'ready': return (g.type === 'relay' && !arr(g.order).length) || (g.rep && !onlyOf(g) && !g.test) || (g.type === 'hint' && !Object.keys(g.guessers || {}).length) ? null : g.type === 'free' ? (g.aloud ? { label: '大画面に問題を出す', run: openQ } : { label: '問題を読み上げる', run: () => setAloud(true) }) : { label: g.test ? 'テストで出題する' : '出題する', run: openQ };
     case 'open':
       if (['choice', 'majority', 'free'].includes(g.type)) return { label: '締め切る', run: closeQ, warn: true };
       if (g.type === 'points') return { label: `確定して発表（${Object.keys(awardOf()).length}人）`, run: () => revealQ() };
@@ -2253,6 +2259,8 @@ document.addEventListener('click', async (e) => {
       foldMove(old, n);
       return db.update('', u);
     }
+    case 'q-aloud': if (tapOK()) return setAloud(d.on === '1'); return;
+    case 'q-noread': if (tapOK()) return openQ(); return;
     case 'step': { if ((d.sig && d.sig !== stepSig()) || !tapOK(true)) return; const g = G(); const st = g && nextStep(g, runQs()); return st?.run(); }
     case 'q-redo': return redoQ();
     case 'quiz-reset': return resetQuiz();
