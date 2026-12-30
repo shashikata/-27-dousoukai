@@ -1,5 +1,5 @@
 // 3画面で共通の表示まわり
-import { esc, arr } from './common.js?v=my9gndn0';
+import { esc, arr } from './common.js?v=my9hgesq';
 
 // その人のスマホに出す画面。司会が「始める」で配信した画面（game/assign/{pid}）。phoneFollow なら司会のモードに合わせる
 export function phoneMode(game, pid) {
@@ -208,6 +208,8 @@ export const teamOn = (T) => !!T && T.on !== false && Object.keys(T.members || {
 export const teamAt = (T, pid) => (teamOn(T) ? T.members?.[pid] ?? null : null);
 // 運営チーム（game/teams/staff/{pid}: true）。どのチームにも入らず、ランダム・振り分けでも動かさない
 export const isStaff = (T, pid) => !!T?.staff?.[pid] && T.members?.[pid] == null;
+// 点数に入れない人（game/teams/bench/{pid}: チーム番号）。人数の差をならす用。チームの合計にだけ入らず、本人の点はそのまま。別のチームへ移ると効かなくなる
+export const isBench = (T, pid) => T?.bench?.[pid] != null && T.bench[pid] === T.members?.[pid];
 // 代表者（game/teams/reps/{チーム番号}: pid）。いまもそのチームにいる人だけ
 export const teamReps = (T) => (teamOn(T) ? Array.from({ length: T.n || 2 }, (_, i) => T.reps?.[i] || null).map((p, i) => (p && T.members?.[p] === i ? p : null)) : []);
 // サブリーダー（game/teams/subs/{チーム番号}: pid）
@@ -217,8 +219,8 @@ export const repPids = (T, k) => [...new Set([...(k === 'sub' ? [] : teamReps(T)
 export const repWord = (k) => (k === 'sub' ? 'サブリーダー' : k === 'both' ? '代表者とサブリーダー' : '代表者');
 export function teamScores(teams, scores, force = false) {
   if (!force && !teamOn(teams)) return [];
-  const n = teams.n || 2; const list = Array.from({ length: n }, (_, i) => ({ i, name: teamName(teams, i), color: TEAM_COLORS[i % 6], score: 0, members: [] }));
-  for (const [pid, t] of Object.entries(teams.members || {})) if (list[t]) { list[t].members.push(pid); list[t].score += scores?.[pid] || 0; }
+  const n = teams.n || 2; const list = Array.from({ length: n }, (_, i) => ({ i, name: teamName(teams, i), color: TEAM_COLORS[i % 6], score: 0, members: [], cnt: 0 })); // cnt＝点数に入る人数
+  for (const [pid, t] of Object.entries(teams.members || {})) if (list[t]) { list[t].members.push(pid); if (!isBench(teams, pid)) { list[t].cnt++; list[t].score += scores?.[pid] || 0; } }
   const sorted = [...list].sort((a, b) => b.score - a.score);
   for (const t of sorted) t.rank = 1 + sorted.filter((x) => x.score > t.score).length;
   return sorted;

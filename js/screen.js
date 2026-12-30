@@ -1,14 +1,14 @@
 // 大画面（プロジェクター用）。読むだけで、何も書き込まない。
-import { initDB } from './db.js?v=my9gndn0';
-import { $, esc, arr, bingoLetter, keepAwake, normalizeAnswer } from './common.js?v=my9gndn0';
-import { repWord, teamAt, teamOn, cutOf, bankText, gReady, relayNow as nowOf, relayRest, relaySeq, relayHTML, limText, phoneMode, SCR_LAYOUTS, scrLayout, SCR_AREAS, SHAPES, typeName, connBanner, minhayaShown, startTicker, view, ranking, rosterList, visibleDrawn, pageURL, choiceHTML, dispName, stateKey, drawTimer, drawEnd, teamScores, TEAM_COLORS, qimgLoader, fuwa, barAttrs, secAttrs, qTimerSource , onlyOf , relayNow, fillHTML, bankHTML, numsHTML, isNums, relayWait } from './ui.js?v=my9gndn0';
+import { initDB } from './db.js?v=my9hgesq';
+import { $, esc, arr, bingoLetter, keepAwake, normalizeAnswer } from './common.js?v=my9hgesq';
+import { repWord, teamReps, isBench, teamAt, teamOn, cutOf, bankText, gReady, relayNow as nowOf, relayRest, relaySeq, relayHTML, limText, phoneMode, SCR_LAYOUTS, scrLayout, SCR_AREAS, SHAPES, typeName, connBanner, minhayaShown, startTicker, view, ranking, rosterList, visibleDrawn, pageURL, choiceHTML, dispName, stateKey, drawTimer, drawEnd, teamScores, TEAM_COLORS, qimgLoader, fuwa, barAttrs, secAttrs, qTimerSource , onlyOf , relayNow, fillHTML, bankHTML, numsHTML, isNums, relayWait } from './ui.js?v=my9hgesq';
 qTimerSource(() => S.game?.q);
-import { TITLES } from './dfg.js?v=my9gndn0';
-import { cardHTML } from './baba.js?v=my9gndn0';
-import { GlassKit } from './glass.js?v=my9gndn0';
-import { startFit } from './fit.js?v=my9gndn0';
+import { TITLES } from './dfg.js?v=my9hgesq';
+import { cardHTML } from './baba.js?v=my9hgesq';
+import { GlassKit } from './glass.js?v=my9hgesq';
+import { startFit } from './fit.js?v=my9hgesq';
 startFit();
-import { screenHTML, startWnTicker } from './wnview.js?v=my9gndn0';
+import { screenHTML, startWnTicker } from './wnview.js?v=my9hgesq';
 
 const S = { roster: undefined, claims: undefined, game: undefined, settings: undefined, scores: undefined, bingo: undefined };
 const stage = $('#stage');
@@ -360,7 +360,7 @@ function drawTeamBar(g, ps) {
   const on = ts.length && how !== 'off' && (how === 'on' ? !CHILD : usual);
   document.body.classList.toggle('tbar', !!on && !usual && p !== 'photos'); // もともと出さない画面は、中身を少し縮めて場所を空ける
   if (!on) { if (!el.hidden) el.hidden = true; return; }
-  const gn = {}; if (ps.includes('quiz') && g.q?.phase === 'reveal') for (const [pid, v] of Object.entries(g.q.result?.gains || {})) { const t = g.teams.members?.[pid]; if (t != null) gn[t] = (gn[t] || 0) + v; } // この問題で入った点
+  const gn = {}; if (ps.includes('quiz') && g.q?.phase === 'reveal') for (const [pid, v] of Object.entries(g.q.result?.gains || {})) { const t = g.teams.members?.[pid]; if (t != null && !isBench(g.teams, pid)) gn[t] = (gn[t] || 0) + v; } // この問題で入った点
   const html = [...ts].sort((a, b) => a.i - b.i).map((t) => `<span class="tb" style="--tc:${t.color}"><span class="tdot"></span>${esc(t.name)}<b>${t.score}</b>${gn[t.i] ? `<em>${gn[t.i] > 0 ? '+' : ''}${gn[t.i]}</em>` : ''}</span>`).join('');
   if (el.dataset.h !== html) { el.dataset.h = html; el.innerHTML = html; }
   el.hidden = false;
@@ -370,14 +370,15 @@ function renderLobby() {
   const r = rosterList(S.roster); const claimed = r.filter((x) => S.claims?.[x.pid]);
   const ts = teamScores(S.game?.teams, S.scores);
   if (ts.length) {
-    // チーム分けの発表：チームごとにメンバーを並べる
+    // チーム分けの発表：チームごとにメンバーを並べる（代表者には小さく「代表」）
+    const reps = teamReps(S.game.teams);
     const list = [...ts].sort((a, b) => a.i - b.i);
-    return show(`lobby:teams:${!!qr}:${JSON.stringify(list.map((t) => [t.name, t.members.map((p) => nameOf(p) + !!S.claims?.[p])]))}`, () => `
+    return show(`lobby:teams:${!!qr}:${JSON.stringify(list.map((t) => [t.name, t.members.map((p) => nameOf(p) + !!S.claims?.[p] + isBench(S.game.teams, p) + reps.includes(p))]))}`, () => `
       <div class="s-teamlobby">
         <div class="s-tl-head"><h1 class="s-title sm">チーム分け</h1><p class="s-sub"></p>${qr ? `<img class="qr sm" src="${qr}" alt="参加用QRコード">` : ''}</div>
         <div class="s-tl-grid n${list.length}">${list.map((t, k) => `<div class="s-tl" style="--tc:${t.color};animation-delay:${k * 0.25}s">
           <h2><span class="tdot"></span>${esc(t.name)}<small>${t.members.length}人</small></h2>
-          <ul class="${t.members.length > 9 ? 'many' : ''}" style="--r:${Math.ceil(t.members.length / 2)}">${t.members.map((p) => `<li class="${S.claims?.[p] ? '' : 'away'}">${esc(nameOf(p))}${S.claims?.[p] ? '' : '<small>未参加</small>'}</li>`).join('')}</ul></div>`).join('')}</div>
+          <ul class="${t.members.length > 9 ? 'many' : ''}" style="--r:${Math.ceil(t.members.length / 2)}">${t.members.map((p) => `<li class="${S.claims?.[p] ? '' : 'away'}">${esc(nameOf(p))}${reps.includes(p) ? '<small class="tl-rep">代表</small>' : ''}${isBench(S.game.teams, p) ? '<small>点数に入らない</small>' : S.claims?.[p] ? '' : '<small>未参加</small>'}</li>`).join('')}</ul></div>`).join('')}</div>
       </div>`);
   }
   show(`lobby:${S.settings?.title}:${!!qr}:${claimed.length}:${r.length}`, () => `
@@ -524,8 +525,8 @@ function renderRanking(g) {
     return show(`rank:${g.rankAt}:${list.map((r) => r.pid + r.score).join()}`, () => `<h1 class="s-rtitle">ランキング</h1><ol class="s-rank">${rows(list, 0)}</ol>`);
   }
   const max = Math.max(1, ...ts.map((t) => t.score));
-  show(`rank:${g.rankAt}:${ts.map((t) => t.score).join()}:${list.map((r) => r.pid + r.score).join()}`, () => `<div class="s-rank2">
-    <div><h1 class="s-rtitle">チーム</h1><div class="s-teams">${ts.map((t, k) => `<div class="s-team" style="--tc:${t.color};animation-delay:${(ts.length - 1 - k) * 0.8}s"><span class="rk">${t.rank}</span><span class="nm">${esc(t.name)}<small>${t.members.length}人</small></span><span class="bar"><i style="--w:${t.score / max}"></i></span><b>${t.score}</b></div>`).join('')}</div></div>
+  show(`rank:${g.rankAt}:${ts.map((t) => `${t.score}/${t.cnt}`).join()}:${list.map((r) => r.pid + r.score).join()}`, () => `<div class="s-rank2">
+    <div><h1 class="s-rtitle">チーム</h1><div class="s-teams">${ts.map((t, k) => `<div class="s-team" style="--tc:${t.color};animation-delay:${(ts.length - 1 - k) * 0.8}s"><span class="rk">${t.rank}</span><span class="nm">${esc(t.name)}<small>${t.members.length}人${t.cnt < t.members.length ? `（点は${t.cnt}人分）` : ''}</small></span><span class="bar"><i style="--w:${t.score / max}"></i></span><b>${t.score}</b></div>`).join('')}</div></div>
     <div><h1 class="s-rtitle">個人</h1><ol class="s-rank sm">${rows(list.map((r) => { const tm = g.teams.members?.[r.pid]; return { ...r, color: tm != null ? TEAM_COLORS[tm % 6] : null }; }), ts.length * 0.8)}</ol></div></div>`);
 }
 

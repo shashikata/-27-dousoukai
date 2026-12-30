@@ -1,7 +1,7 @@
 // ワード人狼・数字ならべの表示（スマホ・大画面・司会で共通の部品）。27旅行のアプリの画面に合わせている
-import { esc } from './common.js?v=my9gndn0';
-import { TEAM_COLORS } from './ui.js?v=my9gndn0';
-import { wnTeams, subG, gArr, numRounds, numMax, gPhaseText, gPrompt, gPhaseShort, G_EN, G_LABEL } from './wn.js?v=my9gndn0';
+import { esc } from './common.js?v=my9hgesq';
+import { TEAM_COLORS } from './ui.js?v=my9hgesq';
+import { unitG, unitOf, unitName, wnTeams, subG, gArr, numRounds, numMax, gPhaseText, gPrompt, gPhaseShort, G_EN, G_LABEL } from './wn.js?v=my9hgesq';
 
 // 残り時間（data-wn-ends をティッカーが書き換える）。止めている間は「停止中」
 export function timeHTML(g, now) {
@@ -34,6 +34,7 @@ const ox = (j) => (j ? `<i class="num-ox ${j.guess === j.pos ? 'ok' : 'ng'}">${j
 
 // 答え（終わったあとに全員へ公開）
 export function revealHTML(g, name, me = null) {
+  if (g.tu) return revealHTML(unitG(g), unitName(g, name), unitOf(g, me));
   if (!g.reveal) return '';
   if (g.kind === 'num' && g.judge) return compareHTML(g, g.judge, g.reveal, g.round, name, me);
   const minors = new Set(gArr(g.minors)); const ps = gArr(g.players);
@@ -84,32 +85,35 @@ function hubHTML(g, shown, numCheck) {
   return `<div class="wx-hub ph-${g.phase}"><div class="wx-hub-ic">${ic}</div>${t}</div>`;
 }
 const initial = (s) => [...(s || '?')][0];
+const av = (g, u, name) => { const n = name(u) || '?'; return g.unit && /[A-Za-z0-9０-９Ａ-Ｚ]$/.test(n) ? n.at(-1) : initial(n); }; // 「チームA」は最後の文字で見分ける
 
 // ---- スマホ。o = { me, sec, myAct（いまの回の自分の答え）, board, shown, name, now, player }
-export function phoneHTML(g, o) {
+export function phoneHTML(raw, o) {
+  const u0 = raw.tu ? unitOf(raw, o.me) : null; const g = raw.tu ? { ...unitG(raw), actors: raw.actors, team: raw.tu.n?.[u0], teamNo: raw.tu.of?.[o.me] } : raw; // 1チーム＝1人：席も投票先もチーム
   if (g.tm) return phoneHTML(subG(g, g.tm.of?.[o.me] ?? wnTeams(g)[0]?.t), o); // 自分のチームだけを出す
-  const { me, sec, name, now } = o; const ps = gArr(g.players); const live = g.phase !== 'ended';
+  const { me, sec, now } = o; const name = unitName(raw, o.name); const ps = gArr(g.players); const self = raw.tu ? u0 : me; // self＝席の上の自分（チームで1人なら自分のチーム）
+  const live = g.phase !== 'ended';
   const numCheck = g.kind === 'num' && g.phase === 'result';
   const shown = o.shown || g.phase === 'ended' || numCheck;
-  const player = ps.includes(me);
+  const player = gArr(raw.players).includes(me);
   const canPick = player && g.kind === 'word' && g.phase === 'vote' && !!g.actors?.[me];
   const mine = canPick ? o.myAct : null;
-  const cands = canPick ? gArr(g.cands).filter((u) => u !== me) : [];
+  const cands = canPick ? gArr(g.cands).filter((u) => u !== self) : [];
   const minors = new Set(gArr(g.minors));
-  const seats = after(ps, me); const flat = seats.length > 8; // 9人以上は円に並べると名前が重なって押せないので、名前の表にする
+  const seats = after(ps, self); const flat = seats.length > 8; // 9人以上は円に並べると名前が重なって押せないので、名前の表にする
   const seatHTML = seats.map((u, k) => {
     const pos = seatPos(k, seats.length); const jd = g.judge?.[u];
     const rv = (g.phase === 'ended' || numCheck) && g.reveal?.[u] != null ? `<em class="wx-rv-tag">${esc(String(g.reveal[u]))}${minors.has(u) ? ' ★' : ''}${jd ? ` ${jd.guess === jd.pos ? '○' : '×'}` : ''}</em>` : '';
     const done = live && g.done?.[u] ? '<span class="wx-done">✓</span>' : '';
     const st = flat ? '' : `left:${pos.x}%;top:${pos.y}%`;
-    if (canPick && cands.includes(u)) return `<button class="bb-seat wx-seat pick ${mine === u ? 'on' : ''}" style="${st}" data-act="wn-vote" data-pid="${u}" aria-pressed="${mine === u}"><span class="bb-av">${mine === u ? '✓' : esc(initial(name(u)))}</span><span class="bb-nm">${esc(name(u))}</span>${rv}</button>`;
-    return `<div class="bb-seat wx-seat ${g.result?.voted === u && g.phase === 'ended' ? 'voted' : ''}" style="${st}"><span class="bb-av">${esc(initial(name(u)))}${done}</span><span class="bb-nm">${esc(name(u))}</span>${rv}</div>`;
+    if (canPick && cands.includes(u)) return `<button class="bb-seat wx-seat pick ${mine === u ? 'on' : ''}" style="${st}" data-act="wn-vote" data-pid="${u}" aria-pressed="${mine === u}"><span class="bb-av">${mine === u ? '✓' : esc(av(g, u, name))}</span><span class="bb-nm">${esc(name(u))}</span>${rv}</button>`;
+    return `<div class="bb-seat wx-seat ${g.result?.voted === u && g.phase === 'ended' ? 'voted' : ''}" style="${st}"><span class="bb-av">${esc(av(g, u, name))}${done}</span><span class="bb-nm">${esc(name(u))}</span>${rv}</div>`;
   }).join('');
   // 自分の札（押すまで隠す）
   let card = '';
   if (player) {
     let body = '<p class="muted">…</p>';
-    if (sec && g.kind === 'word') body = `<div class="wx-sc-en">YOUR WORD</div><div class="wx-big">${esc(sec.word)}</div><p class="wx-desc">少数派かどうかは自分ではわからない</p>`;
+    if (sec && g.kind === 'word') body = `<div class="wx-sc-en">YOUR WORD</div><div class="wx-big">${esc(sec.word)}</div><p class="wx-desc">${g.unit ? 'チーム全員が同じお題。少数派のチームかどうかはわからない' : '少数派かどうかは自分ではわからない'}</p>`;
     if (sec && g.kind === 'num') body = `<div class="wx-sc-en">YOUR NUMBER ・ 1–${numMax(g)}</div><div class="wx-big">${sec.number}</div>${g.theme ? `<p class="wx-desc">THEME ・ ${esc(g.theme)}</p>` : ''}`;
     const need = !shown && live && !o.flipN;
     card = `<div class="wx-secret ${shown ? 'open' : 'covered'} ${o.flip ? (shown ? 'flip' : 'flip-back') : ''} ${need ? 'need' : ''}">
@@ -122,7 +126,7 @@ export function phoneHTML(g, o) {
     if (g.wait) ops += ''; else if (g.actors?.[me]) {
       const ans = o.myAct;
       ops += `<div class="wx-label2 ${ans ? '' : 'need'}">GUESS <small>多数派のお題を当てれば逆転</small></div><form class="wx-guess ${ans ? '' : 'need'}" data-form="wn-guess"><input name="t" maxlength="30" placeholder="多数派のお題" aria-label="多数派のお題" autocomplete="off"><button class="btn primary">GUESS</button></form>
-        <p class="wx-note">${ans ? `✓「${esc(ans)}」 ・ 締切まで変更可` : 'あなたは少数派でした'}</p>`;
+        <p class="wx-note">${ans ? `✓「${esc(ans)}」 ・ 締切まで変更可` : g.unit ? 'あなたのチームは少数派でした' : 'あなたは少数派でした'}</p>`;
     } else ops += '<p class="wx-note">少数派がお題を当てています…</p>';
   }
   if (g.kind === 'num' && g.phase === 'rank') {
@@ -132,13 +136,13 @@ export function phoneHTML(g, o) {
   }
   if (numCheck && g.judge?.[me]) { const j = g.judge[me]; const ok = j.guess === j.pos;
     ops += `<div class="num-judge ${ok ? 'ok' : 'ng'}"><b>${ok ? '○ 正解' : '× 不正解'}</b><small>あなたは ${j.pos}番目（回答 ${j.guess ? `${j.guess}番目` : 'なし'}）</small></div>`; }
-  if (canPick) ops += `<div class="wx-label2 ${mine ? '' : 'need'}">VOTE ▸ 少数派だと思う人</div><p class="wx-note ${mine ? '' : 'need'}">${mine ? `✓ ${esc(name(mine))} ・ 締切まで変更可` : flat ? '▲ 上の表から名前をタップ' : '▲ 薄紫の人をタップ'}</p>`;
+  if (canPick) ops += `<div class="wx-label2 ${mine ? '' : 'need'}">VOTE ▸ 少数派だと思う${g.unit ? 'チーム</div><p class="wx-note">チームの中でいちばん多い票が、チームの1票になる</p>' : '人</div>'}<p class="wx-note ${mine ? '' : 'need'}">${mine ? `✓ ${esc(name(mine))} ・ 締切まで変更可` : flat ? '▲ 上の表から名前をタップ' : g.unit ? '▲ 薄紫のチームをタップ' : '▲ 薄紫の人をタップ'}</p>`;
   if (!player) ops += '<p class="wx-note">観戦中（あなたは遊ぶ人に入っていません）</p>';
   // 終わったら GAME SET
   let set = '';
   if (g.phase === 'ended') {
-    const wl = g.kind === 'word' && g.result?.winner && player ? (minors.has(me) === (g.result.winner === 'minor') ? 'WIN' : 'LOSE') : '';
-    set = `<div class="wx-set ${wl === 'WIN' ? 'win' : wl === 'LOSE' ? 'lose' : ''}"><small>GAME SET</small>${wl ? `<b>${wl}</b>` : ''}<p>${esc(g.result?.text || '')}</p></div>${revealHTML(g, name, me)}${histHTML(g, name)}`;
+    const wl = g.kind === 'word' && g.result?.winner && player ? (minors.has(self) === (g.result.winner === 'minor') ? 'WIN' : 'LOSE') : '';
+    set = `<div class="wx-set ${wl === 'WIN' ? 'win' : wl === 'LOSE' ? 'lose' : ''}"><small>GAME SET</small>${wl ? `<b>${wl}</b>` : ''}<p>${esc(g.result?.text || '')}</p></div>${revealHTML(g, name, self)}${histHTML(g, name)}`;
   } else if (numCheck) set = revealHTML(g, name, me) + histHTML(g, name);
   return `<div class="bb wx wx-${g.kind}" data-phase="${g.phase}">
     <div class="wx-top"><b>${G_LABEL[g.kind]}</b><small>${g.team ? `<span class="tdot" style="--tc:${TEAM_COLORS[g.teamNo % 6]}"></span>${esc(g.team)}` : G_EN[g.kind]}</small><span class="wx-ph">${esc(gPhaseText(g))} ${timeHTML(g, now)}</span></div>
@@ -161,12 +165,13 @@ function teamScreenHTML(g, name, now) {
     return `<div class="sx-tb ${won ? 'won' : ''}" style="--tc:${TEAM_COLORS[x.t % 6]}"><h2><span class="tdot"></span>${esc(x.name)}${act.length ? `<small><b>${dn}</b> / ${act.length}人</small>` : won ? '<small>勝ち</small>' : ''}</h2>${s.wait ? `<p class="sx-tr">${g.phase === 'guess' ? '投票が終わりました' : '開票が終わりました'}</p>` : !live && s.result?.text && g.kind === 'word' ? `<p class="sx-tr">${esc(s.result.text)}</p>` : ''}${body}</div>`;
   };
   const topic = g.kind === 'word' && g.phase === 'talk' && g.topic ? `<p class="sx-topic">${esc(g.topic)}</p>` : '';
-  return `<div class="sx teams ph-${g.phase}"><div class="sx-head"><span class="s-sub">${G_LABEL[g.kind]}　${esc(gPhaseText(g))}</span>${timeHTML(g, now)}</div>
+  return `<div class="sx teams ph-${g.phase}"><div class="sx-head"><span class="s-sub">${G_LABEL[g.kind]}${g.tname ? `　${esc(g.tname)}` : ''}　${esc(gPhaseText(g))}</span>${timeHTML(g, now)}</div>
     <p class="sx-prompt">${esc(g.kind === 'num' && !live ? (g.best ? `${g.best}の勝ち！` : g.result?.text || '') : gPrompt(g, name))}</p>${topic}
     <div class="sx-tg" style="--n:${T.length};--m:${big}">${T.map(box).join('')}</div></div>`;
 }
 // ---- 大画面（秘密は出さない）
-export function screenHTML(g, name, now) {
+export function screenHTML(raw, name0, now) {
+  const g = unitG(raw); const name = unitName(raw, name0);
   if (g.tm) return teamScreenHTML(g, name, now);
   const ps = gArr(g.players); const live = g.phase !== 'ended'; const numCheck = g.kind === 'num' && g.phase === 'result';
   const minors = new Set(gArr(g.minors));
@@ -175,7 +180,7 @@ export function screenHTML(g, name, now) {
   const seats = ps.map((u, k) => {
     const { x, y } = ringPos(k, ps.length); const jd = g.judge?.[u];
     const rv = (g.phase === 'ended' || numCheck) && g.reveal?.[u] != null ? `<em>${esc(String(g.reveal[u]))}${minors.has(u) ? ' ★' : ''}${jd ? ` ${jd.guess === jd.pos ? '○' : '×'}` : ''}</em>` : '';
-    return `<div class="sx-seat ${g.done?.[u] && live ? 'done' : ''} ${minors.has(u) && g.phase === 'ended' ? 'minor' : ''} ${g.result?.voted === u && g.phase === 'ended' ? 'voted' : ''}" style="left:${x}%;top:${y}%"><span class="sx-av">${esc(initial(name(u)))}</span><b>${esc(name(u))}</b>${rv}</div>`;
+    return `<div class="sx-seat ${g.done?.[u] && live ? 'done' : ''} ${minors.has(u) && g.phase === 'ended' ? 'minor' : ''} ${g.result?.voted === u && g.phase === 'ended' ? 'voted' : ''}" style="left:${x}%;top:${y}%"><span class="sx-av">${esc(av(g, u, name))}</span><b>${esc(name(u))}</b>${g.unit && !rv ? `<em class="sx-un">${g.nOf[u]}人</em>` : ''}${rv}</div>`;
   }).join('');
   let hub;
   if (g.kind === 'num' && g.theme) hub = `<small>THEME</small><p>${esc(g.theme)}</p>`;
@@ -183,7 +188,7 @@ export function screenHTML(g, name, now) {
   else hub = `<p>${esc(gPhaseText(g))}</p>`;
   const side = g.phase === 'ended' || numCheck ? `<div class="sx-side">${g.phase === 'ended' ? `<div class="sx-set"><small>GAME SET</small><p>${esc(g.result?.text || '')}</p></div>` : ''}${revealHTML(g, name)}${histHTML(g, name)}</div>`
     : g.kind === 'num' && g.phase === 'rank' ? `<div class="sx-side">${boardHTML(g, g.board || {}, name)}</div>` : '';
-  return `<div class="sx ${side ? 'has-side' : ''} ${ps.length > 12 ? (side ? 'full' : 'ring') : ''}"><div class="sx-head"><span class="s-sub">${G_LABEL[g.kind]}　${esc(gPhaseText(g))}</span>${timeHTML(g, now)}</div>
-    <p class="sx-prompt">${esc(gPrompt(g, name))}${doneN != null ? `　<b>${doneN}</b> / ${actN}人` : ''}</p>
+  return `<div class="sx ${g.unit ? 'unit' : ''} ${side ? 'has-side' : ''} ${ps.length > 12 ? (side ? 'full' : 'ring') : ''}"><div class="sx-head"><span class="s-sub">${G_LABEL[g.kind]}${g.tname ? `　${esc(g.tname)}` : ''}　${esc(gPhaseText(g))}</span>${timeHTML(g, now)}</div>
+    <p class="sx-prompt">${esc(gPrompt(g, name))}${doneN != null ? `　<b>${doneN}</b> / ${actN}${g.unit ? 'チーム' : '人'}` : ''}</p>
     <div class="sx-body">${side && ps.length > 12 ? '' : `<div class="sx-table"><div class="sx-oval"></div>${seats}<div class="sx-hub">${hub}</div></div>`}${side}</div></div>`;
 }

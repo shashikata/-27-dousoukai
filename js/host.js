@@ -1,15 +1,15 @@
 // 司会画面。判定・集計・得点計算はすべてここで行う。
-import { initDB } from './db.js?v=my9gndn0';
-import { parse, check, has8, sortHand, TITLES } from './dfg.js?v=my9gndn0';
-import { GlassKit } from './glass.js?v=my9gndn0';
-import { startFit, holdHeight, fitNow } from './fit.js?v=my9gndn0';
+import { initDB } from './db.js?v=my9hgesq';
+import { parse, check, has8, sortHand, TITLES } from './dfg.js?v=my9hgesq';
+import { GlassKit } from './glass.js?v=my9hgesq';
+import { startFit, holdHeight, fitNow } from './fit.js?v=my9hgesq';
 startFit();
-import { SAMPLE_QS } from './samples.js?v=my9gndn0';
-import { initMemo } from './memo.js?v=my9gndn0';
-import { initWN } from './wnhost.js?v=my9gndn0';
-import { cardHTML, deck, deckCount, shuffle, dropPairs, splitTables, seatOrder, nextActive, isJoker, rankOf } from './baba.js?v=my9gndn0';
-import { $, esc, arr, QTYPES, loginKey, normPass, idOf, passOf, pad2, normalizeAnswer, isCorrectText, isOwnRight, speedScore, bingoCard, bingoStatus, bingoLetter, keepAwake } from './common.js?v=my9gndn0';
-import { teamOn, teamAt, isStaff, teamReps, teamSubs, repPids, repWord, cutOf, gReady, relaySeq, isNums, numsOf, relayWait, relayRest, RELAY_WAIT, RELAY_REST, secUnit, limText, SCR_LAYOUTS, scrLayout, SCR_AREAS, SHAPES, TYPE_SHORT, typeName, connBanner, toast, minhayaShown, startTicker, pageURL, withParams, rosterList, ranking, choiceHTML, dispName as pubDispName, stateKey, phoneMode, SCREEN_NAMES, drawTimer, drawEnd, teamScores, teamName, TEAM_COLORS, shrinkImage, qimgLoader , infoHTML, barAttrs, secAttrs, qTimerSource , ONLY_TYPES, onlyOf , relayNow, bankText } from './ui.js?v=my9gndn0';
+import { SAMPLE_QS } from './samples.js?v=my9hgesq';
+import { initMemo } from './memo.js?v=my9hgesq';
+import { initWN } from './wnhost.js?v=my9hgesq';
+import { cardHTML, deck, deckCount, shuffle, dropPairs, splitTables, seatOrder, nextActive, isJoker, rankOf } from './baba.js?v=my9hgesq';
+import { $, esc, arr, QTYPES, loginKey, normPass, idOf, passOf, pad2, normalizeAnswer, isCorrectText, isOwnRight, speedScore, bingoCard, bingoStatus, bingoLetter, keepAwake } from './common.js?v=my9hgesq';
+import { teamOn, teamAt, isStaff, isBench, teamReps, teamSubs, repPids, repWord, cutOf, gReady, relaySeq, isNums, numsOf, relayWait, relayRest, RELAY_WAIT, RELAY_REST, secUnit, limText, SCR_LAYOUTS, scrLayout, SCR_AREAS, SHAPES, TYPE_SHORT, typeName, connBanner, toast, minhayaShown, startTicker, pageURL, withParams, rosterList, ranking, choiceHTML, dispName as pubDispName, stateKey, phoneMode, SCREEN_NAMES, drawTimer, drawEnd, teamScores, teamName, TEAM_COLORS, shrinkImage, qimgLoader , infoHTML, barAttrs, secAttrs, qTimerSource , ONLY_TYPES, onlyOf , relayNow, bankText } from './ui.js?v=my9hgesq';
 qTimerSource(() => S.game?.q);
 
 const S = { admins: undefined, settings: null, roster: null, claims: null, qbank: null, game: null, scores: null, bingo: null, invites: null, secrets: null, results: null, answers: {}, buzz: {} };
@@ -306,7 +306,7 @@ const teamedGrid = (people, cell, head = () => '') => {
   const G1 = [...Array.from({ length: T.n || 2 }, (_, i) => i), null, 'staff']; const at = (p) => (isStaff(T, p) ? 'staff' : T.members?.[p] ?? null);
   return G1.map((i) => { const m = people.filter((r) => at(r.pid) === i); const no = i == null || i === 'staff'; return m.length ? `<div class="tgrp" style="--tc:${no ? 'var(--sep)' : TEAM_COLORS[i % 6]}"><div class="tgrp-h"><b>${i === 'staff' ? '運営チーム' : no ? 'チームなし' : esc(teamName(T, i))}</b>${no ? '' : head(i, m)}</div><div class="award-grid">${m.map(cell).join('')}</div></div>` : ''; }).join('');
 };
-const teamGains = (gains) => { const T = S.game?.teams; const o = {}; if (teamOn(T)) for (const [p, v] of Object.entries(gains || {})) { const t = T.members?.[p]; if (t != null) o[t] = (o[t] || 0) + v; } return Object.entries(o); };
+const teamGains = (gains) => { const T = S.game?.teams; const o = {}; if (teamOn(T)) for (const [p, v] of Object.entries(gains || {})) { const t = T.members?.[p]; if (t != null && !isBench(T, p)) o[t] = (o[t] || 0) + v; } return Object.entries(o); };
 // 出題前に消した答え。問題を直して文が変わったものは無視する
 const cutNow = (g, q) => { const L = acceptOf(q); return Object.fromEntries(Object.entries(cutOf(g)).filter(([i, t]) => L[i] === t)); };
 // 編集画面で決めておいた「最初から消す答え」（qbank/{qid}/cuts）。出すときに game/q/cut へ入れる
@@ -992,6 +992,26 @@ let onlyOpen = false;
 document.addEventListener('toggle', (e) => { if (e.target.classList?.contains('onlybox') && e.target.isConnected) onlyOpen = e.target.open; }, true);
 // 代表者・サブリーダーの印と、選ぶ欄（チーム戦のパネルと「答える人」で共通）
 const roleTag = (T, p) => (teamReps(T).includes(p) ? '<span class="rep">代表</span>' : teamSubs(T).includes(p) ? '<span class="rep sub">サブ</span>' : '');
+// 点数に入れない人：チームごとに何人でも。選ぶと札が付き、札の×で戻す
+const benchSel = (T, i, m) => { const L = m.filter((p) => isBench(T, p)); return `<div class="benchrow"><label class="repsel">点数に入れない人<select data-bench="${i}"><option value="">${L.length ? '追加する' : 'いません'}</option>${m.filter((p) => !isBench(T, p)).map((p) => `<option value="${p}">${esc(nameOf(p))}（${S.scores?.[p] || 0}点）</option>`).join('')}</select></label>${L.map((p) => `<button class="btn sm" data-act="bench-del" data-pid="${p}" aria-label="${esc(nameOf(p))}の点をチームの点数に戻す">${esc(nameOf(p))}（${S.scores?.[p] || 0}点）<span aria-hidden="true">×</span></button>`).join('')}</div>`; };
+// 人数の差：名簿にいる人で数えて、いちばん少ないチーム（0人は除く）に合わせる。先に外してある人は、要らなくなっていれば戻す
+//   返り値：[{ t, over: 外す人数（マイナスなら戻す人数）}]。点数に入る人数がもうそろっていれば空
+const benchGap = (T, ts) => {
+  const L = ts.map((t) => { const m = t.members.filter((p) => S.roster?.[p]); return { t, m, out: m.filter((p) => isBench(T, p)) }; }).filter((x) => x.m.length);
+  if (L.length < 2 || new Set(L.map((x) => x.m.length - x.out.length)).size === 1) return [];
+  const lo = Math.min(...L.map((x) => x.m.length)); return L.map((x) => ({ ...x, over: x.m.length - lo - x.out.length })).filter((x) => x.over);
+};
+const benchEven = busyWrap(async (how) => {
+  const T = S.game?.teams || {}; const pt = (p) => S.scores?.[p] || 0; const add = []; const back = [];
+  for (const { t, m, out, over } of benchGap(T, teamScores({ ...T, n: T.n || 2 }, S.scores, true))) {
+    const L = shuffled(over > 0 ? m.filter((p) => !out.includes(p)) : out); if (how === 'low') L.sort((a, b) => (over > 0 ? pt(a) - pt(b) : pt(b) - pt(a)));
+    for (const p of L.slice(0, Math.abs(over))) (over > 0 ? add : back).push([p, t]);
+  }
+  if (!add.length && !back.length) return; const line = ([p, t]) => `${t.name}: ${nameOf(p)}（${pt(p)}点）`;
+  if (!confirm([add.length ? `この人の点を、チームの点数に入れません（本人の点はそのまま。あとで戻せます）\n${add.map(line).join('\n')}` : '', back.length ? `この人の点は、チームの点数に戻します\n${back.map(line).join('\n')}` : ''].filter(Boolean).join('\n\n'))) return;
+  const key = (x) => JSON.stringify([x?.members || {}, x?.bench || {}]); if (key(await db.get('game/teams')) !== key(T)) { toast('ほかの司会がチームを変えました。もう一度押してね'); return; } // 確認を出している間に変わっていたら、外しすぎになるのでやめる
+  await db.update('game/teams/bench', Object.fromEntries([...add.map(([p, t]) => [p, t.i]), ...back.map(([p]) => [p, null])]));
+});
 const roleSel = (T, i, k, people, label) => { const now = (k === 'sub' ? teamSubs(T) : teamReps(T))[i]; return `<label class="repsel">${label}<select data-${k}="${i}"><option value="">決めていません</option>${people.filter((r) => T.members?.[r.pid] === i).map((r) => `<option value="${r.pid}" ${now === r.pid ? 'selected' : ''}>${esc(dispName(r))}${S.claims?.[r.pid] ? '' : '（未参加）'}</option>`).join('')}</select></label>`; };
 function onlyPicker(g) {
   const o = onlyOf(g) || {}; const n = Object.keys(o).length; const T = S.game?.teams; const sb = sepBusy();
@@ -1922,6 +1942,11 @@ const saveRoster = busyWrap(async () => {
     if (!q[k]) continue; const o = {}; for (const [p, v] of Object.entries(q[k])) { const m = moved.find((x) => x.old === p); if (m) o[m.pid] = v; else if (!gone.some((x) => x.pid === p) && !(o[p] != null)) o[p] = v; }
     if (JSON.stringify(o) !== JSON.stringify(q[k])) u[`qbank/${id}/${k}`] = Object.keys(o).length ? o : null;
   }
+  if ((moved.length || gone.length) && S.game?.teams) { // チーム分けも新しい番号へ。名簿から消えた人はチームからも外す（人数がずれるので）
+    const T = S.game.teams; const to = (p) => { const m = moved.find((x) => x.old === p); return m ? m.pid : gone.some((x) => x.pid === p) ? null : p; };
+    for (const k of ['members', 'staff', 'bench']) if (T[k]) { const o = {}; for (const [p, v] of Object.entries(T[k])) { const q = to(p); if (q && v != null) o[q] = v; } u[`game/teams/${k}`] = Object.keys(o).length ? o : null; }
+    for (const k of ['reps', 'subs']) for (const [i, p] of Object.entries(T[k] || {})) if (p && to(p) !== p) u[`game/teams/${k}/${i}`] = to(p);
+  }
   await db.update('', u);
   drawRosterTable(true);
   toast(`名簿を保存しました（${rows.length}人）`);
@@ -2005,11 +2030,13 @@ document.addEventListener('click', async (e) => {
     case 'row-more': { if (rowMore.has(d.id)) rowMore.delete(d.id); else rowMore.add(d.id); return renderQList(); }
     case 'q-open': return openQ();
     case 'gain-toggle': return toggleGain(d.pid);
-    case 'team-n': { const u = { n: +d.n }; for (const [p, t] of Object.entries(S.game?.teams?.members || {})) if (t >= +d.n) u[`members/${p}`] = null; return db.update('game/teams', u); } // 無くなったチームの人は「チームなし」に戻す
+    case 'team-n': { const u = { n: +d.n }; for (const [p, t] of Object.entries(S.game?.teams?.members || {})) if (t >= +d.n) { u[`members/${p}`] = null; u[`bench/${p}`] = null; } return db.update('game/teams', u); } // 無くなったチームの人は「チームなし」に戻す
     case 'team-fill': return teamFill();
     case 'team-bar': return db.set('game/screen/teamBar', d.v || null);
     case 'team-rand': return teamRandom();
-    case 'team-cycle': { const T = S.game?.teams || {}; const n = T.n || 2; const cur = T.members?.[d.pid]; if (isStaff(T, d.pid)) { toast('運営チームの人は、ドラッグでチームへ動かしてね'); return; } return db.set(`game/teams/members/${d.pid}`, cur == null ? 0 : cur + 1 >= n ? null : cur + 1); }
+    case 'team-cycle': { const T = S.game?.teams || {}; const n = T.n || 2; const cur = T.members?.[d.pid]; if (isStaff(T, d.pid)) { toast('運営チームの人は、ドラッグでチームへ動かしてね'); return; } return db.update('game/teams', { [`members/${d.pid}`]: cur == null ? 0 : cur + 1 >= n ? null : cur + 1, [`bench/${d.pid}`]: null }); }
+    case 'bench-del': return db.set(`game/teams/bench/${d.pid}`, null);
+    case 'bench-even': return benchEven(d.how);
     case 'vote-preset': { const t = $('#voteTitle'); if (t) t.value = d.t; return; }
     case 'vote-start': return voteStart();
     case 'vote-close': return db.update('game/vote', { phase: 'closed' });
@@ -2265,15 +2292,16 @@ function renderTeams() {
   const T = S.game?.teams || {}; const n = T.n || 2;
   if (document.activeElement?.closest?.('#teamPanel input, #teamPanel select')) return;
   const people = rosterList(S.roster); const TV = { ...T, on: true, n };
-  const chip = (p) => `<button class="chip dragc ${S.claims?.[p] ? '' : 'away'}" data-act="team-cycle" data-pid="${p}">${roleTag(TV, p)}${esc(nameOf(p))}${S.claims?.[p] ? '' : '<small>未参加</small>'}</button>`;
-  const ts = teamScores({ ...T, n }, S.scores, true); const out = people.filter((r) => T.members?.[r.pid] == null); const staff = out.filter((r) => isStaff(T, r.pid)); const none = out.filter((r) => !isStaff(T, r.pid));
+  const chip = (p) => `<button class="chip dragc ${S.claims?.[p] ? '' : 'away'}" data-act="team-cycle" data-pid="${p}">${roleTag(TV, p)}${esc(nameOf(p))}${isBench(TV, p) ? '<small>点数に入らない</small>' : ''}${S.claims?.[p] ? '' : '<small>未参加</small>'}</button>`;
+  const ts = teamScores({ ...T, n }, S.scores, true); const out = people.filter((r) => T.members?.[r.pid] == null); const staff = out.filter((r) => isStaff(T, r.pid)); const none = out.filter((r) => !isStaff(T, r.pid)); const gap = benchGap(TV, ts);
   el.innerHTML = `<label class="chk big"><input type="checkbox" id="teamOn" ${T.on !== false ? 'checked' : ''}> チーム戦にする</label>
     <p class="hint">まだログインしていない人（未参加）も先に入れておける。チームの点はメンバーの合計。</p>
     <div class="row wrap gap"><span class="muted">チーム数</span>${[2, 3, 4, 5, 6].map((k) => `<button class="btn sm ${n === k ? 'on' : ''}" data-act="team-n" data-n="${k}">${k}</button>`).join('')}
       <button class="btn sm primary" data-act="team-rand">ランダムに分ける</button>${none.length && none.length < people.length ? `<button class="btn sm" data-act="team-fill">残り${none.length}人を振り分ける</button>` : ''}</div>
+    ${gap.length ? `<div class="benchgap"><p>点数に入る人数がちがいます（${[...ts].sort((a, b) => a.i - b.i).map((t) => `${esc(t.name)} ${t.members.filter((p) => S.roster?.[p] && !isBench(TV, p)).length}人`).join('・')}）</p><div class="row wrap gap"><button class="btn sm" data-act="bench-even" data-how="low">点の低い人を外してそろえる</button><button class="btn sm" data-act="bench-even" data-how="rand">くじ引きで外してそろえる</button></div></div>` : ''}
     <div class="teams">${ts.sort((a, b) => a.i - b.i).map((t) => `<div class="team" style="--tc:${t.color}" data-drop-team="${t.i}">
-      <div class="row"><span class="tdot"></span><input class="tn" data-team="${t.i}" value="${esc(teamName(T, t.i))}" maxlength="12"><b>${t.score}点</b></div>
-      <div class="roles">${roleSel(TV, t.i, 'rep', people, '代表者')}${roleSel(TV, t.i, 'sub', people, 'サブリーダー')}</div>
+      <div class="row"><span class="tdot"></span><input class="tn" data-team="${t.i}" value="${esc(teamName(T, t.i))}" maxlength="12"><span class="muted">${t.members.length}人${t.cnt < t.members.length ? `（点は${t.cnt}人分）` : ''}</span><b>${t.score}点</b></div>
+      <div class="roles">${roleSel(TV, t.i, 'rep', people, '代表者')}${roleSel(TV, t.i, 'sub', people, 'サブリーダー')}${t.members.length ? benchSel(TV, t.i, t.members) : ''}</div>
       <div class="chips">${t.members.map(chip).join('') || '<span class="muted">ここに名前をドラッグ</span>'}</div></div>`).join('')}
       <div class="team-out"><div class="team none" data-drop-team="none"><div class="row"><span class="muted">チームなし</span></div><div class="chips">${none.map((r) => chip(r.pid)).join('') || '<span class="muted">（全員どこかのチーム）</span>'}</div></div>
       <div class="team none" data-drop-team="staff"><div class="row"><b>運営チーム</b><span class="muted">チーム分けに入らない</span></div><div class="chips">${staff.map((r) => chip(r.pid)).join('') || '<span class="muted">ここに名前をドラッグ</span>'}</div></div></div></div>
@@ -2282,6 +2310,7 @@ function renderTeams() {
 document.addEventListener('change', (e) => {
   if (e.target.id === 'teamOn') db.update('game/teams', { on: e.target.checked, n: S.game?.teams?.n || 2 });
   for (const k of ['rep', 'sub']) if (e.target.matches?.(`select[data-${k}]`)) { const el = e.target; el.blur(); setTeamRep(k, +el.dataset[k], el.value); }
+  if (e.target.matches?.('select[data-bench]')) { const el = e.target; const p = el.value; el.blur(); if (p) db.set(`game/teams/bench/${p}`, +el.dataset.bench); }
   if (e.target.classList?.contains('tn')) db.set(`game/teams/names/${e.target.dataset.team}`, e.target.value.trim().slice(0, 12) || null);
 });
 // 名前をドラッグして箱へ（マウスでも指でも）。動かさずに離したら普通のタップ。
@@ -2302,7 +2331,7 @@ const DRAGS = [
       if (to[0] === '@') { if (!d.from) return; const ids = d.ids; const at = to[1] === 'q' ? to.slice(3) : null; if (ids.length > 1) ids.forEach((x) => qsel.delete(x)); await moveToSec(ids, at ? secName(S.qbank?.[at]?.set) : to.slice(3), at, d.low); return; }
       const L = lineInsert(d.ids, to || null, d.low); if (!L) return; const sc = qScroller(); const back = d.from && Math.abs(sc.scrollTop - d.s0) > 60; const row = `#qList .qrow[data-drop-qline="@q:${d.ids[0]}"]`;
       await setLine(L); if (back) { renderQList(); renderQLine(); const y = topOf(row); if (y != null) { const b = sc === document.scrollingElement ? [130, innerHeight] : [sc.getBoundingClientRect().top, innerHeight]; sc.scrollTop += y - (b[0] + b[1]) / 2; } toast(`${d.ids.length > 1 ? `${d.ids.length}問を` : ''}「出題する順番」の${L.indexOf(d.ids[0]) + 1}番目に入れました`); } }, /* 一覧の下のほうから持っていったときは、元の場所へ戻る（続けて選べる） */ after: () => { renderQList(); renderQLine(); } },
-  { sel: '#teamPanel .dragc', zone: 'data-drop-team', drop: async (pid, to) => { const T = S.game?.teams; const st = to === 'staff'; const v = st || to === 'none' ? null : +to; if ((T?.members?.[pid] ?? null) !== v || isStaff(T, pid) !== st) await db.update('game/teams', { [`members/${pid}`]: v, [`staff/${pid}`]: st || null }); }, after: () => renderTeams() },
+  { sel: '#teamPanel .dragc', zone: 'data-drop-team', drop: async (pid, to) => { const T = S.game?.teams; const st = to === 'staff'; const v = st || to === 'none' ? null : +to; if ((T?.members?.[pid] ?? null) !== v || isStaff(T, pid) !== st) await db.update('game/teams', { [`members/${pid}`]: v, [`staff/${pid}`]: st || null, [`bench/${pid}`]: null }); }, after: () => renderTeams() },
   { sel: '#screenPanel .scr-map .dragc', zone: 'data-drop-scr', drop: async (from, to) => { const L = scrShow(); const a = +from; const b = +to; if (a === b || !L[a] || !L[b]) return; [L[a], L[b]] = [L[b], L[a]]; await db.set('game/screen/show', L); }, after: () => renderRun() },
   { sel: '#deliverPanel .dragc', zone: 'data-drop-dlv', drop: async (pid, to) => { const ps = dsel.has(pid) ? [...dsel] : [pid]; const moving = ps.filter((p) => phoneMode(S.game, p) !== to); if (moving.length) await deliver(to, moving); else ps.forEach((p) => dsel.delete(p)); }, after: () => renderRun() },
 ];
@@ -2355,14 +2384,14 @@ document.addEventListener('pointercancel', endChipDrag);
 const teamRandom = busyWrap(async () => {
   const n = S.game?.teams?.n || 2; const ps = shuffled(rosterList(S.roster).filter((r) => !r.noQuiz && !isStaff(S.game?.teams, r.pid)).map((r) => r.pid));
   if (S.game?.teams?.members && !confirm('今のチーム分けを消して、ランダムに分け直しますか？')) return;
-  await db.update('game/teams', { n, members: Object.fromEntries(ps.map((p, i) => [p, i % n])) });
+  await db.update('game/teams', { n, bench: null, members: Object.fromEntries(ps.map((p, i) => [p, i % n])) });
 });
 
 // まだチームに入っていない人だけ、人数の少ないチームから順に入れる
 const teamFill = busyWrap(async () => {
   const T = S.game?.teams || {}; const n = T.n || 2; const cnt = Array(n).fill(0); for (const t of Object.values(T.members || {})) if (t < n) cnt[t]++;
   const u = {}; for (const p of shuffled(rosterList(S.roster).filter((r) => !r.noQuiz && T.members?.[r.pid] == null && !isStaff(T, r.pid)).map((r) => r.pid))) { const i = cnt.indexOf(Math.min(...cnt)); u[p] = i; cnt[i]++; }
-  await db.update('game/teams/members', u);
+  await db.update('game/teams', Object.fromEntries(Object.entries(u).flatMap(([p, i]) => [[`members/${p}`, i], [`bench/${p}`, null]])));
 });
 
 // ---------- タイマー（大画面とスマホに出る） ----------

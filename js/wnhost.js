@@ -4,16 +4,16 @@
 //   wwAct|nmAct/{key}/{pid}        : { k: 回（actKey）, v: 投票先・お題の答え・順位, at }。本人と司会だけが読める。締め切りまで入れ直せる
 //   wnUndo/{kind}                  : 1つ前の場面に戻すための記録（司会だけ。秘密も入るので game には置かない）
 //   wnWords/word/{id}: { a, b }    : 司会が足した言葉の組（司会だけ）
-import { esc } from './common.js?v=my9gndn0';
-import { teamOn, teamName } from './ui.js?v=my9gndn0';
-import { wnTeams, subG, nmBest, WORD_PAIRS, WORD_MIN, NUM_MIN, gArr, wList, gTop, wwStart, nmStart, numPicks, gForwardFn, gAutoFn, gForceEnd, wwGuessEnd, wwWinLose, numRankOn, numRounds, gPhaseText, gPrompt, G_LABEL, G_DESC, wordTopicPick, gPick, NUM_THEMES } from './wn.js?v=my9gndn0';
-import { timeHTML, revealHTML, histHTML, boardHTML, startWnTicker } from './wnview.js?v=my9gndn0';
+import { esc } from './common.js?v=my9hgesq';
+import { teamOn, teamName } from './ui.js?v=my9hgesq';
+import { UNIT_MIN, unitList, unitOf, unitName, unitVotes, wnTeams, subG, nmBest, WORD_PAIRS, WORD_MIN, NUM_MIN, gArr, wList, gTop, wwStart, nmStart, numPicks, gForwardFn, gAutoFn, gForceEnd, wwGuessEnd, wwWinLose, numRankOn, numRounds, gPhaseText, gPrompt, G_LABEL, G_DESC, wordTopicPick, gPick, NUM_THEMES } from './wn.js?v=my9hgesq';
+import { timeHTML, revealHTML, histHTML, boardHTML, startWnTicker } from './wnview.js?v=my9hgesq';
 
 const P = { word: { g: 'ww', sec: 'wwSec', act: 'wwAct' }, num: { g: 'nm', sec: 'nmSec', act: 'nmAct' } };
 const UNDO_MAX = 5;
 // 設定（この端末に覚える）。初期値は27旅行のアプリと同じ
 const DEF = {
-  word: { auto: true, minority: 1, talkMin: 3, voteSec: 60, runoff: true, tie: 'minor', guess: false, guessSec: 45, mode: 'random', pairFlip: false, topicOn: true, win: 50, lose: 0, team: true },
+  word: { auto: true, minority: 1, talkMin: 3, voteSec: 60, runoff: true, tie: 'minor', guess: false, guessSec: 45, mode: 'random', pairFlip: false, topicOn: true, win: 50, lose: 0, tmode: 'unit', minorT: 1 },
   num: { auto: true, limitMin: 3, max: 100, rounds: 1, rank: true, rankSec: 60, gapSec: 15, team: true, win: 50 },
 };
 
@@ -31,7 +31,7 @@ export function initWN(c) {
   const name = (p) => c.pubName(p) || '?';
   const X = (k) => {
     const g = gOf(k) || {}; const A = K[k].acts;
-    return { sec: (u) => K[k].sec[u], act: (u) => (A[u] && A[u].k === g.actKey ? A[u].v : null), at: (u) => (A[u] && A[u].k === g.actKey ? A[u].at : null), name, now: db.now() };
+    return { sec: (u) => K[k].sec[u], act: (u) => (A[u] && A[u].k === g.actKey ? A[u].v : null), at: (u) => (A[u] && A[u].k === g.actKey ? A[u].at : null), name: unitName(g, name), now: db.now() };
   };
   startWnTicker(() => db.now());
 
@@ -160,13 +160,25 @@ export function initWN(c) {
   // ---- 始める
   const people = () => c.claimed();
   // チームごとに遊ぶとき。チームに入っていない人は遊ぶ人から外れる
-  const byTeam = (k) => teamOn(S.game?.teams) && opt(k).team !== false;
-  const players = (k) => { const off = offSet(); return people().filter((p) => !off.has(p) && (!byTeam(k) || S.game.teams.members?.[p] != null)); };
-  const teamMap = (k, ps) => { if (!byTeam(k)) return null; const T = S.game.teams; const of = Object.fromEntries(ps.map((p) => [p, T.members[p]])); return { of, n: Object.fromEntries([...new Set(Object.values(of))].sort().map((t) => [`t${t}`, teamName(T, t)])) }; };
+  //   ワード人狼（opt の tmode）：unit＝1チームを1人として扱い、話し合いは全体（はしの指示。既定）／split＝チームの中だけで遊ぶ／solo＝チームに関係なく1人ずつ
+  const wMode = () => { const m = opt('word').tmode; return teamOn(S.game?.teams) ? (['split', 'solo'].includes(m) ? m : 'unit') : 'solo'; };
+  const byTeam = (k) => teamOn(S.game?.teams) && (k === 'word' ? wMode() === 'split' : opt(k).team !== false);
+  const byUnit = (k) => k === 'word' && wMode() === 'unit';
+  // 遊ぶチーム（opt の toff＝遊ばないチームの番号）。数字ならべだけ（ワード人狼はチームごとに少数派を振り分けて、同時に遊ぶ形だけにする。はしの指示）。null＝しぼっていない
+  const playTeams = (k) => { const T = S.game?.teams; if (k !== 'num' || !teamOn(T)) return null; const all = Array.from({ length: T.n || 2 }, (_, i) => i); const on = all.filter((i) => !(opt(k).toff || []).includes(i)); return on.length < all.length ? on : null; };
+  const players = (k) => { const off = offSet(); const pt = playTeams(k); const M = S.game?.teams?.members || {}; return people().filter((p) => !off.has(p) && (pt ? pt.includes(M[p]) : !(byTeam(k) || byUnit(k)) || M[p] != null)); };
+  const teamMap = (k, ps) => { if (!byTeam(k) || playTeams(k)?.length === 1) return null; const T = S.game.teams; // 1チームだけなら、ふつうの（1つのテーブルの）ゲーム
+    const of = Object.fromEntries(ps.map((p) => [p, T.members[p]])); return { of, n: Object.fromEntries([...new Set(Object.values(of))].sort().map((t) => [`t${t}`, teamName(T, t)])) }; };
+  const mapOf = (ps) => { const T = S.game.teams; const of = Object.fromEntries(ps.map((p) => [p, T.members[p]])); return { of, n: Object.fromEntries([...new Set(Object.values(of))].sort().map((t) => [`t${t}`, teamName(T, t)])) }; };
   // 画面をチームごとに分けて並べる
   const each = (g, fn) => (g.tm ? wnTeams(g).map((x) => { const h = fn(subG(g, x.t)); return h ? `<div class="wn-team" data-t="${x.t}"><h3>${esc(x.name)}</h3>${h}</div>` : ''; }).join('') : fn(g));
   function startErr(k, o, n, ps = null) {
-    const tm = ps && teamMap(k, ps);
+    const tm = ps && teamMap(k, ps); if (ps && playTeams(k)?.length === 0) return '遊ぶチームを選んでください';
+    if (ps && byUnit(k)) { // 1チーム＝1人
+      const u = ps.length ? unitList({ players: ps, tu: mapOf(ps) }).length : 0;
+      if (u < UNIT_MIN) return `1チームを1人として遊ぶには、${UNIT_MIN}チーム以上いります（いま ${u}チーム）。チーム数を増やすか、上の「遊び方」を変えてください`;
+      if (o.minorT * 2 >= u) return '少数派のチームは、全体の半分より少なくしてください'; n = WORD_MIN; o = { ...o, minority: 1 };
+    }
     if (tm) { if (!ps.length) return 'ログインしている人が、まだどのチームにもいません'; for (const x of wnTeams({ tm, players: ps })) { const e = startErr(k, o, x.ps.length); if (e) return `${x.name}：${e}`; } return null; }
     const min = k === 'word' ? WORD_MIN : NUM_MIN;
     if (n < min) return `${G_LABEL[k]}は${min}人以上で遊べます（いま ${n}人）`;
@@ -182,12 +194,13 @@ export function initWN(c) {
     let r;
     if (k === 'word') {
       const pair = o.mode === 'pick' ? [form.word.a.trim().slice(0, 30), form.word.b.trim().slice(0, 30)] : null;
-      const opts = { auto: o.auto, minority: +o.minority, talkMin: +o.talkMin, voteSec: +o.voteSec, runoff: o.runoff, tie: o.tie, guess: o.guess, guessSec: +o.guessSec, pairFlip: o.pairFlip, topicOn: o.topicOn, topic: form.word.topic.trim().slice(0, 80), win: +o.win, lose: +o.lose };
-      r = wwStart(ps, opts, pair, x, customPairs(), tm); // 決めた言葉（pair）は game に残さない（参加者に読まれないように）
+      const opts = { auto: o.auto, minority: byUnit(k) ? +o.minorT : +o.minority, talkMin: +o.talkMin, voteSec: +o.voteSec, runoff: o.runoff, tie: o.tie, guess: o.guess, guessSec: +o.guessSec, pairFlip: o.pairFlip, topicOn: o.topicOn, topic: form.word.topic.trim().slice(0, 80), win: +o.win, lose: +o.lose };
+      r = wwStart(ps, opts, pair, x, customPairs(), tm, byUnit(k) ? mapOf(ps) : null); // 決めた言葉（pair）は game に残さない（参加者に読まれないように）
     } else {
       const opts = { auto: o.auto, limitMin: +o.limitMin, max: +o.max, theme: form.num.theme.trim().slice(0, 80), rounds: +o.rounds, gapSec: +o.gapSec, rank: o.rank, rankSec: +o.rankSec };
       opts.win = tm ? +o.win : 0; r = nmStart(ps, opts, x, tm);
     }
+    const pt = playTeams(k); if (pt) r.up.tname = pt.map((i) => teamName(S.game.teams, i)).join('・'); // 大画面に「どのチームの番か」を出す
     const key = db.key();
     const u = { [`game/${P[k].g}`]: clean({ ...r.up, key, at: db.now() }), 'game/driver': db.uid, 'game/mode': k, [`wnUndo/${k}`]: null };
     if (g?.key) { u[`${P[k].sec}/${g.key}`] = null; u[`${P[k].act}/${g.key}`] = null; }
@@ -210,17 +223,17 @@ export function initWN(c) {
   const tog = (id, v) => `<input type="checkbox" data-wn-opt="${id}" ${v ? 'checked' : ''}>`;
   const field = (label, ctl) => `<label class="wn-f"><span>${label}</span>${ctl}</label>`;
   function setupHTML(k) {
-    const o = opt(k); const off = offSet(); const ppl = people(); const ps = players(k); const T = S.game?.teams; const bt = byTeam(k);
+    const o = opt(k); const off = offSet(); const ppl = people(); const ps = players(k); const T = S.game?.teams; const bt = byTeam(k); const pt = playTeams(k); const inT = (i) => !pt || pt.includes(i); const one = pt?.length === 1; const un = byUnit(k); const list = pt || bt || un; // list＝チームごとに名前を並べる
     const err = startErr(k, o, ps.length, ps);
-    const chip = (p) => `<button class="chip ${off.has(p) ? '' : 'on'}" data-act="wn-pp" data-pid="${p}">${esc(c.nameOf(p))}</button>`; const noT = bt ? ppl.filter((p) => T.members?.[p] == null) : [];
-    const teamBox = teamOn(T) ? `<div class="wn-grp">${field('チームごとに分かれて遊ぶ', tog('team', bt))}${bt && k === 'num' ? field('いちばん当たったチームの全員に', sel('win', [[0, 'なし'], [30, '+30点'], [50, '+50点'], [100, '+100点'], [200, '+200点']], o.win)) : ''}
-      ${bt ? `<p class="hint">${k === 'word' ? 'チームの中だけで話して投票します。少数派の人数は1チームあたり。言葉は全チーム同じ組です。' : 'チームごとに数字を配り、チームの中だけで並びます。お題と時間は全チーム共通です。順位表を埋める設定のとき、正解の割合で勝ちを決めます。'}</p>` : ''}</div>` : '';
-    const pick = `${teamBox}<div class="wn-grp"><div class="wn-gh">遊ぶ人（${ps.length}人）<small>タップで外す・入れる</small></div>${bt ? Array.from({ length: T.n || 2 }, (_, i) => { const m = ppl.filter((p) => T.members?.[p] === i); return `<h3 class="wn-th">${esc(teamName(T, i))}（${m.filter((p) => !off.has(p)).length}人）</h3><div class="chips">${m.map(chip).join('') || '<span class="muted">まだだれもログインしていません</span>'}</div>`; }).join('') + (noT.length ? `<p class="muted">チームなしで遊ばない人：${noT.map((p) => esc(c.nameOf(p))).join('・')}</p>` : '') : ''}<div class="chips">${bt ? '' : ppl.map(chip).join('') || '<span class="muted">ログインしている人がまだいません</span>'}</div>
+    const chip = (p) => `<button class="chip ${off.has(p) ? '' : 'on'}" data-act="wn-pp" data-pid="${p}">${esc(c.nameOf(p))}</button>`; const noT = list ? ppl.filter((p) => T.members?.[p] == null) : [];
+    const teamBox = teamOn(T) ? `<div class="wn-grp">${k === 'num' ? `<div class="wn-gh">遊ぶチーム<small>タップで外す・入れる</small></div><div class="seg">${Array.from({ length: T.n || 2 }, (_, i) => `<button class="btn sm ${inT(i) ? 'on' : ''}" aria-pressed="${inT(i)}" data-act="wn-team" data-k="${k}" data-t="${i}">${esc(teamName(T, i))}</button>`).join('')}</div>` : ''}${pt ? `<p class="hint">${one ? `${esc(teamName(T, pt[0]))}だけで1つのテーブルで遊びます。` : ''}選んでいないチームの人のスマホは、今の画面のままです。</p>` : ''}${k === 'word' ? field('遊び方', sel('tmode', [['unit', '1チーム＝1人'], ['split', 'チームの中だけ'], ['solo', '1人ずつ']], wMode())) + (un ? '<p class="hint">チームごとに同じお題を配ります。少数派のチーム（人狼）だけ、ちがうお題です。話し合いは全体で、投票はチームで1票（チームの中でいちばん多かった票）。点は、勝ったチームの全員に入ります。</p>' : '') : one ? '' : field('チームごとに分かれて遊ぶ', tog('team', bt))}${bt && !one && k === 'num' ? field('いちばん当たったチームの全員に', sel('win', [[0, 'なし'], [30, '+30点'], [50, '+50点'], [100, '+100点'], [200, '+200点']], o.win)) : ''}
+      ${bt && !one ? `<p class="hint">${k === 'word' ? 'チームの中だけで話して投票します。少数派の人数は1チームあたり。言葉は全チーム同じ組です。' : 'チームごとに数字を配り、チームの中だけで並びます。お題と時間は全チーム共通です。順位表を埋める設定のとき、正解の割合で勝ちを決めます。'}</p>` : ''}</div>` : '';
+    const pick = `${teamBox}<div class="wn-grp"><div class="wn-gh">遊ぶ人（${ps.length}人）<small>タップで外す・入れる</small></div>${list ? Array.from({ length: T.n || 2 }, (_, i) => { if (!inT(i)) return ''; const m = ppl.filter((p) => T.members?.[p] === i); return `<h3 class="wn-th">${esc(teamName(T, i))}（${m.filter((p) => !off.has(p)).length}人）</h3><div class="chips">${m.map(chip).join('') || '<span class="muted">まだだれもログインしていません</span>'}</div>`; }).join('') + (noT.length ? `<p class="muted">チームなしで遊ばない人：${noT.map((p) => esc(c.nameOf(p))).join('・')}</p>` : '') : ''}<div class="chips">${list ? '' : ppl.map(chip).join('') || '<span class="muted">ログインしている人がまだいません</span>'}</div>
       <div class="row gap"><button class="btn sm ghost" data-act="wn-pp-all">全員を入れる</button></div></div>`;
     let body;
     if (k === 'word') {
       body = `<div class="wn-grp"><div class="wn-gh">設定</div>
-        ${field('司会を自動で進行する', tog('auto', o.auto))}${field('少数派の人数', sel('minority', [1, 2, 3], o.minority, '人'))}${field('話し合いの時間', sel('talkMin', [1, 2, 3, 4, 5, 7, 10], o.talkMin, '分'))}${field('投票の時間', sel('voteSec', [20, 30, 45, 60, 90, 120], o.voteSec, '秒'))}
+        ${field('司会を自動で進行する', tog('auto', o.auto))}${un ? field('少数派のチーム数', sel('minorT', [1, 2], o.minorT, 'チーム')) : field('少数派の人数', sel('minority', [1, 2, 3], o.minority, '人'))}${field('話し合いの時間', sel('talkMin', [1, 2, 3, 4, 5, 7, 10], o.talkMin, '分'))}${field('投票の時間', sel('voteSec', [20, 30, 45, 60, 90, 120], o.voteSec, '秒'))}
         ${field('同じ票数なら決選投票をする', tog('runoff', o.runoff))}${field('それでも決まらないとき', sel('tie', [['minor', '少数派の勝ち'], ['lottery', 'くじで1人を選ぶ']], o.tie))}
         ${field('少数派が当てられたら、多数派のお題を当てて逆転できる', tog('guess', o.guess))}${field('お題を当てる時間', sel('guessSec', [20, 30, 45, 60, 90], o.guessSec, '秒'))}
         ${field('勝った人に', sel('win', [[0, 'なし'], [30, '+30点'], [50, '+50点'], [100, '+100点'], [200, '+200点']], o.win))}${field('負けた人から', sel('lose', [[0, 'なし'], [30, '−30点'], [50, '−50点'], [100, '−100点']], o.lose))}
@@ -262,20 +275,21 @@ export function initWN(c) {
     if (!live(g) || !g.actKey) return '';
     const x = X(k); const acts = wList(g); const picks = g.phase === 'rank' ? numPicks(g, x) : null;
     const label = g.phase === 'guess' ? 'お題当て' : g.phase === 'rank' ? '順位の回答' : String(g.actKey).endsWith('b') ? '決選投票' : '投票';
-    const rows = acts.map((u) => { const t = picks ? picks[u] ?? null : x.act(u); const to = !t ? '' : g.phase === 'guess' ? `「${esc(t)}」` : g.phase === 'rank' ? `${t}番目` : `→ ${esc(name(t))}`;
+    const rows = acts.map((u) => { const t = picks ? picks[u] ?? null : x.act(u); const to = !t ? '' : g.phase === 'guess' ? `「${esc(t)}」` : g.phase === 'rank' ? `${t}番目` : `→ ${esc(x.name(t))}`;
       return `<span class="wn-pg ${t ? 'done' : ''}">${esc(name(u))}${t && (showAns || g.phase === 'rank') ? `<small>${to}</small>` : ''}</span>`; });
     const dn = acts.filter((u) => (picks ? picks[u] : x.act(u))); const yet = acts.filter((u) => !dn.includes(u));
-    return `<div class="wn-grp"><div class="wn-gh">${label}　<b>${dn.length}</b> / ${acts.length}人</div><div class="wn-pgs">${rows.join('')}</div>
+    const uv = g.tu && g.phase === 'vote' && showAns ? `<p class="small">いまのチームの票：${unitVotes(g, x).map(([a, b]) => `${esc(x.name(a))} → ${b ? esc(x.name(b)) : '（まだ）'}`).join('　')}</p>` : '';
+    return `<div class="wn-grp"><div class="wn-gh">${label}　<b>${dn.length}</b> / ${acts.length}人</div><div class="wn-pgs">${rows.join('')}</div>${uv}
       ${yet.length && yet.length <= 5 ? `<p class="muted small">まだの人：${yet.map((u) => esc(name(u))).join('・')}</p>` : ''}</div>`;
   }
   function secretsHTML(k, g) {
     if (!showAns || g.phase === 'ended') return '';
     if (g.tm) return each(g, (s) => secretsHTML(k, s));
-    const ps = gArr(g.players);
+    const ps = g.tu ? unitList(g).map((x) => x.ps[0]) : gArr(g.players); const nm = (u) => (g.tu ? unitName(g, name)(unitOf(g, u)) : name(u)); // チームで1人なら、チームごとに1行
     const v = (u) => (k === 'word' ? K[k].sec[u]?.word : K[k].sec[u]?.number) ?? '…';
     const order = k === 'num' ? [...ps].sort((a, b) => (K[k].sec[a]?.number ?? 0) - (K[k].sec[b]?.number ?? 0)) : ps;
     const cnt = k === 'word' ? gTop(ps.map(v)).counts : null; const minorW = cnt ? [...cnt].sort((a, b) => a[1] - b[1])[0]?.[0] : null;
-    return `<div class="wx-card"><div class="wx-label">${k === 'word' ? 'みんなのお題（司会だけ）' : 'みんなの数字（小さい順・司会だけ）'}</div><div class="wx-rv">${order.map((u) => `<div class="wx-rv-row ${k === 'word' && v(u) === minorW ? 'hl' : ''}"><span>${esc(name(u))}</span><b>${esc(String(v(u)))}${k === 'word' && v(u) === minorW ? '（少数派）' : ''}</b></div>`).join('')}</div></div>`;
+    return `<div class="wx-card"><div class="wx-label">${k === 'word' ? 'みんなのお題（司会だけ）' : 'みんなの数字（小さい順・司会だけ）'}</div><div class="wx-rv">${order.map((u) => `<div class="wx-rv-row ${k === 'word' && v(u) === minorW ? 'hl' : ''}"><span>${esc(nm(u))}</span><b>${esc(String(v(u)))}${k === 'word' && v(u) === minorW ? '（少数派）' : ''}</b></div>`).join('')}</div></div>`;
   }
   function panel(k) {
     const g = gOf(k);
@@ -323,6 +337,7 @@ export function initWN(c) {
     const k = d.k || (S.game?.mode === 'num' ? 'num' : 'word');
     switch (a) {
       case 'wn-pp': { const s = offSet(); if (s.has(d.pid)) s.delete(d.pid); else s.add(d.pid); localStorage.setItem('wnOff', JSON.stringify([...s])); c.render(); return true; }
+      case 'wn-team': { const T = S.game?.teams; const n = T?.n || 2; const i = +d.t; const off = new Set((opt(d.k).toff || []).filter((x) => x < n)); if (off.has(i)) off.delete(i); else off.add(i); setOpt(d.k, { toff: [...off] }); c.render(); return true; }
       case 'wn-pp-all': localStorage.setItem('wnOff', '[]'); c.render(); return true;
       case 'wn-wmode': setOpt('word', { mode: d.v }); c.render(); return true;
       case 'wn-fill': { const [x, y] = gPick([...WORD_PAIRS, ...customPairs()]); form.word.a = x; form.word.b = y; c.render(); return true; }

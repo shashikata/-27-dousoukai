@@ -1,14 +1,14 @@
 // 参加者画面（スマホ）。answers / buzz に書くだけで、判定は司会画面が行う。
-import { initDB } from './db.js?v=my9gndn0';
-import { $, esc, arr, loginKey, normPass, bingoCard, bingoStatus, bingoLetter, keepAwake } from './common.js?v=my9gndn0';
-import { repWord, teamSubs, teamAt, SHAPES, typeName, connBanner, toast, minhayaShown, startTicker, view, ranking, rosterList, visibleDrawn, choiceHTML, dispName, stateKey, phoneMode, drawTimer, drawEnd, teamScores, teamName, TEAM_COLORS, shrinkImage, qimgLoader , infoHTML, barAttrs, secAttrs, qTimerSource, fuwa, gReady, relaySeq, secUnit, limText , onlyOf , relayNow, isNums } from './ui.js?v=my9gndn0';
+import { initDB } from './db.js?v=my9hgesq';
+import { $, esc, arr, loginKey, normPass, bingoCard, bingoStatus, bingoLetter, keepAwake } from './common.js?v=my9hgesq';
+import { repWord, isBench, teamSubs, teamAt, SHAPES, typeName, connBanner, toast, minhayaShown, startTicker, view, ranking, rosterList, visibleDrawn, choiceHTML, dispName, stateKey, phoneMode, drawTimer, drawEnd, teamScores, teamName, TEAM_COLORS, shrinkImage, qimgLoader , infoHTML, barAttrs, secAttrs, qTimerSource, fuwa, gReady, relaySeq, secUnit, limText , onlyOf , relayNow, isNums } from './ui.js?v=my9hgesq';
 qTimerSource(() => S.game?.q);
-import { cardHTML, SUITS, rankLabel } from './baba.js?v=my9gndn0';
-import { check, canPlay, TITLES } from './dfg.js?v=my9gndn0';
-import { GlassKit } from './glass.js?v=my9gndn0';
-import { startFit } from './fit.js?v=my9gndn0';
+import { cardHTML, SUITS, rankLabel } from './baba.js?v=my9hgesq';
+import { check, canPlay, TITLES } from './dfg.js?v=my9hgesq';
+import { GlassKit } from './glass.js?v=my9hgesq';
+import { startFit } from './fit.js?v=my9hgesq';
 startFit();
-import { phoneHTML, startWnTicker } from './wnview.js?v=my9gndn0';
+import { phoneHTML, startWnTicker } from './wnview.js?v=my9hgesq';
 
 const S = { roster: undefined, claims: undefined, game: undefined, settings: undefined, scores: undefined, bingo: undefined };
 const main = $('#main');
@@ -845,9 +845,9 @@ function renderRanking(pid) {
   if (!me && S.roster[pid]?.noQuiz) return show(`rank:watch:${list.length}`, () => `<div class="card center"><p class="big">ランキング発表</p><p class="muted">大画面を見てね（${list.length}人が参加）</p></div>`);
   const ts = teamScores(S.game?.teams, S.scores); const tm = S.game?.teams?.members?.[pid];
   const myTeam = ts.find((t) => t.i === tm);
-  return show(`rank:${me?.rank}:${me?.score}:${list.length}:${myTeam?.rank}:${myTeam?.score}`, () => `<div class="card center"><p class="muted">あなたの順位</p>
+  return show(`rank:${me?.rank}:${me?.score}:${list.length}:${myTeam?.rank}:${myTeam?.score}:${isBench(S.game?.teams, pid)}`, () => `<div class="card center"><p class="muted">あなたの順位</p>
     <p class="huge">${me ? me.rank : '-'}<small>位</small></p><p class="big">${me?.score ?? 0}点</p><p class="muted">${list.length}人中</p></div>
-    ${myTeam ? `<div class="card center"><p class="muted"><span class="tdot" style="--tc:${myTeam.color}"></span>${esc(myTeam.name)}</p><p class="huge">${myTeam.rank}<small>位</small></p><p class="big">${myTeam.score}点</p><p class="muted">${ts.length}チーム中</p></div>` : ''}`);
+    ${myTeam ? `<div class="card center"><p class="muted"><span class="tdot" style="--tc:${myTeam.color}"></span>${esc(myTeam.name)}</p><p class="huge">${myTeam.rank}<small>位</small></p><p class="big">${myTeam.score}点</p><p class="muted">${ts.length}チーム中</p>${isBench(S.game?.teams, pid) ? '<p class="muted">人数をそろえるため、あなたの点はチームの点に入っていません</p>' : ''}</div>` : ''}`);
 }
 
 function tickMinhaya(now) {

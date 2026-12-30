@@ -170,30 +170,54 @@ function wwGuessEndT(g, X, judge, only) {
   return left.length ? { up: { actors: amap(left), tr, log } } : wwTeamEnd(g, X, tr, log);
 }
 
+// ---- ワード人狼を「1チーム＝1人」で遊ぶ（g.tu = { of: { pid: チーム番号 }, n: { t番号: チーム名 } }）
+// 同じチームは同じお題。話し合いは全体で、投票先も少数派もチーム（'t番号'）。チームの1票は、中でいちばん多かった票（同じ数なら、最後に入れた人の票）
+export const unitList = (g) => Object.keys(g.tu.n).map((k) => +k.slice(1)).sort((a, b) => a - b).map((t) => ({ k: `t${t}`, t, ps: arr0(g.players).filter((u) => g.tu.of?.[u] === t) })).filter((x) => x.ps.length);
+export const unitOf = (g, u) => (g.tu ? (g.tu.of?.[u] != null ? `t${g.tu.of[u]}` : null) : u);
+export const unitName = (g, name) => (g?.tu ? (u) => g.tu.n?.[u] ?? name(u) : name);
+export function unitVotes(g, X) {
+  const cands = arr0(g.cands);
+  return unitList(g).map((x) => {
+    const V = x.ps.filter((u) => g.actors?.[u]).map((u) => ({ v: X.act(u), at: X.at(u) || 0 })).filter((z) => z.v && z.v !== x.k && cands.includes(z.v)); const { top } = gTop(V.map((z) => z.v));
+    return [x.k, V.filter((z) => top.includes(z.v)).sort((a, b) => b.at - a.at)[0]?.v ?? null];
+  });
+}
+// 表示用：チームを1人の遊ぶ人に見せる（席・済み・答え・少数派がチームになる）
+export function unitG(g) {
+  if (!g?.tu) return g;
+  const L = unitList(g); const { tu, ...r } = g; const has = (o, x) => x.ps.some((u) => o?.[u]); const mi = arr0(g.minors);
+  return { ...r, unit: true, players: L.map((x) => x.k), nOf: Object.fromEntries(L.map((x) => [x.k, x.ps.length])), actors: g.actors ? Object.fromEntries(L.filter((x) => has(g.actors, x)).map((x) => [x.k, true])) : null,
+    done: g.done ? Object.fromEntries(L.filter((x) => has(g.actors, x) && x.ps.every((u) => !g.actors[u] || g.done[u])).map((x) => [x.k, true])) : null,
+    reveal: g.reveal ? Object.fromEntries(L.map((x) => [x.k, g.reveal[x.ps[0]]])) : null, minors: L.filter((x) => x.ps.some((u) => mi.includes(u))).map((x) => x.k) };
+}
+const san = (g) => (g.tu ? '' : 'さん');
+
 // ---- ワード人狼
+export const UNIT_MIN = 3;
 export const WORD_MIN = 3; export const NUM_MIN = 2;
-export function wwStart(players, o, pair, X, custom = [], tm = null) {
+export function wwStart(players, o, pair, X, custom = [], tm = null, tu = null) {
   const [a, c] = pair ?? gPick([...WORD_PAIRS, ...custom]);
   // 決めた言葉は [多数派, 少数派] のとおりに配る（「くじで決める」がオンのときだけ入れ替えることがある）。ランダムの組は、どちらが少数派かもくじ
   const flip = pair && !o.pairFlip ? false : gRand(2) === 1;
   const major = flip ? c : a; const minor = flip ? a : c;
-  const minors = new Set(groups({ players, tm }).flatMap((x) => gShuffle(x.ps).slice(0, o.minority))); // 少数派の人数はチームごと
+  const wolf = tu ? new Set(gShuffle(unitList({ players, tu })).slice(0, o.minority).map((x) => x.t)) : null;
+  const minors = new Set(tu ? players.filter((u) => wolf.has(tu.of[u])) : groups({ players, tm }).flatMap((x) => gShuffle(x.ps).slice(0, o.minority))); // 少数派の人数はチームごと
   const sec = Object.fromEntries(players.map((u) => [u, { word: minors.has(u) ? minor : major }]));
   const topicCat = wordTopicCat(a, c);
-  const up = { kind: 'word', players, tm, tr: null, phase: 'talk', step: 0, endsAt: X.now + o.talkMin * 60000, topicCat, topic: o.topicOn ? String(o.topic || wordTopicPick(topicCat)).slice(0, 80) : null,
+  const up = { kind: 'word', players, tm, tu, tr: null, phase: 'talk', step: 0, endsAt: X.now + o.talkMin * 60000, topicCat, topic: o.topicOn ? String(o.topic || wordTopicPick(topicCat)).slice(0, 80) : null,
     log: [mkLog(X, 'お題を配りました。お題そのものは言わずに、お題について話し合いましょう。')], opts: o };
   return { up, sec };
 }
 export function wwToVote(g, X) {
   if (g.phase !== 'talk') return null;
   const ps = arr0(g.players);
-  return { up: { phase: 'vote', actKey: 'v1', actors: amap(ps), cands: ps, endsAt: X.now + (g.opts?.voteSec ?? 60) * 1000, paused: null,
-    log: [...arr0(g.log), mkLog(X, '投票の時間です。少数派だと思う人を1人選んでください。')] } };
+  return { up: { phase: 'vote', actKey: 'v1', actors: amap(ps), cands: g.tu ? unitList(g).map((x) => x.k) : ps, endsAt: X.now + (g.opts?.voteSec ?? 60) * 1000, paused: null,
+    log: [...arr0(g.log), mkLog(X, g.tu ? '投票の時間です。少数派だと思うチームを1つ選んでください（チームの中でいちばん多い票が、そのチームの1票）。' : '投票の時間です。少数派だと思う人を1人選んでください。')] } };
 }
 // 投票の集計。{ top, lines, sum, runoff }
 export function gTally(g, X) {
   const cands = arr0(g.cands);
-  const votes = wList(g).map((u) => [u, X.act(u)]);
+  const votes = g.tu ? unitVotes(g, X) : wList(g).map((u) => [u, X.act(u)]);
   const valid = votes.filter(([u, t]) => t && t !== u && cands.includes(t));
   const { counts, top } = gTop(valid.map(([, t]) => t));
   const lines = votes.map(([u, t]) => `${X.name(u)} → ${t && valid.some(([x]) => x === u) ? X.name(t) : '（投票なし）'}`).join('\n');
@@ -203,7 +227,7 @@ export function gTally(g, X) {
 export function wordReveal(g, X) {
   const ps = arr0(g.players);
   const words = new Map(ps.map((u) => [u, X.sec(u)?.word ?? '?']));
-  const cnt = gTop([...words.values()]).counts;
+  const cnt = gTop(g.tu ? unitList(g).map((x) => words.get(x.ps[0])) : [...words.values()]).counts; // チームの人数に差があっても、チームの数で少数派を決める
   const minorWord = [...cnt].sort((a, b) => a[1] - b[1])[0]?.[0];
   return { words, minorWord, minors: ps.filter((u) => words.get(u) === minorWord), majorWord: [...cnt].find(([w]) => w !== minorWord)?.[0] ?? '?' };
 }
@@ -214,26 +238,27 @@ export function wwTally(g, X) {
   const r = gTally(g, X);
   const log = [...arr0(g.log), mkLog(X, `開票結果：${r.sum}`, r.lines)];
   if (r.top.length > 1 && !r.runoff && o.runoff !== false) {
-    log.push(mkLog(X, `同じ票数の人がいるので、決選投票をします（候補：${names(X, r.top)}）。`));
+    log.push(mkLog(X, `同じ票数の${g.tu ? 'チーム' : '人'}がいるので、決選投票をします（候補：${names(X, r.top)}）。`));
     return { up: { actKey: 'v1b', cands: r.top, endsAt: X.now + (o.voteSec ?? 60) * 1000, paused: null, log } };
   }
   const w = wordReveal(g, X);
   let x = r.top.length === 1 ? r.top[0] : null;
-  if (!x && o.tie === 'lottery') { x = gPick(r.top); log.push(mkLog(X, `同じ票数だったので、くじで ${X.name(x)}さんに決めました。`)); }
-  const caught = x && w.minors.includes(x);
+  if (!x && o.tie === 'lottery') { x = gPick(r.top); log.push(mkLog(X, `同じ票数だったので、くじで ${X.name(x)}${san(g)}に決めました。`)); }
+  const caught = x && (g.tu ? w.minors.some((u) => unitOf(g, u) === x) : w.minors.includes(x));
   // 少数派が当てられたら、多数派のお題を当てるチャンス
   if (caught && o.guess === true) {
-    log.push(mkLog(X, `${X.name(x)}さんは少数派でした！ 少数派の人は、多数派のお題を当てると逆転勝ちです（${o.guessSec ?? 45}秒）。`));
+    log.push(mkLog(X, `${X.name(x)}${san(g)}は少数派でした！ 少数派の${g.tu ? 'チーム' : '人'}は、多数派のお題を当てると逆転勝ちです（${o.guessSec ?? 45}秒）。`));
     return { up: { phase: 'guess', actKey: 'g', actors: amap(w.minors), cands: null, endsAt: X.now + (o.guessSec ?? 45) * 1000, paused: null, voted: x, log } };
   }
   const text = !x ? '決選投票でも決まらなかったので、少数派の勝ちです！'
-    : caught ? `${X.name(x)}さんは少数派でした。多数派の勝ちです！${o.guess === true ? '' : `（少数派が多数派のお題「${w.majorWord}」を言い当てたら逆転）`}`
-      : `${X.name(x)}さんは多数派でした。少数派の勝ちです！`;
+    : caught ? `${X.name(x)}${san(g)}は少数派でした。多数派の勝ちです！${o.guess === true ? '' : `（少数派が多数派のお題「${w.majorWord}」を言い当てたら逆転）`}`
+      : `${X.name(x)}${san(g)}は多数派でした。少数派の勝ちです！`;
   return { up: wordEndUpdate(g, w, caught ? 'major' : 'minor', text, x, log, X) };
 }
+const minorNames = (g, w, X) => names(X, g.tu ? [...new Set(w.minors.map((u) => unitOf(g, u)))] : w.minors);
 function wordEndUpdate(g, w, winner, text, voted, log, X) {
   return { phase: 'ended', actKey: null, actors: null, endsAt: null, paused: null, result: { winner, text, voted: voted ?? null }, reveal: Object.fromEntries(w.words), minors: w.minors,
-    log: [...log, mkLog(X, `答え：多数派「${w.majorWord}」、少数派「${w.minorWord}」（${names(X, w.minors)}）。${text}`)] };
+    log: [...log, mkLog(X, `答え：多数派「${w.majorWord}」、少数派「${w.minorWord}」（${minorNames(g, w, X)}）。${text}`)] };
 }
 // 言葉をくらべやすくする（ひらがな・カタカナ、全角・半角、大文字・小文字、空白の違いをなくす）
 export const wordNorm = (t) => String(t ?? '').normalize('NFKC').toLowerCase().replace(/[\s・ー〜~-]/g, '').replace(/[ァ-ヶ]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0x60));
@@ -245,7 +270,7 @@ export function wwGuessEnd(g, X, judge = null, only = null) {
   const answers = w.minors.map((u) => [u, X.act(u)]).filter(([, t]) => t);
   const hit = judge ?? answers.some(([, t]) => wordNorm(t) === wordNorm(w.majorWord));
   const log = [...arr0(g.log), mkLog(X, answers.length ? `お題の答え：${answers.map(([u, t]) => `${X.name(u)}「${t}」`).join('・')}` : 'お題の答えはありませんでした。')];
-  const text = hit ? `少数派が多数派のお題「${w.majorWord}」を当てました。少数派の逆転勝ちです！` : `${X.name(g.voted)}さんは少数派でした。お題当てもはずれたので、多数派の勝ちです！`;
+  const text = hit ? `少数派が多数派のお題「${w.majorWord}」を当てました。少数派の逆転勝ちです！` : `${X.name(g.voted)}${san(g)}は少数派でした。お題当てもはずれたので、多数派の勝ちです！`;
   return { up: wordEndUpdate(g, w, hit ? 'minor' : 'major', text, g.voted, log, X) };
 }
 // 勝った人・負けた人（決まらなかったときは null）
@@ -340,7 +365,7 @@ export function gForceEnd(g, X) {
   if (g.kind === 'word') {
     const w = wordReveal(g, X);
     return { up: { phase: 'ended', actKey: null, actors: null, endsAt: null, paused: null, result: { text: '司会がゲームを終了しました。' }, reveal: Object.fromEntries(w.words), minors: w.minors,
-      log: [...arr0(g.log), mkLog(X, `ゲームが終了しました。答え：多数派「${w.majorWord}」、少数派「${w.minorWord}」（${names(X, w.minors)}）`)] } };
+      log: [...arr0(g.log), mkLog(X, `ゲームが終了しました。答え：多数派「${w.majorWord}」、少数派「${w.minorWord}」（${minorNames(g, w, X)}）`)] } };
   }
   return nmJudgeEnd(g, X, true);
 }
@@ -363,12 +388,13 @@ export function gPhaseText(g) {
   if (g.kind === 'word') return g.phase === 'talk' ? '話し合い' : g.phase === 'guess' ? 'お題当て（逆転のチャンス）' : String(g.actKey).endsWith('b') ? '決選投票' : '投票';
   return `${g.phase === 'result' ? '答え合わせ' : g.phase === 'rank' ? '順位表' : '話し合い'}${numRounds(g) > 1 ? `（${g.round ?? 1}/${numRounds(g)}）` : ''}`;
 }
-export function gPrompt(g, name) {
+export function gPrompt(g, name0) {
+  const name = unitName(g, name0); const un = g.tu || g.unit;
   if (g.phase === 'ended') return g.result?.text ?? '';
   if (g.wait) return g.wait;
   if (g.tm && (g.phase === 'guess' || (g.phase === 'vote' && String(g.actKey).endsWith('b')))) { const L = wnTeams(g).filter((x) => x.ps.some((u) => g.actors?.[u])).map((x) => x.name).join('・'); return g.phase === 'guess' ? `${L}：少数派が多数派のお題を当てれば逆転` : `決選投票（${L}）`; }
-  if (g.kind === 'word') return g.phase === 'talk' ? 'お題は言わずに話す' : g.phase === 'guess' ? `${name(g.voted)}さんは少数派 → 多数派のお題を当てれば逆転`
-    : String(g.actKey).endsWith('b') ? `決選投票（${arr0(g.cands).map(name).join('・')}）` : '投票：少数派だと思う人を1人';
+  if (g.kind === 'word') return g.phase === 'talk' ? 'お題は言わずに話す' : g.phase === 'guess' ? `${name(g.voted)}${un ? '' : 'さん'}は少数派 → 多数派のお題を当てれば逆転`
+    : String(g.actKey).endsWith('b') ? `決選投票（${arr0(g.cands).map(name).join('・')}）` : un ? '投票：少数派だと思うチームを1つ' : '投票：少数派だと思う人を1人';
   if (g.phase === 'rank') return '自分の段をタップ（1＝いちばん小さい）';
   if (g.phase === 'result') return g.endsAt ? `まもなく次の回（${(g.round ?? 1) + 1}/${numRounds(g)}）` : '司会が次の回へ進めます';
   return `お題：${g.theme ?? ''}`;

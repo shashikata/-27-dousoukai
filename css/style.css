@@ -1885,3 +1885,15 @@ body.screen .s-fillhead .s-timer { flex: 1 1 22vw; } body.screen .s-fillhead:has
 .tb-sw { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 10px 0 0; font-size: .9rem; } .tb-sw > span { min-width: 0; } .tb-sw small { display: block; color: var(--text-2); font-size: .74rem; }
 .tb-seg { flex: none; display: grid; grid-template-columns: 1fr 1fr; gap: 3px; padding: 3px; border-radius: 12px; background: var(--fill); }
 .tb-seg button { min-height: 40px; padding: 0 14px; border: 0; border-radius: 9px; background: none; color: var(--text-2); font: inherit; font-weight: 600; white-space: nowrap; cursor: pointer; } .tb-seg button.on { background: var(--accent); color: var(--on-accent); }
+/* 点数に入れない人（人数の差をならす） */
+.benchrow { display: flex; flex-wrap: wrap; gap: 6px; } .benchrow .repsel { flex: 1 1 100%; } .benchgap { margin: 12px 0 0; padding: 12px; border-radius: 14px; background: var(--fill); } .benchgap p { margin: 0 0 8px; font-size: .9rem; }
+.team .row .tn { flex: 1 1 90px; min-width: 0; } .team .row .muted { white-space: nowrap; font-size: .85rem; } .team .row b { white-space: nowrap; } .team .chip small { margin-left: 5px; }
+/* 運営メモの入れ替え */
+.memo-h { align-items: center; gap: 6px; } .memo-h .memo-t { min-width: 0; } .memo-h .btn { flex: none; } .memo-mv { min-width: 40px; padding-inline: 0; } .memo-mv:disabled { opacity: .3; }
+.memo-grip { flex: none; display: grid; place-items: center; width: 34px; height: 40px; margin-left: -8px; color: var(--text-3); cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; } .memo.dragging { opacity: .45; }
+/* ロビーのチーム分け：代表者の札 */
+.s-tl li small.tl-rep { padding: .1em .5em; border-radius: .5em; color: var(--accent); box-shadow: inset 0 0 0 1px rgba(var(--accent-rgb), .6); }
+/* ワード人狼（1チーム＝1人）：席が少ないので大きく。いちばん上の席が見出しに当たらないように下げる */
+.sx.unit .sx-table { margin-top: 5vh; }
+.sx.unit .sx-av { width: 5vw; height: 5vw; font-size: 2.4vw; } .sx.unit .sx-seat { width: 15vw; } .sx.unit .sx-seat b { font-size: 2.1vw; } .sx.unit .sx-seat em { font-size: 1.7vw; }
+.sx.unit.has-side .sx-av { width: 4.4vw; height: 4.4vw; font-size: 2vw; } .sx.unit.has-side .sx-seat { width: 11vw; } .sx.unit.has-side .sx-seat b { font-size: 1.6vw; }
