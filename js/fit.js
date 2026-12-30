@@ -41,17 +41,19 @@ const spill = (el) => el.scrollHeight > el.clientHeight + 2;
 const bkey = (b) => `${b.textContent}|${b.clientWidth}|${b.clientHeight}|${b.scrollHeight}|${b.querySelectorAll('*').length}`;
 function fitBoxes() {
   let did = false;
-  for (const b of document.querySelectorAll(BOXES)) {
-    if (!b.clientHeight || b._k === bkey(b)) continue;
-    did = true; zoomKids(b, 1); for (let k = 0.93; k > 0.3 && spill(b); k -= 0.07) zoomKids(b, k);
-    b._k = bkey(b);
+  const groups = new Map(); // チームの枠（.sx-tg の中）は、いちばん小さい倍率にそろえる（枠ごとに字の大きさが変わらないように）
+  for (const b of document.querySelectorAll(BOXES)) { const g = b.closest('.sx-tg') || b; if (!groups.has(g)) groups.set(g, []); groups.get(g).push(b); }
+  for (const L of groups.values()) {
+    if (L.every((b) => !b.clientHeight || b._k === bkey(b))) continue;
+    did = true; for (const b of L) zoomKids(b, 1); for (let k = 0.93; k > 0.3 && L.some(spill); k -= 0.07) for (const b of L) zoomKids(b, k);
+    for (const b of L) b._k = bkey(b);
   }
   return did;
 }
 // 大画面：中身が画面の高さからはみ出すときは、問題文 → 全体の順に縮める
 function fitStage() {
   const st = document.getElementById('stage'); if (!st || !st.clientHeight || st._k === bkey(st)) return false;
-  const qs = [...st.querySelectorAll('.s-qtext')]; for (const el of qs) el.style.removeProperty('font-size'); if (st._z) zoomKids(st, 1); st._z = false;
+  const qs = [...st.querySelectorAll('.s-qtext:not(.sm), .s-fillhead .s-qtext')]; /* 発表の小さい問題文は、縮めても高さが空かないので触らない */ for (const el of qs) el.style.removeProperty('font-size'); if (st._z) zoomKids(st, 1); st._z = false;
   if (spill(st)) {
     const base = qs.map((el) => parseFloat(getComputedStyle(el).fontSize));
     for (let k = 0.92; k > 0.6 && spill(st) && qs.length; k -= 0.08) qs.forEach((el, i) => { el.style.fontSize = `${(base[i] * k).toFixed(1)}px`; });

@@ -4,10 +4,10 @@
 //   wwAct|nmAct/{key}/{pid}        : { k: 回（actKey）, v: 投票先・お題の答え・順位, at }。本人と司会だけが読める。締め切りまで入れ直せる
 //   wnUndo/{kind}                  : 1つ前の場面に戻すための記録（司会だけ。秘密も入るので game には置かない）
 //   wnWords/word/{id}: { a, b }    : 司会が足した言葉の組（司会だけ）
-import { esc } from './common.js?v=my9skbpx';
-import { teamOn, teamName } from './ui.js?v=my9skbpx';
-import { UNIT_MIN, unitList, unitOf, unitName, unitVotes, wnTeams, subG, nmBest, WORD_PAIRS, WORD_MIN, NUM_MIN, gArr, wList, gTop, wwStart, nmStart, numPicks, gForwardFn, gAutoFn, gForceEnd, wwGuessEnd, wwWinLose, numRankOn, numRounds, gPhaseText, gPrompt, G_LABEL, G_DESC, wordTopicPick, gPick, NUM_THEMES } from './wn.js?v=my9skbpx';
-import { timeHTML, revealHTML, histHTML, boardHTML, startWnTicker } from './wnview.js?v=my9skbpx';
+import { esc } from './common.js?v=my9uiv3z';
+import { teamOn, teamName } from './ui.js?v=my9uiv3z';
+import { UNIT_MIN, unitList, unitOf, unitName, unitVotes, wnTeams, subG, nmBest, WORD_PAIRS, WORD_MIN, NUM_MIN, gArr, wList, gTop, wwStart, nmStart, numPicks, gForwardFn, gAutoFn, gForceEnd, wwGuessEnd, wwWinLose, numRankOn, numRounds, gPhaseText, gPrompt, G_LABEL, G_DESC, wordTopicPick, gPick, NUM_THEMES } from './wn.js?v=my9uiv3z';
+import { timeHTML, revealHTML, histHTML, boardHTML, startWnTicker } from './wnview.js?v=my9uiv3z';
 
 const P = { word: { g: 'ww', sec: 'wwSec', act: 'wwAct' }, num: { g: 'nm', sec: 'nmSec', act: 'nmAct' } };
 const UNDO_MAX = 5;
@@ -228,7 +228,7 @@ export function initWN(c) {
     const chip = (p) => `<button class="chip ${off.has(p) ? '' : 'on'}" data-act="wn-pp" data-pid="${p}">${esc(c.nameOf(p))}</button>`; const noT = list ? ppl.filter((p) => T.members?.[p] == null) : [];
     const teamBox = teamOn(T) ? `<div class="wn-grp">${k === 'num' ? `<div class="wn-gh">遊ぶチーム<small>タップで外す・入れる</small></div><div class="seg">${Array.from({ length: T.n || 2 }, (_, i) => `<button class="btn sm ${inT(i) ? 'on' : ''}" aria-pressed="${inT(i)}" data-act="wn-team" data-k="${k}" data-t="${i}">${esc(teamName(T, i))}</button>`).join('')}</div>` : ''}${pt ? `<p class="hint">${one ? `${esc(teamName(T, pt[0]))}だけで1つのテーブルで遊びます。` : ''}選んでいないチームの人のスマホは、今の画面のままです。</p>` : ''}${k === 'word' ? field('遊び方', sel('tmode', [['unit', '1チーム＝1人'], ['split', 'チームの中だけ'], ['solo', '1人ずつ']], wMode())) + (un ? '<p class="hint">チームごとに同じお題を配ります。少数派のチーム（人狼）だけ、ちがうお題です。話し合いは全体で、投票はチームで1票（チームの中でいちばん多かった票）。点は、勝ったチームの全員に入ります。</p>' : '') : one ? '' : field('チームごとに分かれて遊ぶ', tog('team', bt))}${bt && !one && k === 'num' ? field('いちばん当たったチームの全員に', sel('win', [[0, 'なし'], [30, '+30点'], [50, '+50点'], [100, '+100点'], [200, '+200点']], o.win)) : ''}
       ${bt && !one ? `<p class="hint">${k === 'word' ? 'チームの中だけで話して投票します。少数派の人数は1チームあたり。言葉は全チーム同じ組です。' : 'チームごとに数字を配り、チームの中だけで並びます。お題と時間は全チーム共通です。順位表を埋める設定のとき、正解の割合で勝ちを決めます。'}</p>` : ''}</div>` : '';
-    const pick = `${teamBox}<div class="wn-grp"><div class="wn-gh">遊ぶ人（${ps.length}人）<small>タップで外す・入れる</small></div>${list ? Array.from({ length: T.n || 2 }, (_, i) => { if (!inT(i)) return ''; const m = ppl.filter((p) => T.members?.[p] === i); return `<h3 class="wn-th">${esc(teamName(T, i))}（${m.filter((p) => !off.has(p)).length}人）</h3><div class="chips">${m.map(chip).join('') || '<span class="muted">まだだれもログインしていません</span>'}</div>`; }).join('') + (noT.length ? `<p class="muted">チームなしで遊ばない人：${noT.map((p) => esc(c.nameOf(p))).join('・')}</p>` : '') : ''}<div class="chips">${list ? '' : ppl.map(chip).join('') || '<span class="muted">ログインしている人がまだいません</span>'}</div>
+    const pick = `<div class="wn-grp"><div class="wn-gh"><small>タップで外す・入れる</small></div>${list ? Array.from({ length: T.n || 2 }, (_, i) => { if (!inT(i)) return ''; const m = ppl.filter((p) => T.members?.[p] === i); return `<h3 class="wn-th">${esc(teamName(T, i))}（${m.filter((p) => !off.has(p)).length}人）</h3><div class="chips">${m.map(chip).join('') || '<span class="muted">まだだれもログインしていません</span>'}</div>`; }).join('') + (noT.length ? `<p class="muted">チームなしで遊ばない人：${noT.map((p) => esc(c.nameOf(p))).join('・')}</p>` : '') : ''}<div class="chips">${list ? '' : ppl.map(chip).join('') || '<span class="muted">ログインしている人がまだいません</span>'}</div>
       <div class="row gap"><button class="btn sm ghost" data-act="wn-pp-all">全員を入れる</button></div></div>`;
     let body;
     if (k === 'word') {
@@ -256,9 +256,13 @@ export function initWN(c) {
         <details class="qjump" data-keep="wnthemes"><summary>用意したお題（${NUM_THEMES.length}）</summary><div class="chips">${NUM_THEMES.map((t) => `<button class="chip" data-act="wn-theme" data-t="${esc(t)}">${esc(t)}</button>`).join('')}</div></details>
         <p class="hint">数字を、重ならないように1人に1つずつ配ります。自動の司会がオンのときは、制限時間になると次へ進みます。「みんなで順位表を埋める」がオンのときは、話し合いのあと、全員のスマホに同じ順位表（1番目＝いちばん小さい）が出ます。一人ずつ自分が入る段をタップして埋め（ほかの人がどこに入ったかも見えます）、答え合わせで一人ずつ正解（○）・不正解（×）を出します。1つの段には1人しか入れません（自分の段をもう一度押すと外れるので、入れ替えもできます）。全員が入ったあとも、時間までは話し合って動かせます。時間になると答え合わせへ進みます（早く締め切るときは「締め切って答え合わせ」）。遊ぶ回数を2回以上にすると、答え合わせのあと新しい数字を配り直して続けます（2回目からのお題は、まだ使っていないものから自動で選びます。自動の司会がオフのときは「次の回へ」で進めます）。</p></div>`;
     }
-    return `<p class="hint">${G_DESC[k]}</p>${pick}${body}
+    // 初期の設定のまま始められるので、始めるボタンを上に。遊ぶ人と設定は開いて直す
+    const sum = k === 'word' ? `話し合い${o.talkMin}分・投票${o.voteSec}秒・言葉は${o.mode === 'pick' ? '自分で決める' : 'ランダム'}` : `${+o.limitMin ? `${o.limitMin}分` : '時間制限なし'}・1〜${o.max}・${o.rounds}回`;
+    return `<p class="hint">${G_DESC[k]}</p>${teamBox}
       <p class="wn-err ${err ? 'bad' : ''}">${esc(err || `${ps.length}人で遊びます。`)}</p>
-      <button class="btn primary big" data-act="wn-start" data-k="${k}" ${err ? 'disabled' : ''}>配って始める</button>`;
+      <button class="btn primary big" data-act="wn-start" data-k="${k}" ${err ? 'disabled' : ''}>配って始める</button>
+      <details class="qjump wn-fold" data-keep="wnppl-${k}"><summary>遊ぶ人（${ps.length}人）</summary>${pick}</details>
+      <details class="qjump wn-fold" data-keep="wnset-${k}" ${k === 'word' && o.mode === 'pick' && err ? 'open' : ''}><summary>設定<small>${esc(sum)}</small></summary>${body}</details>`;
   }
   let bookQ = '';
   function bookHTML() {
@@ -291,10 +295,14 @@ export function initWN(c) {
     const cnt = k === 'word' ? gTop(ps.map(v)).counts : null; const minorW = cnt ? [...cnt].sort((a, b) => a[1] - b[1])[0]?.[0] : null;
     return `<div class="wx-card"><div class="wx-label">${k === 'word' ? 'みんなのお題（司会だけ）' : 'みんなの数字（小さい順・司会だけ）'}</div><div class="wx-rv">${order.map((u) => `<div class="wx-rv-row ${k === 'word' && v(u) === minorW ? 'hl' : ''}"><span>${esc(nm(u))}</span><b>${esc(String(v(u)))}${k === 'word' && v(u) === minorW ? '（少数派）' : ''}</b></div>`).join('')}</div></div>`;
   }
+  // 進めるボタン：押したときに見えていた場面のままで、場面が変わって0.8秒たっているときだけ効かせる（2度押しで1つ余分に進むのを防ぐ）
+  const seen = {};
+  const sceneKey = (g) => `${g.key}:${g.step || 0}:${g.phase}:${g.round || 0}`;
+  const canGo = (k, d) => { const g = gOf(k); return !!g?.key && (d.s == null || d.s === sceneKey(g)) && (seen[k]?.s !== sceneKey(g) || Date.now() - seen[k].at > 800); };
   function panel(k) {
-    const g = gOf(k);
+    const g = gOf(k); if (g?.key && seen[k]?.s !== sceneKey(g)) seen[k] = { s: sceneKey(g), at: Date.now() };
     if (!g?.key) return `<div class="card"><h2>${G_LABEL[k]}</h2>${setupHTML(k)}</div>`;
-    const btn = (label, act, cls = 'primary') => `<button class="btn ${cls}" data-act="${act}" data-k="${k}">${label}</button>`;
+    const btn = (label, act, cls = 'primary') => `<button class="btn ${cls}" data-act="${act}" data-k="${k}" data-s="${sceneKey(g)}">${label}</button>`;
     let next = '';
     if (k === 'word') next = g.phase === 'talk' ? btn('話し合いを終えて投票へ', 'wn-next') : g.phase === 'vote' ? btn('開票する', 'wn-next')
       : g.phase === 'guess' ? `${btn('締め切って判定する', 'wn-next')}${g.tm ? wnTeams(g).filter((x) => g.tr?.[`t${x.t}`]?.guess).map((x) => `<span class="wn-hm">${esc(x.name)} <button class="btn sm" data-act="wn-hit" data-k="word" data-t="${x.t}">当たり</button><button class="btn sm" data-act="wn-miss" data-k="word" data-t="${x.t}">はずれ</button></span>`).join('') : `${btn('当たりにする（逆転）', 'wn-hit', 'sm')}${btn('はずれにする', 'wn-miss', 'sm')}`}` : '';
@@ -303,7 +311,7 @@ export function initWN(c) {
     const L = gArr(undo[k]); const canUndo = L.length && !g.settled && JSON.parse(L[L.length - 1].g || '{}').key === g.key;
     const ctl = `<div class="wn-grp"><div class="wn-gh">場面の操作</div><div class="row wrap gap">
       <button class="btn sm" data-act="wn-undo" data-k="${k}" ${canUndo ? '' : 'disabled'}>◀ 1つ前の場面に戻す${canUndo ? `（${L.length}）` : ''}</button>
-      ${live(g) ? `<button class="btn sm" data-act="wn-next" data-k="${k}">進める ▶</button>` : ''}</div>
+      ${live(g) ? `<button class="btn sm" data-act="wn-next" data-k="${k}" data-s="${sceneKey(g)}">進める ▶</button>` : ''}</div>
       ${live(g) && (g.endsAt || g.paused != null) ? `<div class="row wrap gap"><button class="btn sm" data-act="wn-time" data-k="${k}" data-ms="10000">+10秒</button><button class="btn sm" data-act="wn-time" data-k="${k}" data-ms="30000">+30秒</button><button class="btn sm" data-act="wn-time" data-k="${k}" data-ms="60000">+1分</button><button class="btn sm" data-act="wn-pause" data-k="${k}">${g.paused != null ? '再開' : 'タイマーを止める'}</button></div>` : ''}
       ${live(g) ? `<button class="btn sm ghost" data-act="wn-force" data-k="${k}">ここで終える（答えを公開）</button>` : ''}
       <p class="hint">戻すと、その場面の投票・回答はやり直し（最大5回。点を配ったあとは戻せない）。</p></div>`;
@@ -315,9 +323,9 @@ export function initWN(c) {
     return `<div class="card wn-panel"><div class="qhead"><span class="qno">${G_LABEL[k]}</span><span class="phase">${esc(gPhaseText(g))}</span>${timeHTML(g, db.now())}</div>
       <p class="qtext">${esc(gPrompt(g, name))}</p>${c.destBar(k)}${c.driverNote()}
       ${g.opts?.auto && live(g) ? '<p class="hint">自動の司会がオン：全員がそろうか時間切れで次へ進みます（この端末を開いたままにしてね）。</p>' : ''}
-      <div class="row wrap gap">${next}<button class="btn sm ${showAns ? 'on' : ''}" data-act="wn-ans">${showAns ? '答えを隠す' : '答えを見る'}</button></div>
+      <div class="row wrap gap">${live(g) ? `${next}<button class="btn sm ${showAns ? 'on' : ''}" data-act="wn-ans">${showAns ? '答えを隠す' : '答えを見る'}</button>` : btn('もう一度遊ぶ（設定へ）', 'wn-again')}</div>
       ${topic}${progressHTML(k, g)}${nb}${secretsHTML(k, g)}${each(g, (s) => (g.tm && s.result && g.phase === 'ended' ? `<p class="wn-tr">${esc(s.result.text)}</p>` : '') + revealHTML(s, name) + histHTML(s, name))}${settled}${ctl}${log}
-      <div class="row wrap gap">${live(g) ? '' : `<button class="btn primary" data-act="wn-again" data-k="${k}">もう一度遊ぶ（設定へ）</button>`}<button class="btn sm ghost" data-act="wn-clear" data-k="${k}">${G_LABEL[k]}を片付ける（みんな元の画面へ）</button></div></div>`;
+      <div class="row wrap gap"><button class="btn sm ghost" data-act="wn-clear" data-k="${k}">${G_LABEL[k]}を片付ける（みんな元の画面へ）</button></div></div>`;
   }
   // 参加者の状況の一覧
   function status(k) {
@@ -345,15 +353,15 @@ export function initWN(c) {
       case 'wn-book-add': { const x = document.getElementById('wnBookA')?.value.trim().slice(0, 30); const y = document.getElementById('wnBookB')?.value.trim().slice(0, 30); if (!x || !y || x === y) { toast('違う2つの言葉を入れてね'); return true; } await db.set(`wnWords/word/${db.key()}`, { a: x, b: y }); toast('足しました'); return true; }
       case 'wn-book-del': await db.set(`wnWords/word/${d.id}`, null); return true;
       case 'wn-start': await start(d.k); return true;
-      case 'wn-next': { const g = gOf(k); const fn = g && gForwardFn(g); if (fn) await step(k, fn); return true; }
-      case 'wn-hit': await step('word', wwGuessEnd, true, d.t != null ? +d.t : null); return true;
-      case 'wn-miss': await step('word', wwGuessEnd, false, d.t != null ? +d.t : null); return true;
+      case 'wn-next': { if (!canGo(k, d)) return true; const g = gOf(k); const fn = g && gForwardFn(g); if (fn) await step(k, fn); return true; }
+      case 'wn-hit': if (!canGo('word', d)) return true; await step('word', wwGuessEnd, true, d.t != null ? +d.t : null); return true;
+      case 'wn-miss': if (!canGo('word', d)) return true; await step('word', wwGuessEnd, false, d.t != null ? +d.t : null); return true;
       case 'wn-force': if (confirm('ここで終えて答えを公開しますか？')) await step(k, gForceEnd); return true;
       case 'wn-undo': await undoStep(k); return true;
       case 'wn-time': await addTime(k, +d.ms); return true;
       case 'wn-pause': await pause(k); return true;
       case 'wn-ans': showAns = !showAns; c.render(); return true;
-      case 'wn-again': { const g = gOf(k); if (!g?.key) return true; await db.update('', { [`game/${P[k].g}`]: null, [`${P[k].sec}/${g.key}`]: null, [`${P[k].act}/${g.key}`]: null, [`wnUndo/${k}`]: null }); return true; }
+      case 'wn-again': { const g = gOf(k); if (!g?.key || !canGo(k, d)) return true; await db.update('', { [`game/${P[k].g}`]: null, [`${P[k].sec}/${g.key}`]: null, [`${P[k].act}/${g.key}`]: null, [`wnUndo/${k}`]: null }); return true; }
       case 'wn-clear': await clear(k); return true;
       case 'wn-topic-rnd': { const g = gOf('word'); await db.set('game/ww/topic', wordTopicPick(g.topicCat ?? 'any', g.topic)); return true; }
       case 'wn-topic-set': { const t = document.getElementById('wnTopicIn')?.value.trim().slice(0, 80); if (t) await db.set('game/ww/topic', t); return true; }

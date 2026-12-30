@@ -18,7 +18,7 @@ setTimeout(() => {
 </script>
 <!-- 開いたとき、動きの JS が読まれる前に中身を見せない（g-ready で外す。付け忘れても2.6秒で出る） -->
 <style>@media (prefers-reduced-motion:no-preference){@supports (clip-path:circle(1px at 0 0)){html:not(.g-ready) :is(#main,#tabBody){animation:g-pre 2.6s step-end both}}}@keyframes g-pre{from{opacity:0}to{opacity:1}}</style>
-<link rel="stylesheet" href="css/style.css?v=my9skbpx">
+<link rel="stylesheet" href="css/style.css?v=my9uiv3z">
 </head>
 <body class="host">
 <header class="topbar">
@@ -41,6 +41,7 @@ setTimeout(() => {
  <div class="run-grid">
   <div class="run-main">
    <div class="modebar" id="modebar"></div>
+   <div class="side-jump" id="sideJump" aria-label="下の道具へ飛ぶ"><button class="btn sm" type="button" data-jump="award">ポイント付与</button><button class="btn sm" type="button" data-jump="timer">タイマー</button><button class="btn sm" type="button" data-jump="team">チーム戦</button><button class="btn sm" type="button" data-jump="song">曲</button><button class="btn sm" type="button" data-jump="screen">大画面</button></div>
    <div id="runPanel"></div>
    <div class="modebar mb2" id="modebar2"></div>
    <div id="runPanel2" hidden></div>
@@ -124,7 +125,7 @@ setTimeout(() => {
 
 <section id="tab-roster" class="tab" hidden>
   <div class="card">
-    <h2>名簿</h2>
+    <div class="row between"><h2>名簿</h2><button class="btn sm ros-jump" type="button" onclick="document.getElementById('rosterCard').scrollIntoView()">名簿一覧へ</button></div>
     <p class="hint">番号と名前をそのまま打って「名簿を保存」。Enter で次の人へ進む。ログインは <b>ID＝06＋番号</b>（3番なら 0603）、<b>パスワード＝番号を2回</b>（0303）。</p>
     <div class="rt-h" aria-hidden="true"><span>番号</span><span>名前</span><span>ID / パス</span><span></span></div>
     <div id="rosterTable"></div>
@@ -136,7 +137,7 @@ setTimeout(() => {
     </details>
     <div class="rt-save"><span class="muted" id="rtState"></span><button class="btn primary" data-act="roster-save">名簿を保存</button></div>
   </div>
-  <div class="card">
+  <div class="card" id="rosterCard">
     <h2>名簿一覧 <span id="claimCount" class="muted"></span></h2>
     <p class="hint">スマホを替えた人は、新しいスマホでもう一度ログインすれば引き継がれる（前のスマホは自動でログアウト）。ニックネーム・クイズ参加・投票候補は押すと切り替わる。</p>
     <div id="rosterList"></div>
@@ -199,7 +200,7 @@ setTimeout(() => {
   <div class="card danger">
     <h2>リセット</h2>
     <button class="btn" data-act="reset-scores">点数をすべて0にする</button>
-    <button class="btn" data-act="reset-all">ゲームを最初から（点数・回答・ビンゴを消す。名簿と問題は残る）</button>
+    <button class="btn" data-act="reset-all">ゲームを最初から（点数・回答・ビンゴを消す。名簿・問題・チーム分けは残る）</button>
   </div>
 </section>
 
@@ -271,7 +272,7 @@ setTimeout(() => {
   </form>
 </dialog>
 
-<script type="module" src="js/host.js?v=my9skbpx"></script>
+<script type="module" src="js/host.js?v=my9uiv3z"></script>
 <div id="scrModal" class="scr-modal" hidden><div class="scr-bar"><b id="scrTitle">大画面</b><button class="btn sm" type="button" id="scrFs">全画面</button><button class="btn sm" type="button" id="scrClose">閉じる</button></div><div class="scr-fit"><iframe id="scrFrame" title="大画面"></iframe></div></div>
 </body>
 </html>

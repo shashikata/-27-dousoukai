@@ -437,8 +437,8 @@ body.screen {
 .s-queue { display: flex; flex-wrap: wrap; gap: 1vw; }
 .s-queue div { font-size: 2.3vw; font-weight: 600; background: var(--material); padding: .45em 1.1em; border-radius: 999px; animation: rise .35s ease-out; box-shadow: inset 0 0 0 1px var(--sep); }
 .s-queue div span { color: var(--text-2); margin-right: .6em; font-weight: 500; font-variant-numeric: tabular-nums; }
-.s-queue div.now { background: var(--accent); box-shadow: none; }
-.s-queue div.now span { color: rgba(255,255,255,.7); }
+.s-queue div.now { background: var(--accent); color: var(--on-accent); box-shadow: none; }
+.s-queue div.now span { color: var(--on-accent); opacity: .7; }
 .s-queue div.out { color: var(--text-3); text-decoration: line-through; }
 .s-mhstat { min-height: 14vh; display: flex; flex-direction: column; gap: 1vh; }
 .s-answerer { font-size: 2.6vw; font-weight: 500; color: var(--text-2); }
@@ -457,7 +457,7 @@ body.screen {
 .s-rbar { height: 1.4vh; background: var(--fill); border-radius: 99px; overflow: hidden; }
 .s-rbar i { display: block; height: 100%; width: calc(var(--w) * 100%); background: var(--c); border-radius: 99px; animation: grow 1.1s cubic-bezier(.2,.8,.2,1); }
 @keyframes grow { from { width: 0; } }
-.s-rrow.dim { opacity: .28; }
+.s-rrow.dim { opacity: .55; }
 .s-rrow.correct .lbl::after { content: '正解'; font-size: .5em; font-weight: 600; color: #000; background: var(--text); padding: .2em .7em; border-radius: 999px; letter-spacing: .05em; }
 .s-fast { margin-top: 5vh; display: flex; gap: 2.4vw; align-items: baseline; flex-wrap: wrap; font-size: 1.6vw; }
 .s-fast span { color: var(--text-2); font-weight: 500; }
@@ -759,7 +759,7 @@ body.screen.withimg #stage { inset: 0 auto auto 0; width: calc(50vw / .6); heigh
 .vc.vpk small { color: inherit; opacity: .75; }
 .vc .vrk { position: absolute; top: 5px; right: 8px; font-style: normal; font-size: .7rem; font-weight: 600; }
 .vc.vpk { padding-right: 34px; }
-.vpick { position: sticky; bottom: 8px; margin-top: 12px; padding: 10px 12px; border-radius: 14px; background: rgba(28, 28, 30, .82); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); border: 1px solid var(--sep); display: grid; gap: 8px; }
+.vpick { position: sticky; bottom: 8px; margin-top: 12px; padding: 10px 12px; border-radius: 14px; background: #1c1c1e; border: 1px solid var(--sep); display: grid; gap: 8px; }
 .vpicks { margin: 0; display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: .9rem; }
 .vpicks em { font-style: normal; color: var(--text-2); }
 .vmine { line-height: 1.8; }
@@ -1419,6 +1419,8 @@ input.num.time { width: auto; min-width: 7.5em; }
 .qb-head .btn { white-space: nowrap; }
 @media (max-width: 700px) {
   #rosterList .srow > span:first-child { flex: 1 1 100%; }
+  #scorePanel .srow > span:first-child { flex: 1 1 calc(100% - 5em); }
+  #scorePanel .srow > b + .btn { margin-left: auto; }
 }
 /* PC：進行以外のタブは読みやすい幅に。設定は2列 */
 @media (min-width: 1200px) {
@@ -1447,7 +1449,7 @@ input.num.time { width: auto; min-width: 7.5em; }
 .tab-n { display: inline-block; min-width: 1.5em; margin-left: 5px; padding: 0 .4em; border-radius: 999px; background: var(--accent); color: var(--on-accent); font-size: .78em; font-weight: 600; text-align: center; }
 /* スマホ・タブレット：動く中身の上でぼかしを重ねない（iPhone で全面が曇って見えるのを防ぐ） */
 html.lite :is(#main, #tabBody) :is(*, .card) { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
-html.lite .vpick { background: rgba(28, 28, 30, .97); }
+html.lite .vpick { background: #1c1c1e; }
 html.lite .glx > i { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
 #gl0 { position: absolute; left: 16px; top: 50%; width: 0; height: 0; } /* ガラスの動きが広がり始める所（左上） */
 /* ---- リレー：人数ぶんの列に分ける。往復は上の段が行き、下の段が帰り ---- */
@@ -1509,7 +1511,7 @@ button.np { cursor: pointer; } button.np:active { background: color-mix(in srgb,
 .rt-add { margin: 8px 0; }
 .rt-save { position: sticky; bottom: 0; z-index: 2; display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 12px -4px 0; padding: 10px 4px; background: #17151d; border-top: .5px solid var(--sep); }
 .rt-save .btn { margin: 0; }
-@media (max-width: 480px) { .rt-h, .rt { grid-template-columns: 50px minmax(0, 1fr) 84px 32px; gap: 6px; } }
+@media (max-width: 480px) { .rt-h, .rt { grid-template-columns: 50px minmax(0, 1fr) 52px 32px; gap: 6px; } .rt-id { line-height: 1.25; overflow-wrap: anywhere; font-size: .74rem; } }
 
 /* ---- 全員の○×（司会） ---- */
 .mk-bar { margin: 12px 0 0; display: grid; gap: 6px; }
@@ -1978,3 +1980,31 @@ body.screen .tkc section { padding: 1.4vh 1.2vw; border-radius: 1vw; border-top-
 .rteam::before { content: ''; width: .6em; height: .6em; border-radius: 50%; background: var(--tc); }
 body.screen .rteam { font-size: 1.7vw; } .s-rteams { display: flex; justify-content: center; align-items: center; flex-wrap: wrap; gap: 1vw; margin: 1vh 0; font-size: 2vw; color: var(--text-2); } body.screen .s-rteams .rteam { font-size: 2.8vw; }
 .s-relay.cols > .tmd, .fp.tmd { border-top: .5vh solid var(--tc); }
+/* ---- 全画面の点検での手直し ---- */
+/* 司会スマホ：よく使う道具への近道と、プレビューを後ろへ */
+.side-jump, .ros-jump { display: none; }
+@media (max-width: 899.98px) {
+  .side-jump { display: flex; gap: 6px; overflow-x: auto; margin: 0 0 10px; scrollbar-width: none; } .side-jump .btn { flex: none; margin: 0; min-height: 36px; padding-inline: 10px; font-size: .8rem; }
+  .side-card { scroll-margin-top: 112px; }
+  #tab-run .run-mid { display: contents; } #tab-run .live-box { order: 3; margin-top: 0; }
+}
+@media (max-width: 999.98px) { .ros-jump { display: inline-flex; } #rosterCard { scroll-margin-top: 112px; } }
+.wn-fold > summary small { margin-left: .8em; color: var(--text-2); font-weight: 400; } .wn-fold { margin-top: 12px; } .wn-grp > .seg { gap: 6px; }
+.btn.big > small { display: block; font-size: .72em; font-weight: 500; }
+.aloud.stop { padding: 8px 14px; }
+@media (max-width: 520px) { .qstats.five { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; } .qstats.five .qstat { padding: 6px 3px; } .qstats.five .of { display: none; } }
+button.pchk[data-act="paid"] { position: relative; } button.pchk[data-act="paid"]::before { content: ''; position: absolute; inset: -6px -12px; }
+/* リレーの休憩中は「回答中」を出さない */
+.rl-hold { display: none; } .rl-rest:not(:empty) + .card .rl-live { display: none; } .rl-rest:not(:empty) + .card .rl-hold { display: block; }
+/* 大富豪：低い画面でも手札の2段目まで見えるように */
+@media (max-height: 700px) {
+  .dfg .bb-round { height: 176px; } .dfg .bb-seat .bb-mini { display: none; } .dfg .bb-msg { min-height: 44px; padding-top: 0; }
+  .dfg .dfg-btns .btn { min-height: 40px; padding-block: 6px; margin: 0; } .dfg-hand.two .bb-hand { padding-top: 12px; } .dfg .bb-me { padding-bottom: 12px; }
+}
+/* 大画面 */
+.s-tl-how { text-align: right; font-size: 1.7vw; line-height: 1.5; } .s-tl-how b { color: var(--text); font-weight: 600; } .s-tl-how small { font-size: 1.4vw; }
+.sb-who { margin: 1vh 0 0; width: 44vw; text-align: center; font-size: 2.2vw; font-weight: 500; line-height: 1.35; } .sb-who b { color: #fff; font-weight: 600; } .s-baba.big .sb-seat em { font-size: .85em; }
+.s-baba:is(.n5, .n6):not(.big) .sb-fan { height: 3.2vw; } .s-baba:is(.n5, .n6):not(.big) .sb-fan i { width: 1.8vw; height: 2.6vw; } .s-baba:is(.n5, .n6):not(.big) .sb-fan i + i { margin-left: -1.2vw; }
+.s-baba:is(.n5, .n6):not(.big) .sb-seat { font-size: 1.45vw; } .s-baba:is(.n5, .n6):not(.big) .sb-seat b { max-width: 7.5vw; } .s-baba:is(.n5, .n6):not(.big) .sb-felt { left: 18%; right: 18%; } .s-baba:is(.n5, .n6) .sb-no { font-size: 1.3vw; top: auto; bottom: 0; left: -1.6vw; }
+.sx-tb .num-cmp-none { display: none; } .sx-tb .num-cmp-card .wx-label small { white-space: nowrap; }
+.s-tkt.n4 div { flex-basis: 40%; }

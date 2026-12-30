@@ -1,7 +1,7 @@
 // ワード人狼・数字ならべの表示（スマホ・大画面・司会で共通の部品）。27旅行のアプリの画面に合わせている
-import { esc } from './common.js?v=my9skbpx';
-import { TEAM_COLORS } from './ui.js?v=my9skbpx';
-import { unitG, unitOf, unitName, wnTeams, subG, gArr, numRounds, numMax, gPhaseText, gPrompt, gPhaseShort, G_EN, G_LABEL } from './wn.js?v=my9skbpx';
+import { esc } from './common.js?v=my9uiv3z';
+import { TEAM_COLORS } from './ui.js?v=my9uiv3z';
+import { nmBest, unitG, unitOf, unitName, wnTeams, subG, gArr, numRounds, numMax, gPhaseText, gPrompt, gPhaseShort, G_EN, G_LABEL } from './wn.js?v=my9uiv3z';
 
 // 残り時間（data-wn-ends をティッカーが書き換える）。止めている間は「停止中」
 export function timeHTML(g, now) {
@@ -115,10 +115,10 @@ export function phoneHTML(raw, o) {
     let body = '<p class="muted">…</p>';
     if (sec && g.kind === 'word') body = `<div class="wx-sc-en">YOUR WORD</div><div class="wx-big">${esc(sec.word)}</div><p class="wx-desc">${g.unit ? 'チーム全員が同じお題。少数派のチームかどうかはわからない' : '少数派かどうかは自分ではわからない'}</p>`;
     if (sec && g.kind === 'num') body = `<div class="wx-sc-en">YOUR NUMBER ・ 1–${numMax(g)}</div><div class="wx-big">${sec.number}</div>${g.theme ? `<p class="wx-desc">THEME ・ ${esc(g.theme)}</p>` : ''}`;
-    const need = !shown && live && !o.flipN;
+    const need = !shown && live && !o.flipN && !(canPick && g.kind === 'word');
     card = `<div class="wx-secret ${shown ? 'open' : 'covered'} ${o.flip ? (shown ? 'flip' : 'flip-back') : ''} ${need ? 'need' : ''}">
-      ${shown ? body : '<button class="wx-reveal-btn" data-act="wn-show"><span class="wx-lock">●</span><span>TAP TO REVEAL</span><small>周りに見られないように</small></button>'}
-      ${shown && live && !numCheck ? '<button class="wx-hide" data-act="wn-hide">HIDE</button>' : ''}</div>`;
+      ${shown ? body : `<button class="wx-reveal-btn" data-act="wn-show"><span class="wx-lock">●</span><span>${g.kind === 'word' ? 'タップでお題を見る' : 'タップで自分の数字を見る'}</span><small>周りに見られないように</small></button>`}
+      ${shown && live && !numCheck ? '<button class="wx-hide" data-act="wn-hide">隠す</button>' : ''}</div>`;
   }
   // 操作
   let ops = '';
@@ -155,18 +155,19 @@ export function phoneHTML(raw, o) {
 // 大画面（チームごと）：チームの枠を横に並べる。話し合い・投票は名前、順位表は段、終わったら答え
 function teamScreenHTML(g, name, now) {
   const live = g.phase !== 'ended'; const T = wnTeams(g); const big = Math.max(...T.map((x) => x.ps.length));
+  const best = !live && g.kind === 'num' && g.opts?.rank !== false ? nmBest(g).best.map((x) => x.name) : []; // 勝ちの点が0だと g.best は残らないので、ここでも計算する
   const box = (x) => {
     const s = subG(g, x.t); const act = live && g.actKey ? x.ps.filter((u) => g.actors?.[u]) : []; const dn = act.filter((u) => g.done?.[u]).length; const mi = new Set(gArr(s.minors));
     let body;
     if (g.kind === 'num' && g.phase === 'rank') body = boardHTML(s, g.board || {}, name);
     else if (g.kind === 'num' && g.reveal) body = revealHTML(s, name);
     else body = `<div class="sx-tn">${x.ps.map((u) => `<span class="${live && g.done?.[u] ? 'done' : ''} ${!live && mi.has(u) ? 'minor' : ''}">${esc(name(u))}${!live && g.reveal?.[u] != null ? `<em>${esc(String(g.reveal[u]))}${mi.has(u) ? ' ★' : ''}</em>` : ''}</span>`).join('')}</div>`;
-    const won = !live && g.best && String(g.best).split('・').includes(x.name);
+    const won = !live && best.includes(x.name);
     return `<div class="sx-tb ${won ? 'won' : ''}" style="--tc:${TEAM_COLORS[x.t % 6]}"><h2><span class="tdot"></span>${esc(x.name)}${act.length ? `<small><b>${dn}</b> / ${act.length}人</small>` : won ? '<small>勝ち</small>' : ''}</h2>${s.wait ? `<p class="sx-tr">${g.phase === 'guess' ? '投票が終わりました' : '開票が終わりました'}</p>` : !live && s.result?.text && g.kind === 'word' ? `<p class="sx-tr">${esc(s.result.text)}</p>` : ''}${body}</div>`;
   };
   const topic = g.kind === 'word' && g.phase === 'talk' && g.topic ? `<p class="sx-topic">${esc(g.topic)}</p>` : '';
   return `<div class="sx teams ph-${g.phase}"><div class="sx-head"><span class="s-sub">${G_LABEL[g.kind]}${g.tname ? `　${esc(g.tname)}` : ''}　${esc(gPhaseText(g))}</span>${timeHTML(g, now)}</div>
-    <p class="sx-prompt">${esc(g.kind === 'num' && !live ? (g.best ? `${g.best}の勝ち！` : g.result?.text || '') : gPrompt(g, name))}</p>${topic}
+    <p class="sx-prompt">${esc(g.kind === 'num' && !live ? (best.length ? `${best.join('・')}の勝ち！` : '答え合わせ') : gPrompt(g, name))}</p>${topic}
     <div class="sx-tg" style="--n:${T.length};--m:${big}">${T.map(box).join('')}</div></div>`;
 }
 // ---- 大画面（秘密は出さない）
