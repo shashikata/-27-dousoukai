@@ -65,8 +65,12 @@ function fitAll(n = 0) {
   if (L.length) { fitText(L); for (const el of L) { seen.set(el, sig(el)); el.style.textOverflow = 'clip'; } }
   if (document.body.classList.contains('screen') && (fitBoxes() | fitStage()) && n < 3) fitAll(n + 1); // 箱を縮めると幅が変わるので、字をもう一度合わせる
 }
+// 描き替えた直後は、字を縮める前の高さが一瞬短くなって、スクロールの位置が上へ飛ぶ。合わせ終わるまで前の高さを保つ
+const held = new Set();
+export function holdHeight(el) { const h = el.offsetHeight; if (!h) return; el.style.minHeight = `${h}px`; held.add(el); later(); }
+export function fitNow() { try { fitAll(); } finally { for (const el of held) el.style.minHeight = ''; held.clear(); } }
 let raf = 0;
-const later = () => { if (!raf) raf = requestAnimationFrame(() => { raf = 0; fitAll(); }); };
+const later = () => { if (!raf) raf = requestAnimationFrame(() => { raf = 0; fitNow(); }); };
 export function startFit() {
   new MutationObserver(later).observe(document.body, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['hidden', 'class', 'open'] });
   addEventListener('resize', later); addEventListener('load', () => { sel = ''; later(); }); document.fonts?.ready.then(later);

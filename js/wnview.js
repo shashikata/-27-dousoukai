@@ -1,7 +1,7 @@
 // ワード人狼・数字ならべの表示（スマホ・大画面・司会で共通の部品）。27旅行のアプリの画面に合わせている
-import { esc } from './common.js?v=my8z3e5a';
-import { TEAM_COLORS } from './ui.js?v=my8z3e5a';
-import { wnTeams, subG, gArr, numRounds, numMax, gPhaseText, gPrompt, gPhaseShort, G_EN, G_LABEL } from './wn.js?v=my8z3e5a';
+import { esc } from './common.js?v=my9gndn0';
+import { TEAM_COLORS } from './ui.js?v=my9gndn0';
+import { wnTeams, subG, gArr, numRounds, numMax, gPhaseText, gPrompt, gPhaseShort, G_EN, G_LABEL } from './wn.js?v=my9gndn0';
 
 // 残り時間（data-wn-ends をティッカーが書き換える）。止めている間は「停止中」
 export function timeHTML(g, now) {
@@ -15,6 +15,7 @@ export function startWnTicker(nowFn) {
 }
 // 席は左 → 上 → 右に並べる（自分は下の札の場所）
 export function seatPos(k, n) {
+  if (n > 5) { const d = (2 * k) / (n - 1) - 1; return { x: 50 + d * 43, y: 58 - Math.sqrt(1 - d * d * 0.72) * 46 }; } // 人数が多いときは横を等間隔に（席の幅 --sw と合わせて重ならないように）
   const a = Math.PI * (1 + (k + 1) / (n + 1));
   return { x: 50 + Math.cos(a) * 44, y: 58 + Math.sin(a) * 46 };
 }
@@ -143,7 +144,7 @@ export function phoneHTML(g, o) {
     <div class="wx-top"><b>${G_LABEL[g.kind]}</b><small>${g.team ? `<span class="tdot" style="--tc:${TEAM_COLORS[g.teamNo % 6]}"></span>${esc(g.team)}` : G_EN[g.kind]}</small><span class="wx-ph">${esc(gPhaseText(g))} ${timeHTML(g, now)}</span></div>
     <p class="wx-prompt">${esc(gPrompt(g, name))}</p>
     ${set}
-    ${flat ? `<div class="wx-flat ${canPick && !mine ? 'need' : ''}">${hubHTML(g, shown, numCheck)}${g.kind === 'num' && g.phase === 'rank' ? '' : `<div class="wx-names">${seatHTML}</div>`}</div>` : `<div class="bb-round wx-round ${seats.length > 7 ? 'crowd' : ''} ${canPick && !mine ? 'need' : ''}"><div class="bb-oval"></div>${seatHTML}${hubHTML(g, shown, numCheck)}</div>`}
+    ${flat ? `<div class="wx-flat ${canPick && !mine ? 'need' : ''}">${hubHTML(g, shown, numCheck)}${g.kind === 'num' && g.phase === 'rank' ? '' : `<div class="wx-names">${seatHTML}</div>`}</div>` : `<div class="bb-round wx-round ${seats.length > 7 ? 'crowd' : ''} ${canPick && !mine ? 'need' : ''}" style="--sw:${(84 / (seats.length - 1 || 1)).toFixed(2)}%"><div class="bb-oval"></div>${seatHTML}${hubHTML(g, shown, numCheck)}</div>`}
     <div class="bb-me wx-me">${card}${ops}</div></div>`;
 }
 

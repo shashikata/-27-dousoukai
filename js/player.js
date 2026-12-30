@@ -1,14 +1,14 @@
 // 参加者画面（スマホ）。answers / buzz に書くだけで、判定は司会画面が行う。
-import { initDB } from './db.js?v=my8z3e5a';
-import { $, esc, arr, loginKey, normPass, bingoCard, bingoStatus, bingoLetter, keepAwake } from './common.js?v=my8z3e5a';
-import { repWord, teamSubs, teamAt, SHAPES, typeName, connBanner, toast, minhayaShown, startTicker, view, ranking, rosterList, visibleDrawn, choiceHTML, dispName, stateKey, phoneMode, drawTimer, drawEnd, teamScores, teamName, TEAM_COLORS, shrinkImage, qimgLoader , infoHTML, barAttrs, secAttrs, qTimerSource, fuwa, gReady, relaySeq, secUnit, limText , onlyOf , relayNow, isNums } from './ui.js?v=my8z3e5a';
+import { initDB } from './db.js?v=my9gndn0';
+import { $, esc, arr, loginKey, normPass, bingoCard, bingoStatus, bingoLetter, keepAwake } from './common.js?v=my9gndn0';
+import { repWord, teamSubs, teamAt, SHAPES, typeName, connBanner, toast, minhayaShown, startTicker, view, ranking, rosterList, visibleDrawn, choiceHTML, dispName, stateKey, phoneMode, drawTimer, drawEnd, teamScores, teamName, TEAM_COLORS, shrinkImage, qimgLoader , infoHTML, barAttrs, secAttrs, qTimerSource, fuwa, gReady, relaySeq, secUnit, limText , onlyOf , relayNow, isNums } from './ui.js?v=my9gndn0';
 qTimerSource(() => S.game?.q);
-import { cardHTML, SUITS, rankLabel } from './baba.js?v=my8z3e5a';
-import { check, canPlay, TITLES } from './dfg.js?v=my8z3e5a';
-import { GlassKit } from './glass.js?v=my8z3e5a';
-import { startFit } from './fit.js?v=my8z3e5a';
+import { cardHTML, SUITS, rankLabel } from './baba.js?v=my9gndn0';
+import { check, canPlay, TITLES } from './dfg.js?v=my9gndn0';
+import { GlassKit } from './glass.js?v=my9gndn0';
+import { startFit } from './fit.js?v=my9gndn0';
 startFit();
-import { phoneHTML, startWnTicker } from './wnview.js?v=my8z3e5a';
+import { phoneHTML, startWnTicker } from './wnview.js?v=my9gndn0';
 
 const S = { roster: undefined, claims: undefined, game: undefined, settings: undefined, scores: undefined, bingo: undefined };
 const main = $('#main');
@@ -596,6 +596,7 @@ function watchBaba(pid) {
 const initial = (pid) => [...(nameOf(pid) || '?')][0];
 // 席の配置：自分は下。ほかの人は左→上→右の順（引く向きと同じ時計回り）
 function babaSeatPos(k, n) {
+  if (n > 3) { const d = (2 * k) / (n - 1) - 1; return { x: 50 + d * 43, y: 58 - Math.sqrt(1 - d * d * 0.72) * 46 }; } // 横は等間隔（席の幅＝CSS の .crowd と合わせて、名前と札が隣にかぶらない）
   const a = Math.PI * (1 + (k + 1) / (n + 1)); // π〜2π（左→上→右）
   return { x: 50 + Math.cos(a) * 44, y: 58 + Math.sin(a) * 46 };
 }
@@ -659,7 +660,7 @@ function renderBaba(pid) {
     }).join('')}</div>` : '<p class="bb-empty">手札なし</p>';
     return `<div class="bb ${myTurn ? 'myturn' : ''} ${victim ? 'victim' : ''}">
       <div class="bb-msg">${msg}</div>
-      <div class="bb-round ${ring.length > 5 ? 'crowd' : ''}"><div class="bb-oval"></div>${seatHTML}
+      <div class="bb-round ${ring.length > 4 ? 'crowd' : ''}" style="--sw:${(84 / (ring.length - 1 || 1)).toFixed(2)}%"><div class="bb-oval"></div>${seatHTML}
         <div class="bb-center"><div class="bb-pile" data-pile>${discard > 0 ? '<span class="pc back"></span><span class="pc back"></span>' : ''}</div><small>捨て札 ${discard}枚</small></div></div>
       ${pick}
       <div class="bb-me" data-seat="${pid}"><div class="bb-mehead"><span class="bb-av">${esc(initial(pid))}</span>${esc(nameOf(pid))}<small>${hand.length}枚</small>${hand.length > 1 && !myTurn ? (aim != null && aim >= 0 ? '<button class="btn sm ghost" disabled>狙われ中はシャッフルでけへん</button>' : '<button class="btn sm ghost" data-act="baba-shuf">シャッフル</button>') : ''}</div>${mine}</div>
@@ -794,7 +795,7 @@ function renderDfg(pid) {
     return `<div class="bb dfg ${myTurn ? 'myturn' : ''}">
       <div class="bb-msg">${msg}</div>
       <div class="dfg-flags">${t.rev ? '<span class="hot">革命中</span>' : ''}<span>${t.round || 1}回目</span></div>
-      <div class="bb-round ${ring.length > 5 ? 'crowd' : ''}"><div class="bb-oval"></div>${seatHTML}
+      <div class="bb-round ${ring.length > 4 ? 'crowd' : ''}" style="--sw:${(84 / (ring.length - 1 || 1)).toFixed(2)}%"><div class="bb-oval"></div>${seatHTML}
         <div class="bb-center dfg-center" data-pile>${fieldHTML}</div></div>
       ${exHTML}
       <div class="bb-me" data-seat="${pid}"><div class="bb-mehead"><span class="bb-av">${esc(initial(pid))}</span>${esc(nameOf(pid))}<small>${hand.length}枚</small>${myTitle ? `<em class="dfg-title">${myTitle}</em>` : ''}</div>${btns}${mine}</div>

@@ -1551,8 +1551,8 @@ button.np { cursor: pointer; } button.np:active { background: color-mix(in srgb,
 @media (max-width: 700px) { .qsel-to.wrap { flex-wrap: nowrap; overflow-x: auto; } .qsel-to .btn { flex: none; white-space: nowrap; } }
 .qb-head .row .btn { padding-inline: 11px; margin: 0; }
 #qList .qrow { padding: 5px 0; gap: 6px; } #qList .qrow .qt { flex: 1 1 90px; font-size: .93rem; } #qList .qrow .qn { width: 1.3em; }
-#qList .qtx { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
-#qList .qt small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } #qList .qt em { font-style: normal; font-weight: 600; color: var(--accent); margin-right: 6px; }
+#qList .qtx { overflow-wrap: anywhere; }
+#qList .qsum { flex: 1 1 100%; padding: 0 4px 2px 20px; color: var(--text-2); font-size: .74rem; line-height: 1.4; overflow-wrap: anywhere; cursor: grab; } #qList .qsum em { font-style: normal; font-weight: 600; color: var(--accent); margin-right: 6px; }
 #qList .qbtns .btn { margin: 0; padding-inline: 9px; white-space: nowrap; } #qList .qbtns.more { flex: 1 1 100%; justify-content: flex-end; }
 #qList .qrow.cur { background: color-mix(in srgb, var(--accent) 16%, transparent); border-radius: 10px; }
 .qz-right .qsec { padding-inline: 8px; } .qz-right .qsec-b .btn { padding-inline: 8px; }
@@ -1872,8 +1872,7 @@ body.screen.withimg #stage#stage { padding-top: calc(4vh / .6); } body.screen.wi
 .who .tname { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; } .who .nm { flex: 0 1 auto; min-width: 0; } .who .pts, .who .tdot { flex: none; } #me { max-height: 40px; }
 .st .nm { padding-right: 2.7rem; }
 .acards.own .acard > b { flex: 1 1 50%; width: auto; min-width: 0; } .acards.own .acard > :not(b):not(i):not(input) { min-width: 0; overflow-wrap: anywhere; max-width: 55%; }
-#qList .qt small { font-size: .74rem; }
-.bb-round:not(.crowd) .bb-nm { max-width: 76px; }
+.bb-round:not(.crowd) .bb-nm { max-width: 74px; }
 .s-center { justify-content: safe center; }
 .sb-seat { width: max-content; }
 body.screen .s-fillhead .s-timer { flex: 1 1 22vw; } body.screen .s-fillhead:has(.s-timer) .s-qtext { order: 9; flex: 1 1 100%; font-size: min(2.2vw, 4vh); line-height: 1.25; }
@@ -1881,3 +1880,8 @@ body.screen .s-fillhead .s-timer { flex: 1 1 22vw; } body.screen .s-fillhead:has
 .fp b { font-size: min(2.6vw, calc(11vw / var(--n) + .6vw)); line-height: 1.15; }
 .s-mini:has(.mn-t:nth-of-type(4)) { width: 30vw; }
 @media (max-width: 520px) { body.player #me:has(.tname) { display: grid; grid-template-columns: auto minmax(0, auto) auto; gap: 0 6px; padding-block: 3px; } #me:has(.tname) .nm { grid-area: 1 / 2; max-width: none; line-height: 1.25; text-align: left; } #me:has(.tname) .tname { grid-area: 2 / 2; font-size: .72rem; line-height: 1.25; } #me:has(.tname) .tdot { grid-area: 1 / 1 / 3 / 2; align-self: center; } #me:has(.tname) .pts { grid-area: 1 / 3 / 3 / 4; align-self: center; } body.player .topbar:has(#me:not([hidden])) .endc { white-space: normal; max-width: 5em; line-height: 1.2; flex: none; } }
+.bb-round.crowd[style*="--sw"] .bb-seat { width: var(--sw); margin-left: calc(var(--sw) / -2); } .bb-round.crowd[style*="--sw"] .bb-seat em { padding: 0 3px; font-size: 8.5px; letter-spacing: -.02em; } .bb-round.crowd[style*="--sw"] .bb-ct { white-space: nowrap; font-size: 9.5px; }
+/* 大画面のチームの点数：出す／出さない */
+.tb-sw { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 10px 0 0; font-size: .9rem; } .tb-sw > span { min-width: 0; } .tb-sw small { display: block; color: var(--text-2); font-size: .74rem; }
+.tb-seg { flex: none; display: grid; grid-template-columns: 1fr 1fr; gap: 3px; padding: 3px; border-radius: 12px; background: var(--fill); }
+.tb-seg button { min-height: 40px; padding: 0 14px; border: 0; border-radius: 9px; background: none; color: var(--text-2); font: inherit; font-weight: 600; white-space: nowrap; cursor: pointer; } .tb-seg button.on { background: var(--accent); color: var(--on-accent); }
