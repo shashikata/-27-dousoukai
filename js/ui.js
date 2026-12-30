@@ -1,5 +1,5 @@
 // 3画面で共通の表示まわり
-import { esc, arr } from './common.js?v=my9opv5v';
+import { esc, arr } from './common.js?v=my9pm2f2';
 
 // その人のスマホに出す画面。司会が「始める」で配信した画面（game/assign/{pid}）。phoneFollow なら司会のモードに合わせる
 export function phoneMode(game, pid) {
@@ -42,7 +42,21 @@ export const SHAPES = [
   { cls: 'c2', mark: '●', name: '黄' },
   { cls: 'c3', mark: '■', name: '緑' },
 ];
-export const TYPE_SHORT = { choice: '4択', buzzer: '早押し', free: '自由記述', own: '人ごと', majority: '多数派', minhaya: 'みんはや', relay: 'リレー', points: 'ポイント', hint: 'ヒント当て' };
+export const TYPE_SHORT = { choice: '4択', buzzer: '早押し', free: '自由記述', own: '人ごと', majority: '多数派', minhaya: 'みんはや', relay: 'リレー', points: 'ポイント', hint: 'ヒント当て', moji: '文字を持ち寄る', uniq: 'かぶったらアウト', same: '心を1つに' };
+// チームで答える問題。問題では type:'moji'|'uniq'|'same'、出すと game/q は type:'free'＋tk（答え方・締切は自由記述と同じ）
+export const TK_RULE = { moji: '1人ずつ届く文字を持ち寄って、1つの言葉にしよう', uniq: 'チームで相談して、全員ちがう答えを書こう', same: '相談なし。チームで同じ答えをそろえよう' };
+export const tkRule = (q) => (q.tk === 'uniq' && q.one ? 'チームで1つだけ答えよう。ほかのチームとかぶったらアウト' : q.tk === 'uniq' && q.vs ? '1人1つ答えよう。ほかのチームのだれかとかぶったらアウト' : TK_RULE[q.tk]);
+// 全員の解答をチームごとに並べた一覧（game/q/board。司会が「大画面に全員の解答を出す」で書く）。○×は発表してから
+export function boardHTML(q, nameOf) {
+  const L = arr(q.board); const rv = q.phase === 'reveal'; const r = q.result || {}; const big = L.length === 1; const mx = Math.max(1, ...L.map((t) => arr(t.a).length));
+  return `<div class="s-board ${big ? 'one' : ''}" style="--c:${big ? (mx > 20 ? 4 : mx > 10 ? 3 : 2) : L.length > 4 ? 3 : L.length};--fs:${big ? (mx > 20 ? 1.6 : 1.9) : L.length > 4 ? 1.4 : mx > 9 ? 1.5 : mx > 6 ? 1.75 : 2}vw">${L.map((t) => `<section style="--tc:${t.i == null || t.i < 0 ? 'var(--sep)' : TEAM_COLORS[t.i % 6]}">${big ? '' : `<h4>${esc(t.n)}</h4>`}<ul>${arr(t.a).map((x) => { const no = x.v == null; const hit = rv && r.gains?.[x.p] > 0; return `<li class="${no ? 'none' : !rv ? '' : hit ? 'ok' : 'ng'}"><small>${esc(nameOf(x.p))}</small><b>${no ? '−' : esc(x.v)}</b>${rv && !no ? `<i>${hit ? '○' : r.dup?.[x.p] ? 'かぶり' : '×'}</i>` : ''}</li>`; }).join('')}</ul></section>`).join('')}</div>`;
+}
+// 発表：チームごとの箱（game/q/result/tm）。only を渡すと、そのチームだけ
+export function tkCards(q, nameOf, only) {
+  const L = arr(q?.result?.tm).filter((t) => only == null || t.i === only); const mk = { ok: '○', dup: 'かぶり', ng: '×' };
+  return `<div class="tkc k-${q.tk} n${Math.min(L.length, 6)}">${L.map((t) => { const a = arr(t.a); return `<section class="${t.ok ? 'ok' : 'ng'}" style="--tc:${TEAM_COLORS[t.i % 6]}"><h4><b>${esc(t.n)}</b><em>${q.tk === 'moji' ? (t.ok ? `${t.r}番` : '×') : q.tk === 'uniq' ? (q.one ? (t.ok ? '○' : arr(t.a)[0]?.s === 'dup' ? 'かぶり' : '×') : `${t.c || 0} / ${t.m}人`) : t.ok && t.c === t.m ? 'そろった' : `${t.c || 0} / ${t.m}人`}</em></h4>
+    ${q.tk === 'moji' ? `<p>${t.ok ? `${esc(nameOf(t.by))} が正解` : '時間切れ'}</p>` : `<ul>${a.map((x) => `<li class="${x.s}">${esc(x.t)}${q.tk === 'uniq' ? q.one ? '' : `<small>${mk[x.s] || ''}</small>` : `<small>${x.n}人</small>`}</li>`).join('') || '<li class="ng">回答なし</li>'}</ul>`}</section>`; }).join('')}</div>`;
+}
 
 // 接続が切れたら「再接続中…」を出す（つながる前の一瞬はちらつかないよう少し待つ）
 export function connBanner(db) {
@@ -386,7 +400,7 @@ export function infoHTML(info, roster, paid, { edit = '', me = null, compact = f
 export const DUMMIES = Array.from({ length: 7 }, (_, i) => ({ pid: `_t${i + 1}`, name: `テスト${i + 1}` }));
 export const isDummy = (p) => /^_t[1-7]$/.test(p || '');
 export const dummyRow = (p) => (isDummy(p) ? DUMMIES[+p.slice(2) - 1] : undefined);
-export const typeName = (q) => `${q?.first ? `早押し 正解${q.first}人まで` : q?.goal && q.type === 'free' ? `ヒント 正解${q.goal}人まで` : TYPE_SHORT[q?.own ? 'own' : q?.type] || ''}${q?.test ? '（テスト）' : ''}`;
+export const typeName = (q) => `${q?.first ? `早押し 正解${q.first}人まで` : q?.goal && q.type === 'free' ? `ヒント 正解${q.goal}人まで` : TYPE_SHORT[q?.own ? 'own' : q?.tk || q?.type] || ''}${q?.test ? '（テスト）' : ''}`;
 // 早押しで記入に移ったあと（game/q/fw）は、発表までは押された所までの問題文だけを出す
 export const shownText = (q) => { const t = q?.text || ''; return q?.fw && q.readStart && q.phase !== 'reveal' ? `${t.slice(0, q.readOffset || 0)}${(q.readOffset || 0) < t.length ? '…' : ''}` : t; };
 // 上から順に開くヒント（game/q/hints＝開いた分だけ、hn＝全部でいくつ）。[data-hints] の中身だけを描き替えるので、入力中の文字は消えない

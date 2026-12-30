@@ -7,5 +7,8 @@ export const SAMPLE_QS = [
   { type: 'minhaya', text: '【例】日本の都道府県のうち、面積が一番大きいのはどこ？', accept: ['北海道', 'ほっかいどう'], limit: 20, points: 100, penalty: 0, cps: 6 },
   { type: 'relay', text: '【例】干支（えと）を全部言え！', accept: ['ね', 'うし', 'とら', 'う', 'たつ', 'み', 'うま', 'ひつじ', 'さる', 'とり', 'いぬ', 'い', '子', '丑', '寅', '卯', '辰', '巳', '午', '未', '申', '酉', '戌', '亥'], runners: 5, limit: 30, points: 100 },
   { type: 'hint', text: '【例】お題を当てろ！（答えを言うのは禁止）', accept: ['修学旅行'], limit: 60, points: 100 },
+  { type: 'moji', text: '【例】乗り物の名前は？', accept: ['しんかんせん', '新幹線'], limit: 60, points: 100 },
+  { type: 'uniq', text: '【例】信号機の色は？', accept: ['赤／あか', '青／あお／緑／みどり', '黄色／黄／きいろ／き'], limit: 40, points: 100 },
+  { type: 'same', text: '【例】おにぎりの具といえば？', accept: ['鮭／さけ／しゃけ'], limit: 30, points: 100 },
   { type: 'points', text: '【例】ジャンケン大会！ 最後まで勝ち残った人に点', limit: 20, points: 100 },
 ];

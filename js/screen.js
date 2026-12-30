@@ -1,14 +1,14 @@
 // 大画面（プロジェクター用）。読むだけで、何も書き込まない。
-import { initDB } from './db.js?v=my9opv5v';
-import { $, esc, arr, bingoLetter, keepAwake, normalizeAnswer } from './common.js?v=my9opv5v';
-import { shownText, fillHints, DUMMIES, dummyRow, senHTML, repWord, teamReps, isBench, teamAt, teamOn, cutOf, bankText, gReady, relayNow as nowOf, relayRest, relaySeq, relayHTML, limText, phoneMode, SCR_LAYOUTS, scrLayout, SCR_AREAS, SHAPES, typeName, connBanner, minhayaShown, startTicker, view, ranking, rosterList, visibleDrawn, pageURL, choiceHTML, dispName, stateKey, drawTimer, drawEnd, teamScores, TEAM_COLORS, qimgLoader, fuwa, barAttrs, secAttrs, qTimerSource , onlyOf , relayNow, fillHTML, bankHTML, numsHTML, isNums, relayWait } from './ui.js?v=my9opv5v';
+import { initDB } from './db.js?v=my9pm2f2';
+import { $, esc, arr, bingoLetter, keepAwake, normalizeAnswer } from './common.js?v=my9pm2f2';
+import { teamName, tkRule, boardHTML, tkCards, shownText, fillHints, DUMMIES, dummyRow, senHTML, repWord, teamReps, isBench, teamAt, teamOn, cutOf, bankText, gReady, relayNow as nowOf, relayRest, relaySeq, relayHTML, limText, phoneMode, SCR_LAYOUTS, scrLayout, SCR_AREAS, SHAPES, typeName, connBanner, minhayaShown, startTicker, view, ranking, rosterList, visibleDrawn, pageURL, choiceHTML, dispName, stateKey, drawTimer, drawEnd, teamScores, TEAM_COLORS, qimgLoader, fuwa, barAttrs, secAttrs, qTimerSource , onlyOf , relayNow, fillHTML, bankHTML, numsHTML, isNums, relayWait } from './ui.js?v=my9pm2f2';
 qTimerSource(() => S.game?.q);
-import { TITLES } from './dfg.js?v=my9opv5v';
-import { cardHTML } from './baba.js?v=my9opv5v';
-import { GlassKit } from './glass.js?v=my9opv5v';
-import { startFit } from './fit.js?v=my9opv5v';
+import { TITLES } from './dfg.js?v=my9pm2f2';
+import { cardHTML } from './baba.js?v=my9pm2f2';
+import { GlassKit } from './glass.js?v=my9pm2f2';
+import { startFit } from './fit.js?v=my9pm2f2';
 startFit();
-import { screenHTML, startWnTicker } from './wnview.js?v=my9opv5v';
+import { screenHTML, startWnTicker } from './wnview.js?v=my9pm2f2';
 
 const S = { roster: undefined, claims: undefined, game: undefined, settings: undefined, scores: undefined, bingo: undefined };
 const stage = $('#stage');
@@ -402,11 +402,12 @@ function renderQuiz(q) {
     const lineup = q.type === 'relay' ? `${relayHTML(q, nameOf, { cls: 'ready', slots: q.runners || 0 })}<p class="s-sub">${q.fill ? `答えは${(q.slotN || 0) - Object.keys(cutOf(q)).length}個　全部出るまで順番に　` : q.back ? `往復で${Math.min(Math.max(arr(q.order).length, q.runners || 0) * 2, isNums(q) ? q.nums - Object.keys(cutOf(q)).length : 999)}回答　` : ''}${isNums(q) ? '番号は自分で選ぶ　' : ''}制限時間 ${limText(q.limit)}</p>${cutHTML(q)}` : '';
     if (q.aloud) return show(`aloud:${q.key}`, () => `<div class="s-center pop">${q.set ? `<p class="s-sub"><span data-qset>${esc(q.set)}</span></p>` : ''}<p class="s-sub">第${q.index + 1}問</p><p class="s-qbig s-aloud">問題を読み上げます</p><p class="s-sub">読み終わったら、ここに問題が出ます</p></div>`);
     const oq = onlyOf(q); const who = oq ? Object.keys(oq).filter((p) => S.roster?.[p]) : [];
-    return show(`ready:${q.key}:${arr(q.order).join()}:${!!q.back}:${!!q.fill}:${q.slotN}:${q.limit}:${q.runners}:${who.join()}:${q.rep || ''}:${q.cutN || 0}:${Object.keys(q.cut || {}).join()}`, () => `<div class="s-center pop ${q.type === 'relay' ? 'relay-ready' : ''}">${q.set ? `<p class="s-sub"><span data-qset>${esc(q.set)}</span></p>` : ''}<p class="s-qbig">第${q.index + 1}問</p><p class="s-sub"><span class="tag t-${q.type}">${typeName(q)}</span></p>${lineup}${who.length ? `<p class="s-sub s-only">${q.rep ? repWord(q.rep) : '答える人'}　<b>${who.length <= 8 ? who.map((p) => { const t = teamAt(S.game?.teams, p); return `${t != null ? `<span class="tdot" style="--tc:${TEAM_COLORS[t % 6]}"></span>` : ''}${esc(nameOf(p))}`; }).join('・') : `${who.length}人`}</b></p>` : ''}</div>`);
+    return show(`ready:${q.key}:${arr(q.order).join()}:${!!q.back}:${!!q.fill}:${q.slotN}:${q.limit}:${q.runners}:${who.join()}:${q.rep || ''}:${q.cutN || 0}:${Object.keys(q.cut || {}).join()}`, () => `<div class="s-center pop ${q.type === 'relay' ? 'relay-ready' : ''}">${q.set ? `<p class="s-sub"><span data-qset>${esc(q.set)}</span></p>` : ''}<p class="s-qbig">第${q.index + 1}問</p><p class="s-sub"><span class="tag t-${q.type}">${typeName(q)}</span></p>${q.tk ? `<p class="s-sub s-only">${tkRule(q)}</p>` : ''}${lineup}${who.length ? `<p class="s-sub s-only">${q.rep ? repWord(q.rep) : '答える人'}　<b>${who.length <= 8 ? who.map((p) => { const t = teamAt(S.game?.teams, p); return `${t != null ? `<span class="tdot" style="--tc:${TEAM_COLORS[t % 6]}"></span>` : ''}${esc(nameOf(p))}`; }).join('・') : `${who.length}人`}</b></p>` : ''}</div>`);
   }
   const timer = q.deadline && q.phase === 'open' ? `<div class="s-timer"><b ${secAttrs(q)}></b><div class="bar"><i ${barAttrs(q)}></i></div></div>` : '';
   const sb = {}; if (S.game?.baba?.sep) for (const t of Object.values(S.game.baba.tables || {})) if (t.turn) for (const p of arr(t.seats)) sb[p] = 1;
   const nClaim = Object.keys(S.claims || {}).filter((p) => S.roster?.[p] && !S.roster[p].noQuiz && !sb[p] && phoneMode(S.game, p) === 'quiz' && (!onlyOf(q) || onlyOf(q)[p])).length + (q.test ? DUMMIES.length : 0); // 司会画面と同じ数え方
+  if (q.board && ['closed', 'judging', 'reveal'].includes(q.phase)) return show(`board:${q.key}:${q.phase}:${JSON.stringify(q.board)}:${JSON.stringify(q.result?.gains || {})}`, () => `${head}<p class="s-qtext sm">${esc(q.text)}</p>${boardHTML(q, nameOf)}`);
   if (q.phase === 'reveal') return renderReveal(q, head);
   const status = q.phase === 'closed' ? '<div class="s-status">締め切り！</div>' : q.phase === 'judging' ? '<div class="s-status">判定中…</div>' : '';
   const hb = q.hn ? '<div class="s-hints" data-hints></div>' : ''; const xl = q.hn ? '' : 'xl'; // 上から順に開くヒント
@@ -418,6 +419,9 @@ function renderQuiz(q) {
         <div class="s-foot">${timer}<div class="s-answered">回答 <b>${q.answeredCount || 0}</b> / ${nClaim}</div>${status}</div>`);
     }
     case 'free':
+      if (q.tk) { const T = S.game?.teams; const tl = q.tk === 'moji' || q.one ? (teamOn(T) ? Array.from({ length: T.n || 2 }, (_, i) => ({ i, n: teamName(T, i) })).filter((t) => q.test || Object.keys(q.only || {}).some((p) => S.claims?.[p] && T.members?.[p] === t.i)) : [{ i: 0, n: '全員' }]) : [];
+        return show(`tk:${q.key}:${q.phase}:${q.answeredCount}:${nClaim}:${JSON.stringify(q.ts || {})}`, () => `${head}<p class="s-qtext ${tl.length ? '' : 'xl'}">${esc(q.text)}</p><p class="s-sub s-only">${tkRule(q)}</p>${tl.length ? `${q.mojiN ? `<div class="s-mojin">${'<i></i>'.repeat(Math.min(q.mojiN, 14))}</div>` : ''}<div class="s-tkt">${tl.map((t) => { const r = q.ts?.[`t${t.i}`]; return `<div class="${r ? 'ok' : ''}" style="--tc:${TEAM_COLORS[t.i % 6]}"><b>${esc(t.n)}</b><span>${r ? (q.one ? '解答ずみ' : `○ ${r}番`) : '相談中'}</span></div>`; }).join('')}</div>` : ''}
+          <div class="s-foot">${timer}${tl.length ? '' : `<div class="s-answered">回答 <b>${q.answeredCount || 0}</b> / ${nClaim}</div>`}${status}</div>`); }
       return show(`open:${q.key}:${q.phase}:${q.answeredCount}:${nClaim}:${q.goal || q.fw ? arr(q.queue).join() : ''}`, () => `${head}${q.fw && q.aloud ? '<p class="s-qtext xl s-heard">読み上げた所までで答えてください</p>' : `<p class="s-qtext ${xl}">${esc(shownText(q))}</p>`}${hb}${q.fw ? `<div class="s-queue">${arr(q.queue).filter((p) => q.only?.[p]).map((p, i) => `<div><span>${i + 1}</span>${esc(nameOf(p))}</div>`).join('')}</div>` : q.goal ? `<div class="s-queue mini"><p class="s-first">正解 <b>${arr(q.queue).length}</b> / ${q.goal}人</p>${arr(q.queue).map((p) => `<div class="hit"><span>○</span>${esc(nameOf(p))}</div>`).join('')}</div>` : ''}
         <div class="s-foot">${timer}<div class="s-answered">回答 <b>${q.answeredCount || 0}</b> / ${q.fw ? Object.keys(q.only || {}).length : nClaim}</div>${status}</div>`);
     case 'buzzer': {
@@ -472,6 +476,8 @@ function renderReveal(q, head) {
       const L = [...rosterList(S.roster), ...(q.test ? DUMMIES : [])].filter((x) => r.own?.[x.pid] || r.said?.[x.pid]); const n = L.length; const cols = n <= 8 ? 2 : n <= 15 ? 3 : n <= 24 ? 4 : 5;
       body = `<p class="s-qtext sm">${esc(q.text)}</p><div class="s-own" style="--c:${cols};--r:${Math.max(3, Math.ceil(n / cols))};--fs:${n <= 8 ? 2.6 : n <= 15 ? 2.2 : 1.7}vw">${L.map((x) => { const hit = r.gains?.[x.pid] > 0; const said = r.said?.[x.pid]; return `<div class="${hit ? 'ok' : said ? 'ng' : 'none'}"><i>${hit ? '○' : said ? '×' : '−'}</i><b>${esc(nameOf(x.pid))}</b><span>${!hit && said ? `<s>${esc(said)}</s> ` : ''}${esc(r.own?.[x.pid] ?? said ?? '')}</span></div>`; }).join('')}</div>
         <p class="s-sub">正解 ${gains.length}人</p>`;
+    } else if (q.tk) {
+      body = `<p class="s-qtext sm">${esc(q.text)}</p>${q.tk === 'moji' ? `<p class="s-answer">${esc(r.answerText || '')}</p>` : ''}${tkCards(q, nameOf)}${arr(r.more).length ? `<p class="s-sub">ほかの正解：${arr(r.more).map(esc).join('、')}${r.moreN > arr(r.more).length ? ' など' : ''}</p>` : ''}`;
     } else if (q.type === 'free') {
       body = `<p class="s-qtext sm">${esc(q.text)}</p><p class="s-answer">${senHTML(r.answerText)}</p>
         <div class="s-groups">${arr(r.groups).map((gr) => `<span class="${gr.ok ? 'ok' : 'ng'}">${gr.ok ? '○' : '×'} ${esc(gr.t)} <small>${gr.n}</small></span>`).join('')}</div>

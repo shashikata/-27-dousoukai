@@ -18,7 +18,7 @@ setTimeout(() => {
 </script>
 <!-- 開いたとき、動きの JS が読まれる前に中身を見せない（g-ready で外す。付け忘れても2.6秒で出る） -->
 <style>@media (prefers-reduced-motion:no-preference){@supports (clip-path:circle(1px at 0 0)){html:not(.g-ready) :is(#main,#tabBody){animation:g-pre 2.6s step-end both}}}@keyframes g-pre{from{opacity:0}to{opacity:1}}</style>
-<link rel="stylesheet" href="css/style.css?v=my9opv5v">
+<link rel="stylesheet" href="css/style.css?v=my9pm2f2">
 </head>
 <body class="host">
 <header class="topbar">
@@ -230,7 +230,7 @@ setTimeout(() => {
       <div class="row wrap gap"><button class="btn sm" type="button" id="ownNo">名簿の番号を全員に入れる</button></div>
       <div class="acards own" id="acOwn"></div>
     </div>
-    <div class="field ac-box" data-for="buzzer free minhaya relay hint"><b>正解</b>
+    <div class="field ac-box" data-for="buzzer free minhaya relay hint moji uniq same"><b>正解</b>
       <p class="hint" id="acHint"></p>
       <div class="acards" id="acAccept" data-word="答え"></div>
       <button class="btn sm" type="button" data-acadd="acAccept">＋ 答えを追加</button>
@@ -250,8 +250,10 @@ setTimeout(() => {
       <label class="field" data-for="buzzer">正解する人数<select name="first"><option value="">1人で終わり</option><option value="3">3人が正解するまで</option><option value="5">5人が正解するまで</option><option value="10">10人が正解するまで</option></select></label>
       <label class="field" data-for="buzzer">何人かのときの答え方<select name="fway"><option value="write">スマホに書く</option><option value="voice">口で順番に</option></select></label>
       <label class="field" data-for="buzzer">書く時間(秒)<input name="limitB" type="number" min="5" max="1800" inputmode="numeric"></label>
+      <label class="field" data-for="uniq">答え方<select name="one"><option value="">1人1つ・同じチームの人とかぶったらアウト</option><option value="vs">1人1つ・ほかのチームとかぶったらアウト</option><option value="1">チームで1つ・ほかのチームとかぶったらアウト</option></select></label>
+      <label class="field" data-for="same">点が入る人<select name="part"><option value="">全員そろったチームだけ</option><option value="1">多くそろった人たち</option></select></label>
       <label class="field" data-for="free">ヒントがあるとき<select name="goal"><option value="">時間で締め切る</option><option value="3">3人が正解するまで</option><option value="5">5人が正解するまで</option><option value="10">10人が正解するまで</option></select></label>
-      <label class="field" data-for="choice majority free own relay hint">制限時間(秒)<input name="limit" type="number" min="5" max="1800" inputmode="numeric"></label>
+      <label class="field" data-for="choice majority free own relay hint moji uniq same">制限時間(秒)<input name="limit" type="number" min="5" max="1800" inputmode="numeric"></label>
       <label class="field">配点<input name="points" type="number" min="0" max="10000" inputmode="numeric"></label>
       <label class="field" data-for="buzzer minhaya">誤答の減点<input name="penalty" type="number" min="0" max="10000" inputmode="numeric"></label>
       <label class="field" data-for="minhaya">表示速度(文字/秒)<input name="cps" type="number" min="1" max="30" inputmode="numeric"></label>
@@ -268,7 +270,7 @@ setTimeout(() => {
   </form>
 </dialog>
 
-<script type="module" src="js/host.js?v=my9opv5v"></script>
+<script type="module" src="js/host.js?v=my9pm2f2"></script>
 <div id="scrModal" class="scr-modal" hidden><div class="scr-bar"><b id="scrTitle">大画面</b><button class="btn sm" type="button" id="scrFs">全画面</button><button class="btn sm" type="button" id="scrClose">閉じる</button></div><div class="scr-fit"><iframe id="scrFrame" title="大画面"></iframe></div></div>
 </body>
 </html>
