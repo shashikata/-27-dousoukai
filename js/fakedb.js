@@ -87,6 +87,7 @@ export function connect(host) {
       remove: (path) => { checkPath(path, 'remove'); return write({ op: 'update', base: '', changes: { [path]: null } }); },
       key: () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8),
       setIfAbsent: (path, v) => send({ op: 'setIfAbsent', path, value: v }).then((r) => r === true),
+      online(path, get) { const put = () => write({ op: 'update', base: '', changes: { [path]: get() } }).catch(() => {}); send({ op: 'bye', path }); put(); return put; },
       onConnected(cb) { setTimeout(() => cb(true), 0); return () => {}; },
     };
   });

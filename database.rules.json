@@ -14,6 +14,19 @@
       ".write": "auth != null && root.child('admins/' + auth.uid).exists()"
     },
 
+    "adminInfo": {
+      ".read": "auth != null && root.child('admins/' + auth.uid).exists()",
+      ".write": "auth != null && root.child('admins/' + auth.uid).exists()"
+    },
+    "online": {
+      ".read": "auth != null && root.child('admins/' + auth.uid).exists()",
+      ".write": "auth != null && root.child('admins/' + auth.uid).exists()",
+      "$uid": {
+        ".write": "auth != null && auth.uid === $uid",
+        "$c": { ".validate": "newData.hasChildren(['k', 'v', 'at']) && newData.child('k').isString() && newData.child('k').val().length <= 2 && newData.child('v').isBoolean() && newData.child('at').val() === now" }
+      }
+    },
+
     "settings": {
       ".read": "auth != null",
       ".write": "auth != null && root.child('admins/' + auth.uid).exists()"

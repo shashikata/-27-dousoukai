@@ -1,5 +1,5 @@
 // データベースの薄いラッパー。本番はFirebase、?fake=host:port のときはテスト用サーバーを使う。
-import { firebaseConfig } from './config.js?v=my9hgesq';
+import { firebaseConfig } from './config.js?v=my9hvzq4';
 
 const params = new URLSearchParams(location.search);
 const fakeHost = params.get('fake');
@@ -9,7 +9,7 @@ let impl;
 export async function initDB() {
   if (impl) return impl;
   if (fakeHost) {
-    const mod = await import('./fakedb.js?v=my9hgesq');
+    const mod = await import('./fakedb.js?v=my9hvzq4');
     impl = await mod.connect(fakeHost);
     return impl;
   }
@@ -44,6 +44,13 @@ export async function initDB() {
     async setIfAbsent(path, v) {
       const res = await L.runTransaction(r(path), (cur) => (cur === null ? v : undefined), { applyLocally: false });
       return res.committed;
+    },
+    // 画面を開いている間だけ値を置く。通信が切れたらサーバーが自動で消す（古い lib.js が残っている端末では何もしない）
+    online(path, get) {
+      if (!L.onDisconnect) return () => {};
+      const put = () => L.set(r(path), get()).catch(() => {});
+      L.onValue(r('.info/connected'), (s) => { if (s.val()) L.onDisconnect(r(path)).remove().then(put, () => {}); });
+      return put;
     },
     onConnected(cb) { return L.onValue(r('.info/connected'), (s) => cb(!!s.val())); },
   };

@@ -32,7 +32,7 @@ wss.on('connection', (ws) => {
   ws.send(JSON.stringify({ op: 'hello', tree, now: Date.now(), uid: 'u' + (++n) + Math.random().toString(36).slice(2, 6) }));
   ws.on('message', (raw) => {
     const m = JSON.parse(raw); const now = Date.now();
-    if (m.op === 'update') {
+    if (m.op === 'bye') { ws.on('close', () => { setAt(split(m.path), null); broadcast({ [m.path]: null }); }); ws.send(JSON.stringify({ op: 'ack', id: m.id, ok: true })); } else if (m.op === 'update') {
       const changes = {};
       for (const [p, v] of Object.entries(m.changes)) changes[[...split(m.base), ...split(p)].join('/')] = resolveTS(v, now) ?? null;
       if (RULES) {

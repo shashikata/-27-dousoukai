@@ -1,15 +1,15 @@
 // 司会画面。判定・集計・得点計算はすべてここで行う。
-import { initDB } from './db.js?v=my9hgesq';
-import { parse, check, has8, sortHand, TITLES } from './dfg.js?v=my9hgesq';
-import { GlassKit } from './glass.js?v=my9hgesq';
-import { startFit, holdHeight, fitNow } from './fit.js?v=my9hgesq';
+import { initDB } from './db.js?v=my9hvzq4';
+import { parse, check, has8, sortHand, TITLES } from './dfg.js?v=my9hvzq4';
+import { GlassKit } from './glass.js?v=my9hvzq4';
+import { startFit, holdHeight, fitNow } from './fit.js?v=my9hvzq4';
 startFit();
-import { SAMPLE_QS } from './samples.js?v=my9hgesq';
-import { initMemo } from './memo.js?v=my9hgesq';
-import { initWN } from './wnhost.js?v=my9hgesq';
-import { cardHTML, deck, deckCount, shuffle, dropPairs, splitTables, seatOrder, nextActive, isJoker, rankOf } from './baba.js?v=my9hgesq';
-import { $, esc, arr, QTYPES, loginKey, normPass, idOf, passOf, pad2, normalizeAnswer, isCorrectText, isOwnRight, speedScore, bingoCard, bingoStatus, bingoLetter, keepAwake } from './common.js?v=my9hgesq';
-import { teamOn, teamAt, isStaff, isBench, teamReps, teamSubs, repPids, repWord, cutOf, gReady, relaySeq, isNums, numsOf, relayWait, relayRest, RELAY_WAIT, RELAY_REST, secUnit, limText, SCR_LAYOUTS, scrLayout, SCR_AREAS, SHAPES, TYPE_SHORT, typeName, connBanner, toast, minhayaShown, startTicker, pageURL, withParams, rosterList, ranking, choiceHTML, dispName as pubDispName, stateKey, phoneMode, SCREEN_NAMES, drawTimer, drawEnd, teamScores, teamName, TEAM_COLORS, shrinkImage, qimgLoader , infoHTML, barAttrs, secAttrs, qTimerSource , ONLY_TYPES, onlyOf , relayNow, bankText } from './ui.js?v=my9hgesq';
+import { SAMPLE_QS } from './samples.js?v=my9hvzq4';
+import { initMemo } from './memo.js?v=my9hvzq4';
+import { initWN } from './wnhost.js?v=my9hvzq4';
+import { cardHTML, deck, deckCount, shuffle, dropPairs, splitTables, seatOrder, nextActive, isJoker, rankOf } from './baba.js?v=my9hvzq4';
+import { $, esc, arr, QTYPES, loginKey, normPass, idOf, passOf, pad2, normalizeAnswer, isCorrectText, isOwnRight, speedScore, bingoCard, bingoStatus, bingoLetter, keepAwake } from './common.js?v=my9hvzq4';
+import { senHTML, trackOnline, openState, teamOn, teamAt, isStaff, isBench, teamReps, teamSubs, repPids, repWord, cutOf, gReady, relaySeq, isNums, numsOf, relayWait, relayRest, RELAY_WAIT, RELAY_REST, secUnit, limText, SCR_LAYOUTS, scrLayout, SCR_AREAS, SHAPES, TYPE_SHORT, typeName, connBanner, toast, minhayaShown, startTicker, pageURL, withParams, rosterList, ranking, choiceHTML, dispName as pubDispName, stateKey, phoneMode, SCREEN_NAMES, drawTimer, drawEnd, teamScores, teamName, TEAM_COLORS, shrinkImage, qimgLoader , infoHTML, barAttrs, secAttrs, qTimerSource , ONLY_TYPES, onlyOf , relayNow, bankText } from './ui.js?v=my9hvzq4';
 qTimerSource(() => S.game?.q);
 
 const S = { admins: undefined, settings: null, roster: null, claims: null, qbank: null, game: null, scores: null, bingo: null, invites: null, secrets: null, results: null, answers: {}, buzz: {} };
@@ -30,7 +30,7 @@ const wn = initWN({ destBar: (k) => destBar(k, false), db, S, toast, render: () 
 let started = false;
 db.sub('admins', (a) => {
   S.admins = a;
-  if (a?.[db.uid]) { if (!started) startAdmin(); } else if (!started) showLogin();
+  if (a?.[db.uid]) { if (!started) startAdmin(); else renderSettings(); } else if (!started) showLogin(); else { location.reload(); return; } // ほかの司会に登録を消された
   gReady();
 });
 
@@ -95,12 +95,12 @@ showSide();
 WIDE.addEventListener?.('change', openWide);
 // Firebase のルールが古いと、新しい機能の書き込みが全部はじかれる。起動時に確かめて、古ければ上に大きく出す
 async function checkRules() {
-  const paths = ['babaAct', 'babaHands', 'dfgAct', 'dfgHands', 'memos', 'memoFiles', 'memoThumbs', 'results', 'hintWord', 'qimg', 'ballots', 'voteLog', 'wwSec', 'wwAct', 'nmSec', 'nmAct', 'wnUndo', 'wnWords', 'paid', 'paidImg', 'songs'];
+  const paths = ['babaAct', 'babaHands', 'dfgAct', 'dfgHands', 'memos', 'memoFiles', 'memoThumbs', 'results', 'hintWord', 'qimg', 'ballots', 'voteLog', 'wwSec', 'wwAct', 'nmSec', 'nmAct', 'wnUndo', 'wnWords', 'paid', 'paidImg', 'songs', 'online', 'adminInfo'];
   const ng = [];
   for (const p of paths) { try { await db.set(`${p}/_rulecheck`, null); } catch (e) { if (/permission|denied/i.test(String(e?.message || e))) ng.push(p); } }
   if (!ng.length) return;
   const el = document.createElement('div'); el.className = 'rule-warn';
-  el.innerHTML = `<b>Firebase のルールが古いままです</b>（${ng.join('・')} が書けない）。ババ抜き・大富豪・メモなどが動きません。<br>
+  el.innerHTML = `<b>Firebase のルールが古いままです</b>（${ng.join('・')} が書けない）。ババ抜き・大富豪・メモなどが動きません（online・adminInfo だけなら、画面を開いてるかの表示と端末の名前が出ないだけ）。<br>
     <a href="https://raw.githubusercontent.com/shashikata/-27-dousoukai/main/database.rules.json" target="_blank" rel="noopener">① ここを全部コピー</a>　<a href="https://console.firebase.google.com/project/dousoukai-d748e/database/dousoukai-d748e-default-rtdb/rules" target="_blank" rel="noopener">② ここに貼って「公開」</a>　→ この画面を更新`;
   document.body.prepend(el);
 }
@@ -112,7 +112,7 @@ function startAdmin() {
   main.hidden = true;
   $('#tabs').hidden = false;
   showTab('run'); $('#qLineBox').open = localStorage.getItem('hostQLine') === '1'; $('#qLineBox').addEventListener('toggle', (e) => localStorage.setItem('hostQLine', e.target.open ? '1' : ''));
-  const subs = { settings: 'settings', roster: 'roster', claims: 'claims', qbank: 'qbank', game: 'game', scores: 'scores', bingo: 'bingo', invites: 'adminInvites', secrets: 'secrets', results: 'results', voteLog: 'voteLog', photoThumbs: 'photoThumbs', photoMeta: 'photoMeta' };
+  const subs = { settings: 'settings', roster: 'roster', claims: 'claims', qbank: 'qbank', game: 'game', scores: 'scores', bingo: 'bingo', invites: 'adminInvites', online: 'online', adminInfo: 'adminInfo', secrets: 'secrets', results: 'results', voteLog: 'voteLog', photoThumbs: 'photoThumbs', photoMeta: 'photoMeta' };
   let songSeen = null; // 届いたら知らせる（開いたときに既にある分は知らせない）
   db.sub('songs', (v) => {
     SONGS = v || {}; const l = songList();
@@ -128,6 +128,7 @@ function startAdmin() {
       onChange(k);
     });
   }
+  trackOnline(db, 'h'); db.update(`adminInfo/${db.uid}`, { ua: deviceName(), at: db.TS }).catch(() => {});
   startTicker(db, tick);
   initMemo(db);
   // 司会の画面が裏のタブ（大画面を前に出してる等）だと、ブラウザがタイマーを1分に1回まで落とす。
@@ -164,12 +165,13 @@ function onChange(k) {
   if (['scores', 'roster', 'claims'].includes(k)) { renderScores(); renderAward(); }
   if (['results', 'roster', 'claims', 'scores'].includes(k)) renderHistory();
   if (k === 'results' && G()?.phase === 'judging') renderRun();
+  if (k === 'online') renderStatus();
   if (k === 'game') renderTimerPanel();
   if (['game', 'roster', 'claims', 'scores'].includes(k)) renderTeams();
   if (k === 'game') setHTML($('#tbSw'), teamBarPick()); // 押している間も待たずに変える
   if (k === 'qbank' || k === 'game') { if (!chipDrag) renderQList(); renderQLine(); }
   if (['roster', 'claims', 'secrets'].includes(k)) renderRoster();
-  if (['settings', 'invites', 'admins'].includes(k)) renderSettings();
+  if (['settings', 'invites', 'online', 'adminInfo'].includes(k)) renderSettings();
   if (['roster'].includes(k)) { renderPaid(); renderSongs(); }
 }
 
@@ -211,8 +213,8 @@ function quizAnswerCard(g) {
   else if (g.type === 'points') body = '<p class="muted">決まった解答はありません。司会が点をあげる人を選びます。</p>';
   else if (g.own) body = `<ul class="qa-list two">${rosterList(S.roster).filter((r) => q.own?.[r.pid]).map((r) => `<li><b>${esc(nameOf(r.pid))}</b><em>${esc(q.own[r.pid])}</em></li>`).join('')}</ul>`;
   else if (!acc.length) body = '<p class="warn">正解が未設定です。右の一覧の「編集」で設定できます</p>';
-  else if (g.type === 'relay') { const st = arr(g.phase === 'reveal' ? g.result?.steps : g.steps); const did = new Set(st.map((x) => x.i).filter((i) => i != null)); const num = g.fill || isNums(g); const ct = cutNow(g, q); body = `<ul class="qa-list two">${acc.map((a, i) => `<li class="${ct[i] != null ? 'cut' : did.has(i) ? 'hit' : ''}"><i>${num ? i + 1 : '・'}</i><b>${esc(num ? bankText(a) : a)}</b></li>`).join('')}</ul>`; const fk = g.fill || !q.opts ? [] : fakesOf(q); if (fk.length) body += `<p class="fk-l"><span class="tag">フェイク</span>${fk.map(esc).join(' ／ ')}</p>`; }
-  else body = `<p class="qa-big">${esc(acc[0])}</p>${acc.length > 1 ? `<p class="muted">これも正解：${acc.slice(1).map(esc).join(' ／ ')}</p>` : ''}`;
+  else if (g.type === 'relay') { const st = arr(g.phase === 'reveal' ? g.result?.steps : g.steps); const did = new Set(st.map((x) => x.i).filter((i) => i != null)); const num = g.fill || isNums(g); const ct = cutNow(g, q); body = `<ul class="qa-list two">${acc.map((a, i) => `<li class="${ct[i] != null ? 'cut' : did.has(i) ? 'hit' : ''}"><i>${num ? i + 1 : '・'}</i><b>${senHTML(num ? bankText(a) : a)}</b></li>`).join('')}</ul>`; const fk = g.fill || !q.opts ? [] : fakesOf(q); if (fk.length) body += `<p class="fk-l"><span class="tag">フェイク</span>${fk.map(senHTML).join(' ／ ')}</p>`; }
+  else body = `<p class="qa-big">${senHTML(acc[0])}</p>${acc.length > 1 ? `<p class="muted">これも正解：${acc.slice(1).map(esc).join(' ／ ')}</p>` : ''}`;
   return `<div class="row between"><h2>${g.type === 'hint' ? 'お題' : '解答'}</h2><span class="muted">司会だけに見えています</span></div>${body}`;
 }
 
@@ -486,6 +488,7 @@ function drawCards(grid, list) {
   });
   for (const e of old.values()) e.remove();
 }
+const PZ_WORD = { away: '別のアプリ・ロック中', shut: '画面を閉じてる' };
 function renderStatus() {
   const el = $('#statusPanel'); if (!el) return;
   const all = rosterList(S.roster);
@@ -493,8 +496,8 @@ function renderStatus() {
   const inn = all.filter((r) => S.claims?.[r.pid]); const out = all.filter((r) => !S.claims?.[r.pid]);
   const m = onQuizTab() && quizSlot() ? 'quiz' : S.game?.mode || 'lobby'; const g = G(); // クイズの画面ではいつもクイズの状況
   let title = '参加者の状況'; let sum = `ログイン <b>${inn.length}</b> / ${all.length}`;
-  const sb = sepBusy();
-  let cell = (r) => (r.noQuiz ? { cls: '', v: 'クイズ見学（タップで参加）', act: 'quiz-toggle' } : { cls: 'done', v: 'ログイン中', act: 'quiz-toggle' });
+  const sb = sepBusy(); const pz = (r) => (loaded.online && S.claims?.[r.pid] ? openState(S.online, S.claims[r.pid], 'p') : ''); // 画面を開いているか（ルールが古いと読めないので出さない）
+  let cell = (r) => (r.noQuiz ? { cls: '', v: 'クイズ見学（タップで参加）', act: 'quiz-toggle' } : { cls: 'done', v: pz(r) === 'on' ? '画面を開いてる' : 'ログイン中', act: 'quiz-toggle' });
   if (m === 'lobby') sum += `　クイズ参加 <b>${quizEligible().length}</b>`;
   if (m === 'quiz' && g) {
     title = `${g.set ? `${esc(g.set)} ` : ''}第${g.index + 1}問の状況`;
@@ -606,8 +609,9 @@ function renderStatus() {
   if (m === 'quiz' && g) { const base = cell; const oo = onlyOf(g); cell = (r) => (r.noQuiz ? { cls: 'off', v: '見学' } : oo && !oo[r.pid] && !(g.phase === 'reveal' && g.result?.gains?.[r.pid]) ? { cls: 'off', v: 'この問題は答えない' } : base(r)); }
   const sorted = m === 'ranking' ? [...inn].sort((a, b) => (S.scores?.[b.pid] || 0) - (S.scores?.[a.pid] || 0)) : inn;
   const revealTap = m === 'quiz' && g?.phase === 'reveal';
-  const card = (r, c0) => { const c = revealTap && !r.noQuiz ? { ...c0, act: 'gain-toggle' } : c0; return `<div class="st ${c.cls || ''} ${mk[r.pid] ? `v-${mk[r.pid]}` : ''}" data-pid="${r.pid}" ${c.act ? `data-act="${c.act}" data-def="${G()?.points ?? 100}" role="button"` : ''}>
-      ${ox[mk[r.pid]] || ''}<span class="nm">${teamAt(S.game?.teams, r.pid) != null ? `<span class="tdot" style="--tc:${TEAM_COLORS[S.game.teams.members[r.pid] % 6]}"></span>` : ''}${esc(pubDispName(r))}</span>${r.nick && r.nick !== r.name ? `<span class="rn">${esc(r.name)}</span>` : ''}<span class="v">${c.raw ? c.v : esc(c.v)}</span>${S.claims?.[r.pid] && !S.game?.phoneFollow && phoneMode(S.game, r.pid) !== m ? `<span class="st-where">スマホ: ${SCREEN_NAMES[phoneMode(S.game, r.pid)]}</span>` : ''}<span class="sc">${S.scores?.[r.pid] || 0}</span>${m === 'lobby' ? `<span class="st-btns"><button class="st-nick" data-act="nick-edit" data-pid="${r.pid}" title="ニックネームを変える">名前</button>${S.claims?.[r.pid] ? `<button class="st-out" data-act="unclaim" data-pid="${r.pid}" title="ログアウトさせる" aria-label="ログアウトさせる">ログアウト</button>` : ''}</span>` : ''}</div>`; };
+  if (loaded.online && inn.length) { const n = inn.filter((r) => pz(r) === 'on').length; sum += `　画面を開いてる <b>${n}</b>`; }
+  const card = (r, c0) => { const c = revealTap && !r.noQuiz ? { ...c0, act: 'gain-toggle' } : c0; return `<div class="st ${c.cls || ''} ${pz(r) ? `pz-${pz(r)}` : ''} ${mk[r.pid] ? `v-${mk[r.pid]}` : ''}" data-pid="${r.pid}" ${c.act ? `data-act="${c.act}" data-def="${G()?.points ?? 100}" role="button"` : ''}>
+      ${ox[mk[r.pid]] || ''}<span class="nm">${teamAt(S.game?.teams, r.pid) != null ? `<span class="tdot" style="--tc:${TEAM_COLORS[S.game.teams.members[r.pid] % 6]}"></span>` : ''}${esc(pubDispName(r))}</span>${r.nick && r.nick !== r.name ? `<span class="rn">${esc(r.name)}</span>` : ''}<span class="v">${c.raw ? c.v : esc(c.v)}</span>${PZ_WORD[pz(r)] ? `<span class="st-pz">${PZ_WORD[pz(r)]}</span>` : ''}${S.claims?.[r.pid] && !S.game?.phoneFollow && phoneMode(S.game, r.pid) !== m ? `<span class="st-where">スマホ: ${SCREEN_NAMES[phoneMode(S.game, r.pid)]}</span>` : ''}<span class="sc">${S.scores?.[r.pid] || 0}</span>${m === 'lobby' ? `<span class="st-btns"><button class="st-nick" data-act="nick-edit" data-pid="${r.pid}" title="ニックネームを変える">名前</button>${S.claims?.[r.pid] ? `<button class="st-out" data-act="unclaim" data-pid="${r.pid}" title="ログアウトさせる" aria-label="ログアウトさせる">ログアウト</button>` : ''}</span>` : ''}</div>`; };
   if (!el.querySelector('.st-grid')) el.innerHTML = '<div class="st-top"></div><div class="st-grid"></div><div class="st-foot"></div>';
   setHTML(el.querySelector('.st-top'), `<div class="st-head"><h2>${title}</h2><span class="st-sum">${sum}</span></div>${marksBar(mk)}`);
   drawCards(el.querySelector('.st-grid'), [...sorted.map((r) => [r.pid, card(r, sb[r.pid] && m !== 'baba' && m !== 'dfg' ? { cls: 'now', v: 'カードゲーム中' } : cell(r))]), ...out.map((r) => [r.pid, card(r, { cls: 'off', v: '未参加' })])]);
@@ -886,7 +890,7 @@ function actBox(g, q, qs) {
         btn = `<div class="ox2 one"><button class="btn ng big" data-act="relay-ng" data-t="${t}">× 不正解（同じ人がもう一度）</button></div><p class="muted">正解は、下の一覧で言われた答えの ○ を押す</p>`; sub = end('ここで終了して結果発表');
       } else {
       msg = `<span class="relay-now"><small>${t + 1}${u}目 / ${order.length}${u}</small><b>${esc(nameOf(order[t]))}</b><span>${order[t + 1] ? `次: ${esc(nameOf(order[t + 1]))}` : 'ラスト'}</span></span>`; const by = {}; for (const x of arr(g.steps)) if (x.i != null) by[x.i] = x;
-      btn = isNums(g) ? `<p class="muted">合ってたら、言われた番号を押す。答えが大画面に開いて次の人へ</p><div class="numpad">${acceptOf(q).map((a, i) => (cutOf(g)[i] != null ? `<span class="np cut"><i>${i + 1}</i><b>${esc(bankText(a))}</b></span>` : by[i] ? `<span class="np hit"><i>${i + 1}</i><b>${esc(bankText(a))}</b></span>` : `<button class="np" data-act="relay-ok" data-t="${t}" data-i="${i}" data-a="${esc(a)}" aria-label="${i + 1}番 ${esc(bankText(a))} 正解"><i>${i + 1}</i><b>${esc(bankText(a))}</b></button>`)).join('')}</div><div class="ox2 one"><button class="btn ng big" data-act="relay-ng">× 不正解</button></div>`
+      btn = isNums(g) ? `<p class="muted">合ってたら、言われた番号を押す。答えが大画面に開いて次の人へ</p><div class="numpad">${acceptOf(q).map((a, i) => (cutOf(g)[i] != null ? `<span class="np cut"><i>${i + 1}</i><b>${senHTML(bankText(a))}</b></span>` : by[i] ? `<span class="np hit"><i>${i + 1}</i><b>${senHTML(bankText(a))}</b></span>` : `<button class="np" data-act="relay-ok" data-t="${t}" data-i="${i}" data-a="${esc(a)}" aria-label="${i + 1}番 ${esc(bankText(a))} 正解"><i>${i + 1}</i><b>${senHTML(bankText(a))}</b></button>`)).join('')}</div><div class="ox2 one"><button class="btn ng big" data-act="relay-ng">× 不正解</button></div>`
         : `<div class="ox2"><button class="btn ok big" data-act="relay-ok" data-t="${t}">○ 正解 → 次へ</button><button class="btn ng big" data-act="relay-ng">× 不正解</button></div>`;
       sub = `${arr(g.steps).length ? `<button class="btn sm ghost" data-act="relay-undo" data-t="${t}">1つ戻す（押し間違い）</button>` : ''}${end('ここで終了して結果発表')}`; }
     } else if (g.type === 'hint') { msg = '当てる人が口で答えたら、下の ○ を押す'; sub = end('ここで終了して結果発表'); }
@@ -937,7 +941,7 @@ const redoQ = busyWrap(async () => {
 
 function answerLine(q, g) {
   const row = (l, v, c = 'ans') => `<dt class="qa-a">${l}</dt><dd class="qa-a ${c}">${v}</dd>`; // クイズタブでは真ん中に出すので隠す（.qa-a）
-  const acc = acceptOf(q).map(esc);
+  const acc = acceptOf(q).map(senHTML);
   if (g.type === 'choice') return row('正解', q.answer != null && SHAPES[q.answer] ? `${SHAPES[q.answer].mark} ${esc(arr(q.choices)[q.answer] ?? '')}` : '未設定', q.answer != null ? 'ans' : 'ans warn');
   if (g.type === 'majority') return row('正解', '一番多く選ばれた答え（発表のとき決まる）', 'muted');
   if (g.own) return row('正解', `人ごとに違う（${Object.keys(q.own || {}).length}人ぶん登録）`, 'muted');
@@ -993,7 +997,21 @@ document.addEventListener('toggle', (e) => { if (e.target.classList?.contains('o
 // 代表者・サブリーダーの印と、選ぶ欄（チーム戦のパネルと「答える人」で共通）
 const roleTag = (T, p) => (teamReps(T).includes(p) ? '<span class="rep">代表</span>' : teamSubs(T).includes(p) ? '<span class="rep sub">サブ</span>' : '');
 // 点数に入れない人：チームごとに何人でも。選ぶと札が付き、札の×で戻す
-const benchSel = (T, i, m) => { const L = m.filter((p) => isBench(T, p)); return `<div class="benchrow"><label class="repsel">点数に入れない人<select data-bench="${i}"><option value="">${L.length ? '追加する' : 'いません'}</option>${m.filter((p) => !isBench(T, p)).map((p) => `<option value="${p}">${esc(nameOf(p))}（${S.scores?.[p] || 0}点）</option>`).join('')}</select></label>${L.map((p) => `<button class="btn sm" data-act="bench-del" data-pid="${p}" aria-label="${esc(nameOf(p))}の点をチームの点数に戻す">${esc(nameOf(p))}（${S.scores?.[p] || 0}点）<span aria-hidden="true">×</span></button>`).join('')}</div>`; };
+// 代表・サブリーダー・点数に入れない人の枠。名前をドラッグして入れる。中の名前はタップか、枠の外へドラッグで外れる
+const ROLE_BOX = { rep: '代表', sub: 'サブリーダー', bench: '点数に入れない' };
+const roleBoxes = (T, i, m) => `<div class="roleboxes">${Object.entries(ROLE_BOX).map(([k, label]) => { const L = k === 'bench' ? m.filter((p) => isBench(T, p)) : [(k === 'sub' ? teamSubs(T) : teamReps(T))[i]].filter(Boolean);
+  return `<div class="rolebox ${L.length ? '' : 'empty'}" data-drop-team="${k}:${i}"><small>${label}</small>${L.map((p) => `<button class="chip dragc" data-act="role-del" data-role="${k}" data-t="${i}" data-pid="${p}" title="タップで外す">${esc(nameOf(p))}<i aria-hidden="true">×</i></button>`).join('') || '<span class="muted">ドラッグで入れる</span>'}</div>`; }).join('')}</div>`;
+// 名前を箱に落としたとき。to = チーム番号 | 'none' | 'staff' | '役:チーム番号'。role = 役の枠から引っぱってきたときの、その役
+async function dropTeam(pid, to, role) {
+  const T = S.game?.teams || {}; const [k, n] = to.includes(':') ? to.split(':') : [null, to]; const st = n === 'staff'; const v = st || n === 'none' ? null : +n; const was = T.members?.[pid] ?? null; const u = {}; const N = { ...T, reps: { ...(T.reps || {}) }, subs: { ...(T.subs || {}) } };
+  const put = (a, i, x) => { u[`${a}/${i}`] = x; N[a][i] = x; }; const off = (a) => { for (const i of Object.keys(N[a])) if (N[a][i] === pid) put(a, i, null); };
+  if (was !== v || isStaff(T, pid) !== st) { Object.assign(u, { [`members/${pid}`]: v, [`staff/${pid}`]: st || null, [`bench/${pid}`]: null }); N.members = { ...T.members, [pid]: v }; off('reps'); off('subs'); }
+  else if (role === 'bench' && k !== 'bench') u[`bench/${pid}`] = null;
+  else if ((role === 'rep' || role === 'sub') && k !== role) off(`${role}s`);
+  if (k === 'bench') u[`bench/${pid}`] = v; else if (k) { off(k === 'rep' ? 'subs' : 'reps'); put(`${k}s`, v, pid); }
+  if (!Object.keys(u).length) return; const g = G(); const up = Object.fromEntries(Object.entries(u).map(([p, x]) => [`game/teams/${p}`, x])); if (g?.rep && g.phase === 'ready') up['game/q/only'] = repOnly(g.rep, N);
+  await db.update('', up);
+}
 // 人数の差：名簿にいる人で数えて、いちばん少ないチーム（0人は除く）に合わせる。先に外してある人は、要らなくなっていれば戻す
 //   返り値：[{ t, over: 外す人数（マイナスなら戻す人数）}]。点数に入る人数がもうそろっていれば空
 const benchGap = (T, ts) => {
@@ -1059,7 +1077,7 @@ function relayPicker(g, q) {
   const L = acceptOf(q); const ct = cutNow(g, q); const nc = Object.keys(ct).length; const cn = Math.max(g.cutN || 0, nc); const num = g.fill || isNums(g);
   const cutBox = L.length > 1 ? `<div class="cutbox"><p class="muted rl-h">先に消す答え：<b>${cn ? `${cn}個` : 'なし'}</b>${cn ? `（残り <b>${L.length - cn}</b>個で挑戦）` : ''}</p>
     <div class="row wrap gap"><button class="btn sm" data-act="cut-n" data-d="-1" ${cn < 1 ? 'disabled' : ''}>−</button><b class="cut-c">${cn}</b><button class="btn sm" data-act="cut-n" data-d="1" ${cn >= L.length - 1 ? 'disabled' : ''}>＋</button>${[5, 10].filter((k) => k < L.length).map((k) => `<button class="btn sm" data-act="cut-n" data-n="${L.length - k}">${k}個にする</button>`).join('')}${nc ? '<button class="btn sm ghost" data-act="cut-clear">選び直す</button>' : ''}</div>
-    ${cn ? `<p class="hint">相手チームに選んでもらって、消す答えをタップ（もう一度で戻す）。<b>${nc}</b> / ${cn}個　大画面にも「消した答え」として出ます。</p><div class="cut-list">${L.map((a, i) => `<button class="cutb ${ct[i] != null ? 'on' : ''}" data-act="cut-pick" data-i="${i}">${num ? `<i>${i + 1}</i>` : ''}${esc(num ? bankText(a) : a)}</button>`).join('')}</div>` : ''}</div>` : '';
+    ${cn ? `<p class="hint">相手チームに選んでもらって、消す答えをタップ（もう一度で戻す）。<b>${nc}</b> / ${cn}個　大画面にも「消した答え」として出ます。</p><div class="cut-list">${L.map((a, i) => `<button class="cutb ${ct[i] != null ? 'on' : ''}" data-act="cut-pick" data-i="${i}">${num ? `<i>${i + 1}</i>` : ''}${senHTML(num ? bankText(a) : a)}</button>`).join('')}</div>` : ''}</div>` : '';
   return `${cutBox}<p class="muted rl-h">人数</p><div class="row wrap gap">${[...new Set([4, 5, 6, 7, N])].sort((a, b) => a - b).map((n) => `<button class="btn sm ${n === N ? 'on' : ''}" data-act="relay-size" data-n="${n}">${n}人</button>`).join('')}</div>
     <p class="hint">答える人を順番にタップ（もう一度で外す）。大画面とスマホに順番が出る。</p>
     ${teamedGrid(people, (r) => { const i = order.indexOf(r.pid); return `<div class="aw ${i >= 0 ? 'on' : ''}"><button class="nm" data-act="relay-pick" data-pid="${r.pid}">${i >= 0 ? `${i + 1}. ` : ''}${esc(dispName(r))}${S.claims?.[r.pid] ? '' : '<small class="aw-w">未参加</small>'}</button></div>`; }, (i) => `<button class="btn sm" data-act="relay-rand" data-t="${i}" data-n="${N}">このチームから${N}人</button>`)}
@@ -1072,13 +1090,13 @@ function relayPanel(g, q) {
   if (g.fill) { // 穴埋め：番号つきの答えを全部見せて、言われた所の○を押す
     const by = {}; for (const x of steps) if (x.i != null) by[x.i] = x; const miss = g.miss || {}; const now = relayNow(g);
     return `<p class="hint">言われた答えの ○ を押す（番号は写真の穴の番号）。間違いは上の ×（3秒ぼかして、同じ人がもう一度）。</p>
-      <div class="fill-list">${acceptOf(q).map((a, i) => cutOf(g)[i] != null ? `<div class="fl cut"><span class="n">${i + 1}</span><b>${esc(a)}</b><small>消した</small></div>` : `<div class="fl ${by[i] ? 'hit' : ''}"><span class="n">${i + 1}</span><b>${esc(a)}</b>${by[i] ? `<small>${esc(nameOf(by[i].pid))}</small><button class="btn sm ghost" data-act="fill-undo" data-i="${i}" aria-label="${i + 1}番の○を取り消す">取り消す</button>` : `<button class="btn ok" data-act="relay-ok" data-t="${t}" data-i="${i}" data-a="${esc(a)}" aria-label="${i + 1}番 正解">○</button>`}</div>`).join('')}</div>
+      <div class="fill-list">${acceptOf(q).map((a, i) => cutOf(g)[i] != null ? `<div class="fl cut"><span class="n">${i + 1}</span><b>${senHTML(a)}</b><small>消した</small></div>` : `<div class="fl ${by[i] ? 'hit' : ''}"><span class="n">${i + 1}</span><b>${senHTML(a)}</b>${by[i] ? `<small>${esc(nameOf(by[i].pid))}</small><button class="btn sm ghost" data-act="fill-undo" data-i="${i}" aria-label="${i + 1}番の○を取り消す">取り消す</button>` : `<button class="btn ok" data-act="relay-ok" data-t="${t}" data-i="${i}" data-a="${esc(a)}" aria-label="${i + 1}番 正解">○</button>`}</div>`).join('')}</div>
       <div class="fill-ppl">${arr(g.order).map((p) => `<span class="${p === now ? 'now' : ''}">${esc(nameOf(p))} <b>○${steps.filter((x) => x.pid === p).length}</b>${miss[p] ? ` <i>×${miss[p]}</i>` : ''}</span>`).join('')}</div>`;
   }
   const used = new Set(steps.map((x) => normalizeAnswer(x.a)).filter(Boolean));
   return `${acceptOf(q).length && !isNums(g) ? `<p class="hint">言った答えをタップすると、○にして答えも記録する（灰色はもう出た答え）</p>
-    <div class="chips sel">${acceptOf(q).filter((_, i) => cutOf(g)[i] == null).map((a) => `<button class="chip ${used.has(normalizeAnswer(a)) ? 'gone' : ''}" data-act="relay-ok" data-t="${t}" data-a="${esc(a)}">${esc(a)}</button>`).join('')}</div>` : ''}
-    ${steps.length ? `<ol class="relay-steps">${steps.map((x) => `<li>${esc(nameOf(x.pid))}<span>${esc(x.a || '○')}</span></li>`).join('')}</ol>` : ''}`;
+    <div class="chips sel">${acceptOf(q).filter((_, i) => cutOf(g)[i] == null).map((a) => `<button class="chip ${used.has(normalizeAnswer(a)) ? 'gone' : ''}" data-act="relay-ok" data-t="${t}" data-a="${esc(a)}">${senHTML(a)}</button>`).join('')}</div>` : ''}
+    ${steps.length ? `<ol class="relay-steps">${steps.map((x) => `<li>${esc(nameOf(x.pid))}<span>${senHTML(x.a || '○')}</span></li>`).join('')}</ol>` : ''}`;
 }
 const relaySetOrder = busyWrap(async (order) => { await db.update('game/q', { order: order.length ? order : null }); });
 let relayAt = 0;
@@ -1953,6 +1971,25 @@ const saveRoster = busyWrap(async () => {
 });
 
 // ---------- 設定 ----------
+// 司会（運営）として登録している端末。名前は adminInfo/{uid}/n、機種は自動。「この端末」は消せない（司会が0台になると、だれでも司会になれてしまうため）
+function deviceName() {
+  const u = navigator.userAgent; const os = /iPhone/.test(u) ? 'iPhone' : /iPad|Macintosh/.test(u) ? (/iPad/.test(u) || navigator.maxTouchPoints > 1 ? 'iPad' : 'Mac') : /Android/.test(u) ? 'Android' : /Windows/.test(u) ? 'Windows' : /CrOS/.test(u) ? 'Chromebook' : 'PC';
+  return `${os}・${/Edg/.test(u) ? 'Edge' : /CriOS|Chrome/.test(u) ? 'Chrome' : /FxiOS|Firefox/.test(u) ? 'Firefox' : 'Safari'}`;
+}
+const devLabel = (u) => S.adminInfo?.[u]?.n || S.adminInfo?.[u]?.ua || '機種が分からない端末';
+function renderDevices() {
+  const el = $('#devices'); if (!el || el.contains(document.activeElement) && document.activeElement.tagName === 'INPUT') return;
+  const st = (u) => (loaded.online ? openState(S.online, u, 'h') : 'shut'); const rank = { on: 0, away: 1, shut: 2 };
+  const L = Object.keys(S.admins || {}).sort((a, b) => (b === db.uid) - (a === db.uid) || rank[st(a)] - rank[st(b)] || (S.adminInfo?.[b]?.at || 0) - (S.adminInfo?.[a]?.at || 0));
+  const when = (u) => { const t = S.adminInfo?.[u]?.at; return t ? `最後に開いた：${new Date(t).toLocaleString('ja-JP', { month: 'numeric', day: 'numeric', hour: 'numeric', minute: '2-digit' })}` : '前に登録した端末（最近は開いていません）'; };
+  setHTML(el, L.map((u) => `<div class="dev dv-${st(u)}"><i></i><div class="dev-m"><input data-dev="${esc(u)}" maxlength="20" value="${esc(S.adminInfo?.[u]?.n || '')}" placeholder="${esc(devLabel(u))}" aria-label="端末の名前"><small>${esc(S.adminInfo?.[u]?.ua || '機種は不明')}　${{ on: '画面を開いてる', away: '別のアプリ・ロック中', shut: when(u) }[st(u)]}</small></div>${u === db.uid ? '<b class="dev-me">この端末</b>' : `<button class="btn sm ghost" data-act="dev-del" data-uid="${esc(u)}">消す</button>`}</div>`).join(''));
+}
+document.addEventListener('change', (e) => { const u = e.target.dataset?.dev; if (u) db.set(`adminInfo/${u}/n`, e.target.value.trim().slice(0, 20) || null).then(() => toast('名前を保存しました')).catch(() => toast('保存できませんでした（ルールが古いかも）')); });
+async function delDevice(u) {
+  if (u === db.uid || !S.admins?.[u]) return;
+  if (!confirm(`「${devLabel(u)}」の司会の登録を消しますか？\nその端末では司会の操作ができなくなります。また使うときは、招待コードで登録し直せます。`)) return;
+  await db.update('', { [`admins/${u}`]: null, ...(loaded.adminInfo ? { [`adminInfo/${u}`]: null } : {}), ...(S.game?.driver === u ? { 'game/driver': db.uid } : {}) }); toast('消しました');
+}
 function renderSettings() {
   if (!started) return;
   const t = $('#setTitle'); if (document.activeElement !== t) t.value = S.settings?.title || '';
@@ -1961,7 +1998,7 @@ function renderSettings() {
   if (document.activeElement !== $('#setEnd')) $('#setEnd').value = S.settings?.endTime || '21:00';
   const urls = [['参加者用（みんなに配る）', 'index.html'], ['大画面用（プロジェクター）', 'screen.html'], ['司会用', 'host.html']];
   $('#urls').innerHTML = urls.map(([l, f]) => `<p>${l}<br><a href="${esc(pageURL(f))}" target="_blank">${esc(pageURL(f))}</a></p>`).join('');
-  renderInfoSet();
+  renderInfoSet(); renderDevices();
   const codes = Object.keys(S.invites || {});
   $('#invites').innerHTML = codes.length ? `<p>使えるコード: ${codes.map((c) => `<b class="code">${esc(c)}</b> <button class="btn sm ghost" data-act="invite-del" data-code="${esc(c)}">無効にする</button>`).join(' ')}</p>` : '';
 }
@@ -2035,7 +2072,7 @@ document.addEventListener('click', async (e) => {
     case 'team-bar': return db.set('game/screen/teamBar', d.v || null);
     case 'team-rand': return teamRandom();
     case 'team-cycle': { const T = S.game?.teams || {}; const n = T.n || 2; const cur = T.members?.[d.pid]; if (isStaff(T, d.pid)) { toast('運営チームの人は、ドラッグでチームへ動かしてね'); return; } return db.update('game/teams', { [`members/${d.pid}`]: cur == null ? 0 : cur + 1 >= n ? null : cur + 1, [`bench/${d.pid}`]: null }); }
-    case 'bench-del': return db.set(`game/teams/bench/${d.pid}`, null);
+    case 'role-del': return dropTeam(d.pid, String(d.t), d.role);
     case 'bench-even': return benchEven(d.how);
     case 'vote-preset': { const t = $('#voteTitle'); if (t) t.value = d.t; return; }
     case 'vote-start': return voteStart();
@@ -2239,6 +2276,7 @@ document.addEventListener('click', async (e) => {
     }
     case 'title-save': await db.update('settings', { title: $('#setTitle').value.trim().slice(0, 40) }); return toast('保存しました');
     case 'invite': { const c = inviteCode(); await db.set(`adminInvites/${c}`, true); return; }
+    case 'dev-del': return delDevice(d.uid);
     case 'invite-del': return db.remove(`adminInvites/${d.code}`);
     case 'reset-scores': if (confirm('全員の点数を0にしますか？')) await db.remove('scores'); return;
     case 'reset-all':
@@ -2301,16 +2339,15 @@ function renderTeams() {
     ${gap.length ? `<div class="benchgap"><p>点数に入る人数がちがいます（${[...ts].sort((a, b) => a.i - b.i).map((t) => `${esc(t.name)} ${t.members.filter((p) => S.roster?.[p] && !isBench(TV, p)).length}人`).join('・')}）</p><div class="row wrap gap"><button class="btn sm" data-act="bench-even" data-how="low">点の低い人を外してそろえる</button><button class="btn sm" data-act="bench-even" data-how="rand">くじ引きで外してそろえる</button></div></div>` : ''}
     <div class="teams">${ts.sort((a, b) => a.i - b.i).map((t) => `<div class="team" style="--tc:${t.color}" data-drop-team="${t.i}">
       <div class="row"><span class="tdot"></span><input class="tn" data-team="${t.i}" value="${esc(teamName(T, t.i))}" maxlength="12"><span class="muted">${t.members.length}人${t.cnt < t.members.length ? `（点は${t.cnt}人分）` : ''}</span><b>${t.score}点</b></div>
-      <div class="roles">${roleSel(TV, t.i, 'rep', people, '代表者')}${roleSel(TV, t.i, 'sub', people, 'サブリーダー')}${t.members.length ? benchSel(TV, t.i, t.members) : ''}</div>
+      ${roleBoxes(TV, t.i, t.members)}
       <div class="chips">${t.members.map(chip).join('') || '<span class="muted">ここに名前をドラッグ</span>'}</div></div>`).join('')}
       <div class="team-out"><div class="team none" data-drop-team="none"><div class="row"><span class="muted">チームなし</span></div><div class="chips">${none.map((r) => chip(r.pid)).join('') || '<span class="muted">（全員どこかのチーム）</span>'}</div></div>
       <div class="team none" data-drop-team="staff"><div class="row"><b>運営チーム</b><span class="muted">チーム分けに入らない</span></div><div class="chips">${staff.map((r) => chip(r.pid)).join('') || '<span class="muted">ここに名前をドラッグ</span>'}</div></div></div></div>
-    <p class="hint">名前をドラッグしてチームに入れる（タップすると次のチームへ移る）。</p>${teamBarPick()}`;
+    <p class="hint">名前をドラッグしてチームに入れる（タップすると次のチームへ移る）。代表・サブリーダー・点数に入れない人も、その枠へドラッグ。外すときは枠の中の名前をタップか、枠の外へドラッグ。</p>${teamBarPick()}`;
 }
 document.addEventListener('change', (e) => {
   if (e.target.id === 'teamOn') db.update('game/teams', { on: e.target.checked, n: S.game?.teams?.n || 2 });
   for (const k of ['rep', 'sub']) if (e.target.matches?.(`select[data-${k}]`)) { const el = e.target; el.blur(); setTeamRep(k, +el.dataset[k], el.value); }
-  if (e.target.matches?.('select[data-bench]')) { const el = e.target; const p = el.value; el.blur(); if (p) db.set(`game/teams/bench/${p}`, +el.dataset.bench); }
   if (e.target.classList?.contains('tn')) db.set(`game/teams/names/${e.target.dataset.team}`, e.target.value.trim().slice(0, 12) || null);
 });
 // 名前をドラッグして箱へ（マウスでも指でも）。動かさずに離したら普通のタップ。
@@ -2331,7 +2368,7 @@ const DRAGS = [
       if (to[0] === '@') { if (!d.from) return; const ids = d.ids; const at = to[1] === 'q' ? to.slice(3) : null; if (ids.length > 1) ids.forEach((x) => qsel.delete(x)); await moveToSec(ids, at ? secName(S.qbank?.[at]?.set) : to.slice(3), at, d.low); return; }
       const L = lineInsert(d.ids, to || null, d.low); if (!L) return; const sc = qScroller(); const back = d.from && Math.abs(sc.scrollTop - d.s0) > 60; const row = `#qList .qrow[data-drop-qline="@q:${d.ids[0]}"]`;
       await setLine(L); if (back) { renderQList(); renderQLine(); const y = topOf(row); if (y != null) { const b = sc === document.scrollingElement ? [130, innerHeight] : [sc.getBoundingClientRect().top, innerHeight]; sc.scrollTop += y - (b[0] + b[1]) / 2; } toast(`${d.ids.length > 1 ? `${d.ids.length}問を` : ''}「出題する順番」の${L.indexOf(d.ids[0]) + 1}番目に入れました`); } }, /* 一覧の下のほうから持っていったときは、元の場所へ戻る（続けて選べる） */ after: () => { renderQList(); renderQLine(); } },
-  { sel: '#teamPanel .dragc', zone: 'data-drop-team', drop: async (pid, to) => { const T = S.game?.teams; const st = to === 'staff'; const v = st || to === 'none' ? null : +to; if ((T?.members?.[pid] ?? null) !== v || isStaff(T, pid) !== st) await db.update('game/teams', { [`members/${pid}`]: v, [`staff/${pid}`]: st || null, [`bench/${pid}`]: null }); }, after: () => renderTeams() },
+  { sel: '#teamPanel .dragc', zone: 'data-drop-team', scroll: true, drop: (pid, to, d) => dropTeam(pid, to, d.c.dataset.role), after: () => renderTeams() },
   { sel: '#screenPanel .scr-map .dragc', zone: 'data-drop-scr', drop: async (from, to) => { const L = scrShow(); const a = +from; const b = +to; if (a === b || !L[a] || !L[b]) return; [L[a], L[b]] = [L[b], L[a]]; await db.set('game/screen/show', L); }, after: () => renderRun() },
   { sel: '#deliverPanel .dragc', zone: 'data-drop-dlv', drop: async (pid, to) => { const ps = dsel.has(pid) ? [...dsel] : [pid]; const moving = ps.filter((p) => phoneMode(S.game, p) !== to); if (moving.length) await deliver(to, moving); else ps.forEach((p) => dsel.delete(p)); }, after: () => renderRun() },
 ];
@@ -2348,7 +2385,7 @@ function chipZone(d) {
 // 長い一覧：画面の上や下の端まで持っていくと、つかんだまま送る
 function dragScroll(d) {
   d.raf = 0; if (chipDrag !== d) return;
-  const col = d.c.closest('.qz-right'); const own = !!col && getComputedStyle(col).overflowY === 'auto' && col.scrollHeight > col.clientHeight; const r = own ? col.getBoundingClientRect() : null;
+  const col = d.c.closest('.qz-right, .run-side'); const own = !!col && getComputedStyle(col).overflowY === 'auto' && col.scrollHeight > col.clientHeight; const r = own ? col.getBoundingClientRect() : null;
   if (r && (d.px < r.left || d.px > r.right)) return; // 列の外に持っていったときは送らない（戻ったらまた動く）
   const top = r ? r.top + 50 : 130; const bot = r ? Math.min(r.bottom, innerHeight) - 50 : innerHeight - 70; const v = d.py < top ? d.py - top : d.py > bot ? d.py - bot : 0;
   if (v) { const el = own ? col : document.scrollingElement; const y = el.scrollTop; el.scrollTop = y + Math.max(-14, Math.min(14, Math.sign(v) * Math.max(1, Math.abs(v) / 4))); if (el.scrollTop !== y) chipZone(d); d.raf = requestAnimationFrame(() => dragScroll(d)); }

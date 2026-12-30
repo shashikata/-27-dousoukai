@@ -1,14 +1,14 @@
 // 大画面（プロジェクター用）。読むだけで、何も書き込まない。
-import { initDB } from './db.js?v=my9hgesq';
-import { $, esc, arr, bingoLetter, keepAwake, normalizeAnswer } from './common.js?v=my9hgesq';
-import { repWord, teamReps, isBench, teamAt, teamOn, cutOf, bankText, gReady, relayNow as nowOf, relayRest, relaySeq, relayHTML, limText, phoneMode, SCR_LAYOUTS, scrLayout, SCR_AREAS, SHAPES, typeName, connBanner, minhayaShown, startTicker, view, ranking, rosterList, visibleDrawn, pageURL, choiceHTML, dispName, stateKey, drawTimer, drawEnd, teamScores, TEAM_COLORS, qimgLoader, fuwa, barAttrs, secAttrs, qTimerSource , onlyOf , relayNow, fillHTML, bankHTML, numsHTML, isNums, relayWait } from './ui.js?v=my9hgesq';
+import { initDB } from './db.js?v=my9hvzq4';
+import { $, esc, arr, bingoLetter, keepAwake, normalizeAnswer } from './common.js?v=my9hvzq4';
+import { senHTML, repWord, teamReps, isBench, teamAt, teamOn, cutOf, bankText, gReady, relayNow as nowOf, relayRest, relaySeq, relayHTML, limText, phoneMode, SCR_LAYOUTS, scrLayout, SCR_AREAS, SHAPES, typeName, connBanner, minhayaShown, startTicker, view, ranking, rosterList, visibleDrawn, pageURL, choiceHTML, dispName, stateKey, drawTimer, drawEnd, teamScores, TEAM_COLORS, qimgLoader, fuwa, barAttrs, secAttrs, qTimerSource , onlyOf , relayNow, fillHTML, bankHTML, numsHTML, isNums, relayWait } from './ui.js?v=my9hvzq4';
 qTimerSource(() => S.game?.q);
-import { TITLES } from './dfg.js?v=my9hgesq';
-import { cardHTML } from './baba.js?v=my9hgesq';
-import { GlassKit } from './glass.js?v=my9hgesq';
-import { startFit } from './fit.js?v=my9hgesq';
+import { TITLES } from './dfg.js?v=my9hvzq4';
+import { cardHTML } from './baba.js?v=my9hvzq4';
+import { GlassKit } from './glass.js?v=my9hvzq4';
+import { startFit } from './fit.js?v=my9hvzq4';
 startFit();
-import { screenHTML, startWnTicker } from './wnview.js?v=my9hgesq';
+import { screenHTML, startWnTicker } from './wnview.js?v=my9hvzq4';
 
 const S = { roster: undefined, claims: undefined, game: undefined, settings: undefined, scores: undefined, bingo: undefined };
 const stage = $('#stage');
@@ -471,15 +471,15 @@ function renderReveal(q, head) {
       body = `<p class="s-qtext sm">${esc(q.text)}</p><div class="s-own" style="--c:${cols};--r:${Math.max(3, Math.ceil(n / cols))};--fs:${n <= 8 ? 2.6 : n <= 15 ? 2.2 : 1.7}vw">${L.map((x) => { const hit = r.gains?.[x.pid] > 0; const said = r.said?.[x.pid]; return `<div class="${hit ? 'ok' : said ? 'ng' : 'none'}"><i>${hit ? '○' : said ? '×' : '−'}</i><b>${esc(nameOf(x.pid))}</b><span>${!hit && said ? `<s>${esc(said)}</s> ` : ''}${esc(r.own?.[x.pid] ?? said ?? '')}</span></div>`; }).join('')}</div>
         <p class="s-sub">正解 ${gains.length}人</p>`;
     } else if (q.type === 'free') {
-      body = `<p class="s-qtext sm">${esc(q.text)}</p><p class="s-answer">${esc(r.answerText)}</p>
+      body = `<p class="s-qtext sm">${esc(q.text)}</p><p class="s-answer">${senHTML(r.answerText)}</p>
         <div class="s-groups">${arr(r.groups).map((gr) => `<span class="${gr.ok ? 'ok' : 'ng'}">${gr.ok ? '○' : '×'} ${esc(gr.t)} <small>${gr.n}</small></span>`).join('')}</div>
         <p class="s-sub">正解 ${gains.length}人</p>`;
     } else if (q.type === 'buzzer' || q.type === 'minhaya') {
-      body = `<p class="s-qtext sm">${esc(q.text)}</p><p class="s-answer">${esc(r.answerText)}</p>
+      body = `<p class="s-qtext sm">${esc(q.text)}</p><p class="s-answer">${senHTML(r.answerText)}</p>
         ${r.winner ? `<p class="s-winner">${esc(nameOf(r.winner))} さん 正解 <small>+${r.gains?.[r.winner] ?? ''}点</small></p>` : '<p class="s-sub">正解者なし</p>'}`;
     } else if (q.type === 'hint') {
       const hg = arr(q.hg);
-      body = `<p class="s-qtext sm">${esc(q.text)}</p><p class="s-answer">${esc(r.answerText)}</p>
+      body = `<p class="s-qtext sm">${esc(q.text)}</p><p class="s-answer">${senHTML(r.answerText)}</p>
         <div class="s-relay">${hg.map((x, k) => `<div class="${arr(r.ok)[k] ? 'done' : ''}"><span class="n">${arr(r.ok)[k] ? '○' : '×'}</span><b>${esc(nameOf(x.g))}</b><small>${hg.length > 1 ? esc(x.n) : ''}</small></div>`).join('')}</div>`;
     } else if (q.type === 'relay' && q.fill) {
       const im = q.img ? qimg(q.qid) : null;
@@ -487,8 +487,8 @@ function renderReveal(q, head) {
     } else if (q.type === 'relay') {
       const steps = arr(r.steps); const ct = cutOf(q); const left = arr(r.answers).filter((a, i) => ct[i] == null && !steps.some((x) => normalizeAnswer(x.a) === normalizeAnswer(a)));
       body = `<p class="s-qtext sm">${esc(q.text)}</p><p class="s-answer ${r.cleared ? 'clear' : 'fail'}">${r.cleared ? 'クリア' : '時間切れ'}</p>
-        ${numsHTML({ ...q, steps }, { answers: arr(r.answers) })}${q.back || isNums(q) ? relayHTML(q, nameOf, { t: steps.length, steps }) : `<div class="s-relay">${steps.map((x) => `<div class="done"><span class="n">○</span><b>${esc(nameOf(x.pid))}</b><small>${esc(x.a || '正解')}</small></div>`).join('')}</div>`}
-        ${left.length && !isNums(q) ? `<p class="s-sub">ほかの答え：${left.map(esc).join('、')}</p>` : ''}${arr(r.fakes).length ? `<p class="s-fakes">フェイク：${arr(r.fakes).map(esc).join('、')}</p>` : ''}`;
+        ${numsHTML({ ...q, steps }, { answers: arr(r.answers) })}${q.back || isNums(q) ? relayHTML(q, nameOf, { t: steps.length, steps }) : `<div class="s-relay">${steps.map((x) => `<div class="done"><span class="n">○</span><b>${esc(nameOf(x.pid))}</b><small>${senHTML(x.a || '正解')}</small></div>`).join('')}</div>`}
+        ${left.length && !isNums(q) ? `<p class="s-sub">ほかの答え：${left.map(senHTML).join('、')}</p>` : ''}${arr(r.fakes).length ? `<p class="s-fakes">フェイク：${arr(r.fakes).map(senHTML).join('、')}</p>` : ''}`;
     } else if (q.type === 'points') {
       body = `<p class="s-qtext sm">${esc(q.text)}</p><div class="s-award-list">${gains.map(([p, v]) => `<div><b>${esc(nameOf(p))}</b><span>+${v}点</span></div>`).join('') || '<p class="s-sub">得点なし</p>'}</div>`;
     }
@@ -541,7 +541,7 @@ function onFlash() {
   if (db.now() - f.at > 3000) return;
   const el = $('#flash');
   el.className = ''; void el.offsetWidth;
-  el.innerHTML = `<div class="mk">${f.t === 'ok' ? '<svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="38"/></svg>' : '<svg viewBox="0 0 100 100"><path d="M22 22L78 78M78 22L22 78"/></svg>'}</div>${f.a ? `<p class="fa">${esc(f.a)}</p>` : `<p>${esc(nameOf(f.pid))}</p>`}`; // 番号を選ぶリレーは、開いた番号と答えを大きく
+  el.innerHTML = `<div class="mk">${f.t === 'ok' ? '<svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="38"/></svg>' : '<svg viewBox="0 0 100 100"><path d="M22 22L78 78M78 22L22 78"/></svg>'}</div>${f.a ? `<p class="fa">${senHTML(f.a)}</p>` : `<p>${esc(nameOf(f.pid))}</p>`}`; // 番号を選ぶリレーは、開いた番号と答えを大きく
   el.className = `${f.t === 'ok' ? 'ok' : 'ng'} on${f.a ? ' ans' : ''}`;
   (f.t === 'ok' ? SFX.ok : SFX.ng)(); const resting = relayRest(S.game.q, db.now()) > 0;
   clearTimeout(onFlash.t); onFlash.t = setTimeout(() => { el.className = f.t; }, (!resting && relayWait(S.game.q, db.now())) || (f.a ? 1700 : 1300));

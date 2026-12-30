@@ -1,5 +1,5 @@
 // 3画面で共通の表示まわり
-import { esc, arr } from './common.js?v=my9hgesq';
+import { esc, arr } from './common.js?v=my9hvzq4';
 
 // その人のスマホに出す画面。司会が「始める」で配信した画面（game/assign/{pid}）。phoneFollow なら司会のモードに合わせる
 export function phoneMode(game, pid) {
@@ -69,7 +69,7 @@ export function minhayaShown(q, now) {
   return Math.min(len, off + Math.max(0, Math.floor(((now - q.readStart) / 1000) * (q.cps || 6))));
 }
 // 字の幅のめやす（全角1、半角0.56）。長い答えの字を縮めるのに使う
-const em = (s) => [...String(s ?? '')].reduce((w, c) => w + (/[ -~｡-ﾟ]/.test(c) ? 0.56 : 1), 0) || 1;
+const em = (s) => [...String(s ?? '').replace(/(.)先生$/, '$1生')].reduce((w, c) => w + (/[ -~｡-ﾟ]/.test(c) ? 0.56 : 1), 0) || 1;
 
 // クイズの制限時間の表示（司会が止めている間は残りを固定して点滅）
 // data-qt の付いた要素は、描き直さなくても毎回いまの game/q から残りを計算する
@@ -96,7 +96,7 @@ export function fillHTML(q, name, { img = null, answers = null, open = false } =
   // 答えの長さに合わせて字を小さくする（列が多いと名前が1文字しか出なくなるため）。em＝全角何文字ぶんか、vw＝1つの枠で字に使える幅
   const vw = ((img ? 41 : 90) - 1.2 * (cols - 1)) / cols - 4.4;
   const fit = (s) => { const e = em(s); return vw / e < 1.2 ? `class="two" style="--fit:${Math.max(0.9, vw / (e / 2 + 1)).toFixed(2)}vw"` : `style="--fit:${(vw / e).toFixed(2)}vw"`; }; // 長い答えは2行にして、字が小さくなりすぎないように
-  const slot = (i) => cut[i] != null ? `<div class="fs cut"><span class="n">${i + 1}</span><b ${fit(bankText(cut[i]))}>${esc(bankText(cut[i]))}</b></div>` : `<div class="fs ${by[i] ? 'hit' : answers ? 'left' : ''}"><span class="n">${i + 1}</span><b ${fit(by[i] ? by[i].a : answers?.[i])}>${by[i] ? esc(by[i].a) : answers ? esc(answers[i] ?? '') : ''}</b></div>`; // だれが答えたかは出さない（下の人の欄に○の数が出る）
+  const slot = (i) => cut[i] != null ? `<div class="fs cut"><span class="n">${i + 1}</span><b ${fit(bankText(cut[i]))}>${senHTML(bankText(cut[i]))}</b></div>` : `<div class="fs ${by[i] ? 'hit' : answers ? 'left' : ''}"><span class="n">${i + 1}</span><b ${fit(by[i] ? by[i].a : answers?.[i])}>${by[i] ? senHTML(by[i].a) : answers ? senHTML(answers[i]) : ''}</b></div>`; // だれが答えたかは出さない（下の人の欄に○の数が出る）
   const person = (p) => { const h = steps.filter((x) => x.pid === p).length; const m = miss[p] || 0;
     return `<div class="fp ${p === now ? 'now' : ''}"><b>${esc(name(p))}</b><span class="fo">${h ? `<i>○</i>${h}` : ''}${m ? `<i class="x">×</i>${m}` : ''}${!h && !m ? '&nbsp;' : ''}</span>${p === now ? '<small>回答中</small>' : '<small>&nbsp;</small>'}</div>`; };
   return `<div class="s-fill ${img ? 'has-img' : ''}">${img ? `<img class="f-img" src="${img}" alt="">` : ''}<div class="f-slots" style="--c:${cols};--r:${Math.ceil(N / cols)}">${Array.from({ length: N }, (_, i) => slot(i)).join('')}</div></div>
@@ -109,18 +109,20 @@ export const relayWait = (q, now) => Math.max(relayRest(q, now), q?.type === 're
 export const RELAY_REST = 10000;
 export const relayRest = (q, now) => (q?.type === 'relay' && q.phase === 'open' && q.restUntil > now ? Math.min(RELAY_REST, q.restUntil - now) : 0);
 // リレーの選択肢（game/q/bank。出題のときに順番をバラバラにして入る）。もう出た答えは線を引いて薄くする
+// 答えの表示。うしろの「先生」は名前より小さく出す（はしの指示）
+export const senHTML = (a) => esc(a ?? '').replace(/(.)先生$/, '$1<small class="sfx">先生</small>');
 export const bankText = (a) => String(a ?? '').replace(/^\s*(?:[①-⑳]|\d{1,2}[.．)）])\s*/, '');
 export function bankHTML(q, cls = '') {
   const L = arr(q.bank); if (!L.length || q.fill) return '';
   const used = new Set(arr(q.steps).map((x) => bankText(x.a)));
-  return `<div class="bank ${cls} ${L.length > 10 ? 'many' : ''}" style="--r:${Math.ceil(L.length / (L.length > 10 ? 3 : 2))}">${L.map((a) => `<span class="${used.has(a) ? 'used' : ''}">${esc(a)}</span>`).join('')}</div>`;
+  return `<div class="bank ${cls} ${L.length > 10 ? 'many' : ''}" style="--r:${Math.ceil(L.length / (L.length > 10 ? 3 : 2))}">${L.map((a) => `<span class="${used.has(a) ? 'used' : ''}">${senHTML(a)}</span>`).join('')}</div>`;
 }
 // 番号を選ぶリレーの答えの枠。司会が押した番号だけ答えが開く。answers を渡すと残りの答えも（発表のとき）
 const eFit = (s) => { const e = em(s); return e > 9 ? `class="two" style="--e:${(e / 2 + 1).toFixed(2)}"` : `style="--e:${e}"`; }; // 長い答えは2行
 export function numsHTML(q, { answers = null } = {}) {
   if (!isNums(q)) return '';
   const by = {}; for (const x of arr(q.steps)) if (x.i != null) by[x.i] = x; const N = q.nums; const cut = cutOf(q); const c = N <= 5 ? N : N <= 10 ? 5 : N <= 18 ? 6 : 7;
-  return `<div class="rnum" style="--c:${c}">${Array.from({ length: N }, (_, i) => { if (cut[i] != null) return `<div class="cut"><i>${i + 1}</i><b><span ${eFit(bankText(cut[i]))}>${esc(bankText(cut[i]))}</span></b></div>`; const a = by[i] ? bankText(by[i].a) : answers ? bankText(answers[i]) : ''; return `<div class="${by[i] ? 'hit' : answers ? 'left' : ''}"><i>${i + 1}</i><b><span ${eFit(a)}>${esc(a)}</span></b></div>`; }).join('')}</div>`;
+  return `<div class="rnum" style="--c:${c}">${Array.from({ length: N }, (_, i) => { if (cut[i] != null) return `<div class="cut"><i>${i + 1}</i><b><span ${eFit(bankText(cut[i]))}>${senHTML(bankText(cut[i]))}</span></b></div>`; const a = by[i] ? bankText(by[i].a) : answers ? bankText(answers[i]) : ''; return `<div class="${by[i] ? 'hit' : answers ? 'left' : ''}"><i>${i + 1}</i><b><span ${eFit(a)}>${senHTML(a)}</span></b></div>`; }).join('')}</div>`;
 }
 // 大画面用のマス目。人数ぶんの列に分ける。往復は上の段が行き、下の段が帰り（同じ人が縦に並ぶ）。slots＝選ばれる前の空きも出す
 export function relayHTML(q, name, { t = 0, steps = [], now = false, cls = '', slots = 0 } = {}) {
@@ -128,7 +130,7 @@ export function relayHTML(q, name, { t = 0, steps = [], now = false, cls = '', s
   const seq = q.back ? [...all, ...[...all].reverse()] : all;
   const st = (i) => (i < t ? 'done' : now && i === t ? 'now' : '');
   const total = isNums(q) ? q.nums - Object.keys(cutOf(q)).length : seq.length; const said = (i) => (isNums(q) ? '' : steps[i]?.a || '正解'); // 番号を選ぶ形は、答えは番号の枠に出る
-  const cell = (p, i) => i >= total ? '' : `<div class="${st(i)} ${p ? '' : 'blank'}" style="grid-area:${i < n ? `${q.back ? 2 : 1}/${i + 1}` : `4/${2 * n - i}`}"><span class="n">${i < t ? '○' : isNums(q) && cls !== 'ready' ? '' : i + 1}</span><b>${p ? esc(name(p)) : '？'}</b><small style="--e:${i < t ? em(said(i)) : 3}">${i < t ? esc(said(i)) : now && i === t ? '回答中' : ''}</small></div>`;
+  const cell = (p, i) => i >= total ? '' : `<div class="${st(i)} ${p ? '' : 'blank'}" style="grid-area:${i < n ? `${q.back ? 2 : 1}/${i + 1}` : `4/${2 * n - i}`}"><span class="n">${i < t ? '○' : isNums(q) && cls !== 'ready' ? '' : i + 1}</span><b>${p ? esc(name(p)) : '？'}</b><small style="--e:${i < t ? em(said(i)) : 3}">${i < t ? senHTML(said(i)) : now && i === t ? '回答中' : ''}</small></div>`;
   const dir = q.back ? '<p class="rl-dir" style="grid-row:1">行き →</p><p class="rl-dir back" style="grid-row:3">← 帰り</p>' : '';
   return `<div class="s-relay cols ${q.back ? 'back' : ''} ${isNums(q) && cls !== 'ready' ? 'nums' : ''} ${cls}" style="--n:${n}">${dir}${seq.map(cell).join('')}</div>`;
 }
@@ -383,3 +385,11 @@ export function infoHTML(info, roster, paid, { edit = '', me = null, compact = f
 export const typeName = (q) => TYPE_SHORT[q?.own ? 'own' : q?.type] || '';
 export const ONLY_TYPES = ['choice', 'majority', 'free', 'own', 'buzzer', 'minhaya'];
 export const onlyOf = (q) => (q?.only && ONLY_TYPES.includes(q.type) && Object.keys(q.only).length ? q.only : null);
+
+// ---- 画面を開いているかどうか（online/{uid}/{開いた画面}: { k: 'p' 参加者 | 'h' 司会, v: 見えているか, at }。閉じる・切れると消える）
+export function trackOnline(db, k) {
+  const put = db.online(`online/${db.uid}/${db.key()}`, () => ({ k, v: !document.hidden, at: db.TS }));
+  for (const e of ['visibilitychange', 'pageshow']) document.addEventListener(e, put);
+}
+// 'on' 開いている / 'away' 別のアプリ・タブ・ロック中 / 'shut' 閉じている
+export function openState(online, uid, k) { const L = Object.values(online?.[uid] || {}).filter((x) => x?.k === k); return L.some((x) => x.v) ? 'on' : L.length ? 'away' : 'shut'; }
