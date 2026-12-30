@@ -1,14 +1,14 @@
 // 参加者画面（スマホ）。answers / buzz に書くだけで、判定は司会画面が行う。
-import { initDB } from './db.js?v=my9pm2f2';
-import { $, esc, arr, loginKey, normPass, bingoCard, bingoStatus, bingoLetter, keepAwake } from './common.js?v=my9pm2f2';
-import { tkRule, tkCards, shownText, fillHints, dummyRow, senHTML, trackOnline, repWord, isBench, teamSubs, teamAt, SHAPES, typeName, connBanner, toast, minhayaShown, startTicker, view, ranking, rosterList, visibleDrawn, choiceHTML, dispName, stateKey, phoneMode, drawTimer, drawEnd, teamScores, teamName, TEAM_COLORS, shrinkImage, qimgLoader , infoHTML, barAttrs, secAttrs, qTimerSource, fuwa, gReady, relaySeq, secUnit, limText , onlyOf , relayNow, isNums } from './ui.js?v=my9pm2f2';
+import { initDB } from './db.js?v=my9pyljs';
+import { $, esc, arr, loginKey, normPass, bingoCard, bingoStatus, bingoLetter, keepAwake } from './common.js?v=my9pyljs';
+import { tkRule, tkCards, shownText, fillHints, dummyRow, senHTML, trackOnline, repWord, isBench, teamSubs, teamAt, SHAPES, typeName, connBanner, toast, minhayaShown, startTicker, view, ranking, rosterList, visibleDrawn, choiceHTML, dispName, stateKey, phoneMode, drawTimer, drawEnd, teamScores, teamName, TEAM_COLORS, shrinkImage, qimgLoader , infoHTML, barAttrs, secAttrs, qTimerSource, fuwa, gReady, relaySeq, secUnit, limText , onlyOf , relayNow, isNums } from './ui.js?v=my9pyljs';
 qTimerSource(() => S.game?.q);
-import { cardHTML, SUITS, rankLabel } from './baba.js?v=my9pm2f2';
-import { check, canPlay, TITLES } from './dfg.js?v=my9pm2f2';
-import { GlassKit } from './glass.js?v=my9pm2f2';
-import { startFit } from './fit.js?v=my9pm2f2';
+import { cardHTML, SUITS, rankLabel } from './baba.js?v=my9pyljs';
+import { check, canPlay, TITLES } from './dfg.js?v=my9pyljs';
+import { GlassKit } from './glass.js?v=my9pyljs';
+import { startFit } from './fit.js?v=my9pyljs';
 startFit();
-import { phoneHTML, startWnTicker } from './wnview.js?v=my9pm2f2';
+import { phoneHTML, startWnTicker } from './wnview.js?v=my9pyljs';
 
 const S = { roster: undefined, claims: undefined, game: undefined, settings: undefined, scores: undefined, bingo: undefined };
 const main = $('#main');
@@ -75,7 +75,7 @@ const mem = {
 };
 // 見るだけモード（司会のプレビュー）では、司会のブラウザに残っている記録を他人のものとして出さない
 // 「N人が正解するまで」のヒント問題は、不正解のあと次のヒントでもう1回答えられる。何回目かを、この端末に残す印に入れる
-const aKey = (q) => { const n = q.goal && q.miss?.[myPid()]; return n ? `${q.key}#${n}` : q.key; };
+const aKey = (q) => { const n = (q.goal || q.snd) && q.miss?.[myPid()]; return n ? `${q.key}#${n}` : q.key; };
 const myAns = (rk) => (PEEK ? null : mem.get(`ans:${rk}`));
 const myBuzz = (rk) => (PEEK ? null : mem.get(`buzz:${rk}`));
 const asked = (pid) => !!mem.get(`nickAsked:${pid}`);
@@ -532,11 +532,13 @@ const mojiHTML = (L) => `<div class="mojis">${L.map((x) => `<div class="moji"><b
 function renderTk(pid, q, head, qtext, mine, timer) {
   const cs = arr(q.moji?.[pid]); const rk = q.tk === 'moji' || q.one ? q.ts?.[`t${teamAt(S.game?.teams, pid) ?? 0}`] : 0; const jd = q.tk === 'moji' ? q.fj?.[pid] : null;
   const mj = q.tk === 'moji' ? (cs.length ? `<p class="center">あなたの文字（全部で${q.mojiN}文字）</p>${mojiHTML(cs)}` : '<p class="center muted">文字は配り終わっています。チームの人と一緒に考えてね</p>') : '';
-  const k = `${q.key}:${showQ()}:${cs.map((x) => x.n + x.c).join()}`;
+  const tm = teamAt(S.game?.teams, pid); const sn = Object.keys(q.snd || {}).filter((p) => S.roster?.[p] && (teamAt(S.game?.teams, p) ?? 0) === (tm ?? 0)); const miss = q.snd ? q.miss?.[pid] || 0 : 0;
+  const k = `${aKey(q)}:${sn.join()}:${showQ()}:${cs.map((x) => x.n + x.c).join()}`;
   if (rk) return show(`tkok:${k}:${rk}`, () => `<div class="card center">${head}${q.one ? `<p class="big">チームの答えを受け付けました</p>${mine?.v != null ? `<p class="big">${esc(mine.v)}</p>` : ''}` : `<p class="big okc">チーム正解！</p><p class="big">${rk}番目</p>`}<p class="muted">ほかのチームを待ってね</p></div>`);
-  if (mine) return show(`done:${k}:${mine.v}:${jd}`, () => `<div class="card center">${head}<p>${jd === false ? '残念… チームのほかの人はまだ答えられます' : mine.v == null ? '回答は受け付け済みです' : '送信しました'}</p><p class="big">${esc(mine.v ?? '')}</p>${mj}${timer}${q.tk === 'same' ? '<p class="muted">発表まで、チームの人には内緒にしてね</p>' : ''}</div>`);
-  return show(`open:${k}`, () => `${head}${qtext()}<p class="center">${tkRule(q)}</p>${mj}${timer}
-    <form class="card answer-form" data-form="free"><input name="v" maxlength="60" autocomplete="off" placeholder="${q.tk === 'moji' ? 'できた言葉を入力' : q.one ? 'チームの答えを入力' : '自分の答えを入力'}" enterkeyhint="send"><button class="btn primary big">送信</button>${q.tk === 'moji' ? '<p class="hint center">送れるのは1人1回。チームのだれか1人が正解すればOK</p>' : q.one ? '<p class="hint center">送るのはチームで1人だけ。最初に届いた答えがチームの答えになります</p>' : ''}</form>`);
+  if (q.snd && !q.snd[pid]) return show(`wait:${k}`, () => `${head}${qtext()}<p class="center">${tkRule(q)}</p>${mj}${timer}<div class="card center"><p>答えを送るのは</p><p class="big">${sn.map((p) => esc(nameOf(p))).join('・') || 'チームの代表者'}</p><p class="muted">わかったら伝えてね</p></div>`);
+  if (mine) return show(`done:${k}:${mine.v}:${jd}`, () => `<div class="card center">${head}<p>${jd === false && !q.snd ? '残念… チームのほかの人はまだ答えられます' : mine.v == null ? '回答は受け付け済みです' : '送信しました'}</p><p class="big">${esc(mine.v ?? '')}</p>${mj}${timer}${q.tk === 'same' ? '<p class="muted">発表まで、チームの人には内緒にしてね</p>' : ''}</div>`);
+  return show(`open:${k}`, () => `${head}${qtext()}<p class="center">${tkRule(q)}</p>${mj}${timer}${miss ? '<p class="center big ngc">ちがいました。もう1回送れます</p>' : ''}
+    <form class="card answer-form" data-form="free"><input name="v" maxlength="60" autocomplete="off" placeholder="${q.tk === 'moji' ? 'できた言葉を入力' : q.one ? 'チームの答えを入力' : '自分の答えを入力'}" enterkeyhint="send"><button class="btn primary big">送信</button>${q.snd ? `<p class="hint center">${sn.length === 1 ? 'あなたが代表して送ります。' : ''}正解するまで何回でも送れます</p>` : q.tk === 'moji' ? '<p class="hint center">送れるのは1人1回。チームのだれか1人が正解すればOK</p>' : q.one ? '<p class="hint center">送るのはチームで1人だけ。最初に届いた答えがチームの答えになります</p>' : ''}</form>`);
 }
 // 「3番目」、往復なら「3番目と8番目」
 const relayNth = (q, pid) => relaySeq(q).flatMap((p, i) => (p === pid ? [`${i + 1}番目`] : [])).join('と');
