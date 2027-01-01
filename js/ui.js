@@ -1,5 +1,5 @@
 // 3画面で共通の表示まわり
-import { esc, arr } from './common.js?v=my9uiv3z';
+import { esc, arr } from './common.js?v=myce1vt4';
 
 // その人のスマホに出す画面。司会が「始める」で配信した画面（game/assign/{pid}）。phoneFollow なら司会のモードに合わせる
 export function phoneMode(game, pid) {
@@ -380,8 +380,14 @@ export function parseInfo(text) {
 }
 const safeURL = (u) => (/^https?:\/\//.test(u) ? u : '');
 // paid/{pid}: { s: 本人, a: 管理者, img: 写真あり }。edit: 'a'（司会が管理者の欄を押せる）| 's'（本人の欄を誰でも押せる。ログインなしでOK）| ''（見るだけ）
+// 支払いの期限（settings/payDue。'' は期限なし、未設定は 2026-12-31）。日本時間のその日の終わりを過ぎたら late
+export function payDue(settings, now) {
+  const d = settings?.payDue ?? '2026-12-31'; const t = d ? Date.parse(`${d}T24:00:00+09:00`) : NaN;
+  return Number.isNaN(t) ? null : { d, label: `${+d.slice(5, 7)}/${+d.slice(8, 10)}`, late: now >= t };
+}
+export const isLate = (p, due) => !!due?.late && !p?.s && !p?.a; // 本人も管理者もチェックがない人だけ
 // compact: ログイン前の1画面表示（文字小さめ・参加者は2列に分ける）
-export function infoHTML(info, roster, paid, { edit = '', me = null, compact = false, photo = false } = {}) {
+export function infoHTML(info, roster, paid, { edit = '', me = null, compact = false, photo = false, due = null } = {}) {
   if (!info) return '';
   const rows = parseInfo(info.text);
   const tbl = rows.length ? `<table class="info-t">${rows.map((r) => `<tr><th>${esc(r.k)}</th><td>${r.u
@@ -396,9 +402,9 @@ export function infoHTML(info, roster, paid, { edit = '', me = null, compact = f
   };
   const pic = (pid) => (photo && paid?.[pid]?.img ? `<button class="btn sm pimg" data-act="paid-img" data-pid="${esc(pid)}">写真</button>` : '');
   const part = (list) => `<table class="info-p"><thead><tr><th>番号</th><th>名前</th><th>本人</th><th>管理者</th></tr></thead><tbody>
-    ${list.map((r) => `<tr class="${paid?.[r.pid]?.s && paid?.[r.pid]?.a ? 'done' : paid?.[r.pid]?.s ? 'wait' : ''}${r.pid === me ? ' me' : ''}"><td>${esc(r.no ?? '')}</td><td>${esc(r.name)}</td><td>${box(r.pid, 's')}${pic(r.pid)}</td><td>${box(r.pid, 'a')}</td></tr>`).join('')}</tbody></table>`;
+    ${list.map((r) => `<tr class="${paid?.[r.pid]?.s && paid?.[r.pid]?.a ? 'done' : paid?.[r.pid]?.s ? 'wait' : isLate(paid?.[r.pid], due) ? 'late' : ''}${r.pid === me ? ' me' : ''}"><td>${esc(r.no ?? '')}</td><td>${esc(r.name)}</td><td>${box(r.pid, 's')}${pic(r.pid)}</td><td>${box(r.pid, 'a')}</td></tr>`).join('')}</tbody></table>`;
   const half = compact && ppl.length > 10 ? Math.ceil(ppl.length / 2) : 0;
-  const list = ppl.length ? `<div class="info-ph">費用徴収（本人確認用／管理者確認用）</div><div class="info-pw${half ? ' two' : ''}">${half ? part(ppl.slice(0, half)) + part(ppl.slice(half)) : part(ppl)}</div>` : '';
+  const list = ppl.length ? `<div class="info-ph">費用徴収（本人確認用／管理者確認用）${due ? `<span class="due${due.late ? ' late' : ''}">期限 ${due.label}${due.late ? '　赤は期限切れ' : ''}</span>` : ''}</div><div class="info-pw${half ? ' two' : ''}">${half ? part(ppl.slice(0, half)) + part(ppl.slice(half)) : part(ppl)}</div>` : '';
   return `<section class="card info${compact ? ' compact' : ''}">${info.title ? `<h2>${esc(info.title)}</h2>` : ''}${tbl}${list}</section>`;
 }
 

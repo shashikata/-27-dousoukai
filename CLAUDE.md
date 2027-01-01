@@ -50,6 +50,7 @@ adminInvites/{code}: true            司会のみ読み書き
 adminInfo/{uid}: { n: 付けた名前, ua: 機種, at: 最後に開いた時刻 }   司会の端末。司会のみ読み書き（設定タブ「登録している端末」。消すのは admins/{uid} も一緒。この端末は消せない）
 online/{uid}/{開いた画面}: { k: 'p' 参加者|'h' 司会, v: 見えているか, at }   本人が書き、切れると onDisconnect で消える。読めるのは司会だけ。`trackOnline()` `openState()`（参加者の状況の「画面を開いてる／別のアプリ・ロック中／閉じてる」）
 settings: { title, showQuestionOnPhone: bool, photoUpload: bool, endTime: "21:00", showEnd: bool }   全員読み・司会書き
+settings/payDue: "2026-12-31"   支払いの期限（未設定はこの日、'' は期限なし）。日本時間でその日を過ぎたら、paid の s も a も無い人の行を赤にする（ui.js の `payDue()` `isLate()`。s だけの人は黄色のまま）
 settings/info: { on, title, text, list }   ログイン前のスマホに出す開催概要（text は1行に「項目 | 内容 | リンク」。区切りなしの行は前の項目の続き）。on のときログイン前は概要を1画面で出し、ログインは右上のボタン
 paid/{pid}: { s: 本人確認, a: 管理者確認, img: 写真あり }   全員読み。s/img は誰でも書ける（ログイン前の表の「本人」をタップ。名簿にある pid だけ）、a は司会だけ
 paidImg/{pid}: 振込画面の写真（dataURL、長辺1600px）   誰でも書ける（ログイン不要）・司会だけ読める

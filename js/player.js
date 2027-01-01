@@ -1,14 +1,14 @@
 // 参加者画面（スマホ）。answers / buzz に書くだけで、判定は司会画面が行う。
-import { initDB } from './db.js?v=my9uiv3z';
-import { $, esc, arr, loginKey, normPass, bingoCard, bingoStatus, bingoLetter, keepAwake } from './common.js?v=my9uiv3z';
-import { relayTeamHTML, relayTeamSig, foldAt, tkRule, tkCards, shownText, fillHints, dummyRow, senHTML, trackOnline, repWord, isBench, teamSubs, teamAt, SHAPES, typeName, connBanner, toast, minhayaShown, startTicker, view, ranking, rosterList, visibleDrawn, choiceHTML, dispName, stateKey, phoneMode, drawTimer, drawEnd, teamScores, teamName, TEAM_COLORS, shrinkImage, qimgLoader , infoHTML, barAttrs, secAttrs, qTimerSource, fuwa, gReady, relaySeq, secUnit, limText , onlyOf , relayNow, isNums } from './ui.js?v=my9uiv3z';
+import { initDB } from './db.js?v=myce1vt4';
+import { $, esc, arr, loginKey, normPass, bingoCard, bingoStatus, bingoLetter, keepAwake } from './common.js?v=myce1vt4';
+import { payDue, isLate, relayTeamHTML, relayTeamSig, foldAt, tkRule, tkCards, shownText, fillHints, dummyRow, senHTML, trackOnline, repWord, isBench, teamSubs, teamAt, SHAPES, typeName, connBanner, toast, minhayaShown, startTicker, view, ranking, rosterList, visibleDrawn, choiceHTML, dispName, stateKey, phoneMode, drawTimer, drawEnd, teamScores, teamName, TEAM_COLORS, shrinkImage, qimgLoader , infoHTML, barAttrs, secAttrs, qTimerSource, fuwa, gReady, relaySeq, secUnit, limText , onlyOf , relayNow, isNums } from './ui.js?v=myce1vt4';
 qTimerSource(() => S.game?.q);
-import { cardHTML, SUITS, rankLabel } from './baba.js?v=my9uiv3z';
-import { check, canPlay, TITLES } from './dfg.js?v=my9uiv3z';
-import { GlassKit } from './glass.js?v=my9uiv3z';
-import { startFit } from './fit.js?v=my9uiv3z';
+import { cardHTML, SUITS, rankLabel } from './baba.js?v=myce1vt4';
+import { check, canPlay, TITLES } from './dfg.js?v=myce1vt4';
+import { GlassKit } from './glass.js?v=myce1vt4';
+import { startFit } from './fit.js?v=myce1vt4';
 startFit();
-import { phoneHTML, startWnTicker } from './wnview.js?v=my9uiv3z';
+import { phoneHTML, startWnTicker } from './wnview.js?v=myce1vt4';
 
 const S = { roster: undefined, claims: undefined, game: undefined, settings: undefined, scores: undefined, bingo: undefined };
 const main = $('#main');
@@ -55,7 +55,8 @@ for (const k of Object.keys(S)) db.sub(k, (v) => { S[k] = v; if (k === 'game') {
 let PAID = null; let paidIn = false; const bootAt = performance.now();
 db.sub('paid', (v) => { PAID = v || null; paidIn = true; render(); });
 const infoOn = () => { const f = S.settings?.info; return f?.on && (String(f.title || '').trim() || String(f.text || '').trim() || f.list !== false) ? f : null; }; // 中身が空のときは出さない（ログイン画面が真っ白になる）
-const paidSig = () => JSON.stringify(PAID || {}) + payBusy;
+const due = () => payDue(S.settings, db.now());
+const paidSig = () => JSON.stringify(PAID || {}) + payBusy + JSON.stringify(due());
 startTicker(db, (now) => { tickMinhaya(now); drawTimer($('#tmr'), S.game?.timer, now); drawEnd($('#endc'), S.settings, now); render(); });
 
 // 司会画面の「参加者の画面を見る」から開かれたとき（?as=pid）。見るだけで何も書かない
@@ -171,7 +172,7 @@ function render() {
   return show(`lobby:${pid}:${nameOf(pid)}:${photoSig(pid)}:${inf ? JSON.stringify(inf) + paidSig() : ''}`, () => `<div class="card center hello">
     <p class="big">${esc(nameOf(pid))} さん</p><p>ようこそ。<br>始まるまで少し待っててね。</p>
     <p class="hint">この画面を開いたままにしておいてね。</p>
-    <button class="btn ghost sm" data-act="logout">${esc(S.roster[pid].name)} さんじゃない？ ログアウト</button></div>${inf && inf.list !== false ? payHTML(pid) : ''}${photoCard(pid)}${inf ? `<details class="card info-d"${infoOpen ? ' open' : ''}><summary>${esc(inf.title || '開催概要')}</summary>${infoHTML({ ...inf, title: '' }, S.roster, PAID, { me: pid, edit: 's' })}</details>` : ''}`);
+    <button class="btn ghost sm" data-act="logout">${esc(S.roster[pid].name)} さんじゃない？ ログアウト</button></div>${inf && inf.list !== false ? payHTML(pid) : ''}${photoCard(pid)}${inf ? `<details class="card info-d"${infoOpen ? ' open' : ''}><summary>${esc(inf.title || '開催概要')}</summary>${infoHTML({ ...inf, title: '' }, S.roster, PAID, { me: pid, edit: 's', due: due() })}</details>` : ''}`);
 }
 
 // ---------- 会費の振込（本人確認用。写真は paidImg/{pid}、司会だけが見られる） ----------
@@ -182,7 +183,7 @@ function payHTML(pid) {
   const file = (t, cls = 'btn') => `<label class="${cls} filebtn">${t}<input type="file" accept="image/*" data-pay-file hidden></label>`;
   return `<section class="card pay"><h2>会費の振込</h2>
     <div class="pay-st"><span><i class="pchk${p.s ? ' on' : ''}"></i>本人確認${p.s ? (p.img ? '（写真あり）' : '（写真なし）') : '：まだ'}</span><span><i class="pchk${p.a ? ' on' : ''}"></i>管理者確認${p.a ? '' : '：まだ'}</span></div>
-    ${payBusy ? `<p class="big">${esc(payBusy)}</p>` : p.s
+    ${isLate(p, due()) ? `<p class="pay-late">支払いの期限（${due().label}）を過ぎています</p>` : ''}${payBusy ? `<p class="big">${esc(payBusy)}</p>` : p.s
       ? `<div class="row wrap gap">${file(p.img ? '写真を差し替える' : '写真を添付する', 'btn sm')}<button class="btn sm ghost" data-act="pay-uncheck">チェックを外す</button></div>`
       : `<p class="hint">振り込んだら、振込画面のスクショを添えてチェックしてね。写真は司会だけが見られます。</p>${file('振込画面の写真を添えてチェック', 'btn primary big')}<button class="btn ghost" data-act="pay-check">写真なしでチェックだけ</button>`}</section>`;
 }
@@ -397,7 +398,7 @@ let loginOpen = false;
 function renderLogin() {
   const inf = infoOn();
   const lb = $('#loginBtn'); lb.hidden = !inf || PEEK; lb.textContent = loginOpen ? '戻る' : 'ログイン';
-  if (inf && !loginOpen) return show(`info:${JSON.stringify(inf)}:${paidSig()}:${JSON.stringify(S.roster)}`, () => infoHTML(inf, S.roster, PAID, { compact: true, edit: 's' }));
+  if (inf && !loginOpen) return show(`info:${JSON.stringify(inf)}:${paidSig()}:${JSON.stringify(S.roster)}`, () => infoHTML(inf, S.roster, PAID, { compact: true, edit: 's', due: due() }));
   show(`login:${Object.keys(S.roster || {}).length > 0}`, () => `<form class="card login" data-form="login">
     <h2>ログイン</h2>
     <label class="field">ID（06＋出席番号）<input name="id" autocomplete="username" inputmode="numeric" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="例: 0603（3番の人）" required></label>

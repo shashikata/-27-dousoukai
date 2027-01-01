@@ -1,14 +1,14 @@
 // 大画面（プロジェクター用）。読むだけで、何も書き込まない。
-import { initDB } from './db.js?v=my9uiv3z';
-import { $, esc, arr, bingoLetter, keepAwake, normalizeAnswer } from './common.js?v=my9uiv3z';
-import { relayTeamHTML, relayTeamSig, teamName, tkRule, boardHTML, tkCards, shownText, fillHints, DUMMIES, dummyRow, senHTML, repWord, teamReps, isBench, teamAt, teamOn, cutOf, bankText, gReady, relayNow as nowOf, relayRest, relaySeq, relayHTML, limText, phoneMode, SCR_LAYOUTS, scrLayout, SCR_AREAS, SHAPES, typeName, connBanner, minhayaShown, startTicker, view, ranking, rosterList, visibleDrawn, pageURL, choiceHTML, dispName, stateKey, drawTimer, drawEnd, teamScores, TEAM_COLORS, qimgLoader, fuwa, barAttrs, secAttrs, qTimerSource , onlyOf , relayNow, fillHTML, bankHTML, numsHTML, isNums, relayWait } from './ui.js?v=my9uiv3z';
+import { initDB } from './db.js?v=myce1vt4';
+import { $, esc, arr, bingoLetter, keepAwake, normalizeAnswer } from './common.js?v=myce1vt4';
+import { relayTeamHTML, relayTeamSig, teamName, tkRule, boardHTML, tkCards, shownText, fillHints, DUMMIES, dummyRow, senHTML, repWord, teamReps, isBench, teamAt, teamOn, cutOf, bankText, gReady, relayNow as nowOf, relayRest, relaySeq, relayHTML, limText, phoneMode, SCR_LAYOUTS, scrLayout, SCR_AREAS, SHAPES, typeName, connBanner, minhayaShown, startTicker, view, ranking, rosterList, visibleDrawn, pageURL, choiceHTML, dispName, stateKey, drawTimer, drawEnd, teamScores, TEAM_COLORS, qimgLoader, fuwa, barAttrs, secAttrs, qTimerSource , onlyOf , relayNow, fillHTML, bankHTML, numsHTML, isNums, relayWait } from './ui.js?v=myce1vt4';
 qTimerSource(() => S.game?.q);
-import { TITLES } from './dfg.js?v=my9uiv3z';
-import { cardHTML } from './baba.js?v=my9uiv3z';
-import { GlassKit } from './glass.js?v=my9uiv3z';
-import { startFit } from './fit.js?v=my9uiv3z';
+import { TITLES } from './dfg.js?v=myce1vt4';
+import { cardHTML } from './baba.js?v=myce1vt4';
+import { GlassKit } from './glass.js?v=myce1vt4';
+import { startFit } from './fit.js?v=myce1vt4';
 startFit();
-import { screenHTML, startWnTicker } from './wnview.js?v=my9uiv3z';
+import { screenHTML, startWnTicker } from './wnview.js?v=myce1vt4';
 
 const S = { roster: undefined, claims: undefined, game: undefined, settings: undefined, scores: undefined, bingo: undefined };
 const stage = $('#stage');

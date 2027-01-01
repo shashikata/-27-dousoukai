@@ -1,15 +1,15 @@
 // 司会画面。判定・集計・得点計算はすべてここで行う。
-import { initDB } from './db.js?v=my9uiv3z';
-import { parse, check, has8, sortHand, TITLES } from './dfg.js?v=my9uiv3z';
-import { GlassKit } from './glass.js?v=my9uiv3z';
-import { startFit, holdHeight, fitNow } from './fit.js?v=my9uiv3z';
+import { initDB } from './db.js?v=myce1vt4';
+import { parse, check, has8, sortHand, TITLES } from './dfg.js?v=myce1vt4';
+import { GlassKit } from './glass.js?v=myce1vt4';
+import { startFit, holdHeight, fitNow } from './fit.js?v=myce1vt4';
 startFit();
-import { SAMPLE_QS } from './samples.js?v=my9uiv3z';
-import { initMemo } from './memo.js?v=my9uiv3z';
-import { initWN } from './wnhost.js?v=my9uiv3z';
-import { cardHTML, deck, deckCount, shuffle, dropPairs, splitTables, seatOrder, nextActive, isJoker, rankOf } from './baba.js?v=my9uiv3z';
-import { $, esc, arr, QTYPES, loginKey, normPass, idOf, passOf, pad2, normalizeAnswer, isCorrectText, isOwnRight, speedScore, bingoCard, bingoStatus, bingoLetter, keepAwake } from './common.js?v=my9uiv3z';
-import { DRAW_ANIM_MS, relayTeams, relayTeamHTML, TK_RULE, tkRule, HINT_TYPES, DUMMIES, isDummy, dummyRow, senHTML, trackOnline, openState, teamOn, teamAt, isStaff, isBench, teamReps, teamSubs, repPids, repWord, cutOf, gReady, relaySeq, foldAt, isNums, numsOf, relayWait, relayRest, RELAY_WAIT, RELAY_REST, secUnit, limText, SCR_LAYOUTS, scrLayout, SCR_AREAS, SHAPES, TYPE_SHORT, typeName, connBanner, toast, minhayaShown, startTicker, pageURL, withParams, rosterList, ranking, choiceHTML, dispName as pubDispName, stateKey, phoneMode, SCREEN_NAMES, drawTimer, drawEnd, teamScores, teamName, TEAM_COLORS, shrinkImage, qimgLoader , infoHTML, barAttrs, secAttrs, qTimerSource , ONLY_TYPES, onlyOf , relayNow, bankText } from './ui.js?v=my9uiv3z';
+import { SAMPLE_QS } from './samples.js?v=myce1vt4';
+import { initMemo } from './memo.js?v=myce1vt4';
+import { initWN } from './wnhost.js?v=myce1vt4';
+import { cardHTML, deck, deckCount, shuffle, dropPairs, splitTables, seatOrder, nextActive, isJoker, rankOf } from './baba.js?v=myce1vt4';
+import { $, esc, arr, QTYPES, loginKey, normPass, idOf, passOf, pad2, normalizeAnswer, isCorrectText, isOwnRight, speedScore, bingoCard, bingoStatus, bingoLetter, keepAwake } from './common.js?v=myce1vt4';
+import { payDue, isLate, DRAW_ANIM_MS, relayTeams, relayTeamHTML, TK_RULE, tkRule, HINT_TYPES, DUMMIES, isDummy, dummyRow, senHTML, trackOnline, openState, teamOn, teamAt, isStaff, isBench, teamReps, teamSubs, repPids, repWord, cutOf, gReady, relaySeq, foldAt, isNums, numsOf, relayWait, relayRest, RELAY_WAIT, RELAY_REST, secUnit, limText, SCR_LAYOUTS, scrLayout, SCR_AREAS, SHAPES, TYPE_SHORT, typeName, connBanner, toast, minhayaShown, startTicker, pageURL, withParams, rosterList, ranking, choiceHTML, dispName as pubDispName, stateKey, phoneMode, SCREEN_NAMES, drawTimer, drawEnd, teamScores, teamName, TEAM_COLORS, shrinkImage, qimgLoader , infoHTML, barAttrs, secAttrs, qTimerSource , ONLY_TYPES, onlyOf , relayNow, bankText } from './ui.js?v=myce1vt4';
 qTimerSource(() => S.game?.q);
 
 const S = { admins: undefined, settings: null, roster: null, claims: null, qbank: null, game: null, scores: null, bingo: null, invites: null, secrets: null, results: null, answers: {}, buzz: {} };
@@ -2344,7 +2344,7 @@ function renderSettings() {
   if (document.activeElement !== $('#setEnd')) $('#setEnd').value = S.settings?.endTime || '21:00';
   const urls = [['参加者用（みんなに配る）', 'index.html'], ['大画面用（プロジェクター）', 'screen.html'], ['司会用', 'host.html']];
   $('#urls').innerHTML = urls.map(([l, f]) => `<p>${l}<br><a href="${esc(pageURL(f))}" target="_blank">${esc(pageURL(f))}</a></p>`).join('');
-  renderInfoSet(); renderDevices();
+  renderInfoSet(); renderPaid(); renderDevices();
   const codes = Object.keys(S.invites || {});
   $('#invites').innerHTML = codes.length ? `<p>使えるコード: ${codes.map((c) => `<b class="code">${esc(c)}</b> <button class="btn sm ghost" data-act="invite-del" data-code="${esc(c)}">無効にする</button>`).join(' ')}</p>` : '';
 }
@@ -2359,14 +2359,17 @@ function renderInfoSet() {
   const ti = $('#infoTitle'); if (document.activeElement !== ti && !ti.dataset.dirty) ti.value = inf.title || '';
   const ta = $('#infoText'); if (document.activeElement !== ta && !ta.dataset.dirty) ta.value = inf.text || '';
 }
+$('#setPayDue').onchange = (e) => db.update('settings', { payDue: e.target.value });
 $('#infoOn').onchange = (e) => db.update('settings/info', { on: e.target.checked });
 $('#infoList').onchange = (e) => db.update('settings/info', { list: e.target.checked });
 for (const id of ['#infoText', '#infoTitle']) $(id).addEventListener('input', (e) => { e.target.dataset.dirty = '1'; });
 function renderPaid() {
   if (!started) return;
   const el = $('#paidList'); if (!el) return;
-  const n = rosterList(S.roster).length; const v = Object.values(PAID || {});
-  el.innerHTML = `<p class="muted">本人 ${v.filter((x) => x?.s).length}/${n}人　管理者 ${v.filter((x) => x?.a).length}/${n}人</p>${infoHTML({ list: true }, S.roster, PAID, { edit: 'a', photo: true })}`;
+  const R = rosterList(S.roster); const n = R.length; const v = Object.values(PAID || {});
+  const due = payDue(S.settings, db.now()); const late = R.filter((r) => isLate(PAID?.[r.pid], due)).length;
+  if (document.activeElement !== $('#setPayDue')) $('#setPayDue').value = due?.d || '';
+  el.innerHTML = `<p class="muted">本人 ${v.filter((x) => x?.s).length}/${n}人　管理者 ${v.filter((x) => x?.a).length}/${n}人${late ? `　<b class="late-n">期限切れ ${late}人</b>` : ''}</p>${infoHTML({ list: true }, S.roster, PAID, { edit: 'a', photo: true, due })}`;
 }
 // 曲のリクエスト：まだの分を古い順に、○×を付けた分は下へ
 let SONGS = {}; let songsIn = false;
